@@ -31,7 +31,7 @@ import { Role, roleOf, atLeast, defaultRequired } from "./roles";
 import { audit, listAudit, listMembers, createInvite, deleteInvite, peekInvite, acceptInvite, setMemberRole, removeMember } from "./team";
 import { projectChart } from "./chartsLoader";
 import { chartToCsv, CHART_NAMES } from "./charts";
-import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, aggregateResults, PAYWALL_EVENT_TYPES, Context } from "./growth";
+import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, activeExperiments, aggregateResults, PAYWALL_EVENT_TYPES, Context } from "./growth";
 import { searchApps, syncTrackers, translateReview, lookupApp, TrackedApp } from "./appstore";
 import { sanitizeAudiences, sanitizeFilters, audienceCsv, customerStatus } from "./audiences";
 import { sanitizeAdmobConfig, sanitizeAdEvent, recordAdEvent, handleSsv } from "./ads";
@@ -144,7 +144,7 @@ function sanitizeConfig(input: any, current: ProjectConfig): ProjectConfig {
   {
     const ids = new Set(Object.keys(next.offerings ?? {}));
     if (input.targeting !== undefined) { if (input.targeting === null) delete next.targeting; else next.targeting = sanitizeTargeting(input.targeting, ids); }
-    if (input.experiments !== undefined) next.experiments = sanitizeExperiments(input.experiments ?? [], ids, current.experiments ?? []);
+    if (input.experiments !== undefined) next.experiments = sanitizeExperiments(input.experiments ?? [], ids, current.experiments ?? [], Date.now(), next.offerings ?? {});
   }
   if (input.webhooks !== undefined) {
     if (!Array.isArray(input.webhooks) || input.webhooks.length > 10) throw new HttpError(400, "invalid_webhooks");
@@ -1581,16 +1581,25 @@ async function resolvedOfferings(req: Request, project: Project) {
     country: q.country ? String(q.country).slice(0, 2).toUpperCase() : (req.get("x-country-code") ?? undefined),
   };
   const allRules = [...(cfg.targeting?.rules ?? []), ...Object.values(cfg.targeting?.placements ?? {}).flatMap(p => p.rules ?? [])];
-  const needsCustomer = allRules.some(r => r.conditions.attributes || r.conditions.newCustomersOnly);
-  if (appUserId && needsCustomer) {
-    const snap = await db.doc(`projects/${project.id}/customers/${appUserId}`).get();
-    ctx.attributes = snap.get("attributes") ?? {};
-    ctx.isNewCustomer = !snap.exists || Object.keys(snap.get("entitlements") ?? {}).length === 0;
+  const active = activeExperiments(cfg.experiments);
+  const needsCustomer = allRules.some(r => r.conditions.attributes || r.conditions.newCustomersOnly)
+    || active.some(e => e.enrollment === "new" || e.audience?.attributes || e.audience?.newCustomersOnly);
+  const enrollmentRef = (eid: string) => db.doc(`projects/${project.id}/experimentEnrollments/${eid}_${encodeURIComponent(appUserId!)}`);
+  const [customer, ...enrollments] = appUserId ? await Promise.all([
+    needsCustomer ? db.doc(`projects/${project.id}/customers/${appUserId}`).get() : null,
+    ...active.map(e => enrollmentRef(e.id).get()),
+  ]) : [null];
+  if (customer) {
+    ctx.attributes = customer.get("attributes") ?? {};
+    ctx.isNewCustomer = !customer.exists || Object.keys(customer.get("entitlements") ?? {}).length === 0;
+    ctx.firstSeenAt = customer.get("firstSeenAt") ?? customer.get("mergedFirstSeenAt") ?? undefined;
   }
-  const r = resolveOfferings(cfg, ctx);
-  if (appUserId) await Promise.all(r.experiments.map(e =>
-    db.doc(`projects/${project.id}/experimentEnrollments/${e.experimentId}_${encodeURIComponent(appUserId)}`)
-      .create({ experimentId: e.experimentId, variant: e.variant, offeringId: e.offeringId, placement: e.placement, appUserId, at: Date.now(), platform: ctx.platform ?? null, country: ctx.country ?? null })
+  const enrolled = Object.fromEntries(enrollments.filter(d => d?.exists).map(d => [String(d!.get("experimentId")), String(d!.get("variant"))]));
+  const r = resolveOfferings(cfg, ctx, enrolled);
+  if (appUserId) await Promise.all(r.experiments.filter(e => r.entered.includes(e.experimentId)).map(e =>
+    enrollmentRef(e.experimentId)
+      .create({ experimentId: e.experimentId, variant: e.variant, offeringId: e.offeringId, placement: e.placement, appUserId, at: Date.now(),
+        platform: ctx.platform ?? null, country: ctx.country ?? null, appVersion: ctx.appVersion ?? null })
       .catch(() => null)));
   // `entitlements` (entitlement → product ids) lets SDKs compute entitlements offline from local store transactions.
   return { current: r.current, offerings: cfg.offerings, placements: r.placements, experiments: r.experiments, entitlements: cfg.entitlements ?? {} };

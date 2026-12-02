@@ -203,7 +203,7 @@ export const TOOLS: Tool[] = [
       return { ...rest, secretKey: secretKey ? "(générée, non affichée : dashboard › Clés pour en créer une nouvelle)" : undefined };
     } },
   { name: "update_project", title: "Modifier la configuration", write: true,
-    description: "Met à jour le nom et/ou des champs de configuration (currency, entitlements, webhooks, apple, google, website, category, mode, customerCenter, audiences, virtualCurrencies, targeting, experiments, refundControl, integrations.appsflyer). Chaque champ fourni REMPLACE la valeur entière : lire get_project d'abord et renvoyer la liste complète. Pour les offerings, utiliser update_offerings.",
+    description: "Met à jour le nom et/ou des champs de configuration (currency, entitlements, webhooks, apple, google, website, category, mode, customerCenter, audiences, virtualCurrencies, targeting, experiments, refundControl, integrations.appsflyer). Chaque champ fourni REMPLACE la valeur entière : lire get_project d'abord et renvoyer la liste complète. experiments : chaque test peut avoir audience { platforms, appVersionMin, appVersionMax, countries, attributes, newCustomersOnly } (mettre appVersionMin si une variante vend un nouveau produit), enrollment (new | all), percentage (10–100), status (draft | running | paused | stopped). Pour les offerings, utiliser update_offerings.",
     props: { projectId, name: { type: "string" }, config: { type: "object", description: "Champs de configuration à remplacer" } }, required: ["projectId"],
     run: async (a, call) => {
       if (!a.name && !a.config) throw new Error("name ou config requis");

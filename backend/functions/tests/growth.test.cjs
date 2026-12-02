@@ -70,7 +70,6 @@ test("experiment validation", () => {
   const base = { id: "x", status: "running", variants: [{ id: "a", offeringId: "default" }, { id: "b", offeringId: "b" }] };
   const prev = g.sanitizeExperiments([base], ids, [], 5);
   assert.throws(() => g.sanitizeExperiments([{ ...base, variants: [{ id: "a", offeringId: "default" }, { id: "b", offeringId: "promo" }] }], ids, prev), code("experiment_locked"));
-  assert.throws(() => g.sanitizeExperiments([base, { ...base, id: "y" }], ids), code("experiment_conflict"));
   const stopped = g.sanitizeExperiments([{ ...base, status: "stopped" }], ids, prev, 99);
   assert.equal(stopped[0].startedAt, 5);
   assert.equal(stopped[0].stoppedAt, 99);
@@ -114,4 +113,117 @@ test("probability to be best", () => {
   const three = g.probabilityToBeBest([{ enrolled: 100, conversions: 5 }, { enrolled: 100, conversions: 6 }, { enrolled: 100, conversions: 7 }]);
   assert.ok(Math.abs(three.reduce((s, x) => s + x, 0) - 1) < 1e-9);
   assert.ok(three[2] > three[1] && three[1] > three[0]);
+});
+
+// ── Public d'un test (comme RevenueCat) ────────────────────────────────────
+const run = (over = {}) => g.sanitizeExperiments([{ id: "x", status: "running", variants: [{ id: "a", offeringId: "default" }, { id: "b", offeringId: "b" }], ...over }], ids, [], 1000)[0];
+const cfgOf = (...experiments) => ({ offerings, currentOffering: "default", experiments });
+
+test("audience: only matching devices enter", () => {
+  const cfg = cfgOf(run({ audience: { platforms: ["ios"], appVersionMin: "1.2" } }));
+  const ctx = { appUserId: "u1", platform: "ios", appVersion: "1.2" };
+  assert.equal(g.resolveOfferings(cfg, ctx).experiments.length, 1);
+  assert.deepEqual(g.resolveOfferings(cfg, ctx).entered, ["x"]);
+  for (const out of [{ appVersion: "1.1" }, { appVersion: undefined }, { platform: "android" }, { platform: undefined }]) {
+    const r = g.resolveOfferings(cfg, { ...ctx, ...out });
+    assert.equal(r.experiments.length, 0, JSON.stringify(out));
+    assert.equal(r.current, "default");
+  }
+  const t = { ...cfg, targeting: { rules: [{ id: "r", conditions: { platforms: ["android"] }, offeringId: "promo" }], placements: {} } };
+  assert.equal(g.resolveOfferings(t, { ...ctx, platform: "android" }).current, "promo", "outside the audience, targeting applies");
+});
+
+test("enrolled user: keeps the variant, but never on a device that cannot show it", () => {
+  const exp = run({ audience: { platforms: ["ios"], appVersionMin: "1.2", countries: ["FR"] } });
+  const cfg = cfgOf(exp), ctx = { appUserId: "u1", platform: "ios", appVersion: "1.2", country: "FR" };
+  for (const v of ["a", "b"]) {
+    const r = g.resolveOfferings(cfg, { ...ctx, country: "BE" }, { x: v });
+    assert.equal(r.experiments[0].variant, v, "stays in after leaving the country");
+    assert.deepEqual(r.entered, []);
+  }
+  assert.equal(g.resolveOfferings(cfg, { ...ctx, platform: "android" }, { x: "b" }).current, "default");
+  assert.equal(g.resolveOfferings(cfg, { ...ctx, appVersion: "1.1" }, { x: "b" }).current, "default");
+});
+
+test("enrollment type: new customers only, or everyone", () => {
+  const ctx = { appUserId: "u1" };
+  const only = cfgOf(run({ enrollment: "new" }));
+  assert.equal(g.resolveOfferings(only, { ...ctx, firstSeenAt: 999 }).experiments.length, 0);
+  assert.equal(g.resolveOfferings(only, { ...ctx, firstSeenAt: 1001 }).experiments.length, 1);
+  assert.equal(g.resolveOfferings(only, ctx).experiments.length, 1, "first request ever");
+  assert.equal(g.resolveOfferings(cfgOf(run()), { ...ctx, firstSeenAt: 1 }).experiments.length, 1);
+  assert.throws(() => run({ enrollment: "old" }), code("invalid_enrollment"));
+});
+
+test("percentage: share of the audience, still split evenly", () => {
+  const cfg = cfgOf(run({ percentage: 20 }));
+  const n = 20000, c = { a: 0, b: 0 };
+  for (let i = 0; i < n; i++) { const e = g.resolveOfferings(cfg, { appUserId: `u${i}` }).experiments[0]; if (e) c[e.variant]++; }
+  assert.ok(Math.abs((c.a + c.b) / n - 0.2) < 0.02, JSON.stringify(c));
+  assert.ok(Math.abs(c.a / (c.a + c.b) - 0.5) < 0.03, JSON.stringify(c));
+  const more = cfgOf(run({ percentage: 60 }));
+  for (let i = 0; i < 500; i++) if (g.resolveOfferings(cfg, { appUserId: `u${i}` }).experiments.length) assert.equal(g.resolveOfferings(more, { appUserId: `u${i}` }).experiments.length, 1, "raising keeps everyone");
+  assert.throws(() => run({ percentage: 5 }), code("invalid_percentage"));
+});
+
+test("several experiments: list order is the priority, one per customer", () => {
+  const fr = run({ id: "fr", audience: { countries: ["FR"] } }), all = run({ id: "all" });
+  const cfg = cfgOf(fr, all);
+  assert.equal(g.resolveOfferings(cfg, { appUserId: "u", country: "FR" }).experiments[0].experimentId, "fr");
+  assert.equal(g.resolveOfferings(cfg, { appUserId: "u", country: "US" }).experiments[0].experimentId, "all");
+  const r = g.resolveOfferings(cfg, { appUserId: "u", country: "FR" }, { all: "b" });
+  assert.deepEqual(r.experiments.map(e => e.experimentId), ["all"], "already enrolled elsewhere");
+});
+
+test("pause and stop", () => {
+  const exp = run();
+  const paused = g.sanitizeExperiments([{ ...exp, status: "paused" }], ids, [exp])[0];
+  assert.equal(paused.startedAt, 1000);
+  assert.equal(g.resolveOfferings(cfgOf(paused), { appUserId: "new" }).experiments.length, 0, "nobody new");
+  assert.equal(g.resolveOfferings(cfgOf(paused), { appUserId: "u" }, { x: "b" }).current, "b", "enrolled keep their variant");
+  assert.equal(g.sanitizeExperiments([{ ...paused, status: "running" }], ids, [paused])[0].status, "running");
+  const stopped = g.sanitizeExperiments([{ ...exp, status: "stopped" }], ids, [exp], 5000)[0];
+  assert.equal(g.resolveOfferings(cfgOf(stopped), { appUserId: "u" }, { x: "b" }).current, "default");
+  assert.throws(() => run({ status: "paused" }), code("invalid_experiment_status"));
+});
+
+test("a started experiment is frozen, except its percentage and name", () => {
+  const exp = run({ audience: { platforms: ["ios"], appVersionMin: "1.2" }, enrollment: "new" });
+  const edit = o => g.sanitizeExperiments([{ ...exp, ...o }], ids, [exp])[0];
+  assert.throws(() => edit({ audience: { platforms: ["ios"] } }), code("experiment_locked"));
+  assert.throws(() => edit({ audience: null }), code("experiment_locked"));
+  assert.throws(() => edit({ enrollment: "all" }), code("experiment_locked"));
+  assert.throws(() => edit({ placement: "settings" }), code("experiment_locked"));
+  assert.throws(() => edit({ status: "draft" }), code("experiment_locked"));
+  assert.equal(edit({ percentage: 50, name: "Nouveau nom" }).percentage, 50);
+  // Firestore may return maps with another key order, and older clients leave the new fields out.
+  assert.ok(edit({ audience: { appVersionMin: "1.2", platforms: ["ios"] } }));
+  const { audience, enrollment, ...old } = exp;
+  assert.deepEqual(g.sanitizeExperiments([old], ids, [exp])[0].audience, exp.audience);
+});
+
+test("start refused when a platform would lose a plan (V2, 2 Dec. 2026)", () => {
+  const off = {
+    default: { packages: [{ id: "monthly", productIds: { app_store: "m", play_store: "monthly" } }, { id: "annual", productIds: { app_store: "a", play_store: "annual" } }, { id: "lifetime", productIds: { app_store: "l", play_store: "lifetime" } }] },
+    "prix-b": { packages: [{ id: "weekly", productIds: { app_store: "w" } }, { id: "annual", productIds: { app_store: "a", play_store: "annual" } }, { id: "lifetime", productIds: { app_store: "l", play_store: "lifetime" } }] },
+  };
+  const set = new Set(Object.keys(off)), variants = [{ id: "a", offeringId: "default" }, { id: "b", offeringId: "prix-b" }];
+  const start = (over = {}) => g.sanitizeExperiments([{ id: "prix", status: "running", variants, ...over }], set, [], 1, off)[0];
+  assert.throws(() => start(), e => e.code === "experiment_missing_products" && /prix-b.*Android.*weekly/.test(e.message));
+  assert.equal(start({ status: "draft" }).status, "draft", "drafts are free");
+  const ok = start({ audience: { platforms: ["ios"], appVersionMin: "1.2" } });
+  assert.equal(ok.status, "running");
+  assert.equal(g.sanitizeExperiments([{ ...ok, name: "x" }], set, [ok], 2, off)[0].name, "x", "not re-checked once running");
+  // Missing the same way in every variant: nobody loses anything.
+  const same = { default: { packages: [{ id: "life", productIds: { app_store: "l" } }, { id: "m", productIds: { app_store: "m", play_store: "m" } }] }, b: { packages: [{ id: "life", productIds: { app_store: "l2" } }, { id: "m", productIds: { app_store: "m2", play_store: "m2" } }] } };
+  assert.deepEqual(g.missingProducts({ variants: [{ id: "a", offeringId: "default", weight: 1 }, { id: "b", offeringId: "b", weight: 1 }] }, same), []);
+  // Real resolution with the V2 config.
+  const cfg = { offerings: off, currentOffering: "default", experiments: [ok] };
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    seen.add(g.resolveOfferings(cfg, { appUserId: `u${i}`, platform: "ios", appVersion: "1.2" }).current);
+    for (const ctx of [{ platform: "ios", appVersion: "1.1" }, { platform: "ios", appVersion: "1.0" }, { platform: "android", appVersion: "2.0" }])
+      assert.equal(g.resolveOfferings(cfg, { appUserId: `u${i}`, ...ctx }).current, "default");
+  }
+  assert.deepEqual([...seen].sort(), ["default", "prix-b"]);
 });

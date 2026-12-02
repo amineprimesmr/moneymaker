@@ -391,7 +391,24 @@ export async function mergeCustomers(project: Project, fromId: string, toId: str
   batch.set(from, { mergedInto: toId, entitlements: {}, activeEntitlements: [] }, { merge: true });
   batch.set(toRef, { aliases: FieldValue.arrayUnion(fromId) }, { merge: true });
   await batch.commit();
+  await mergeExperiments(project.id, fromSnap, toSnap).catch(e => console.error("experiments merge", project.id, e));
   await mergeCohort(project.id, fromSnap, toSnap, toRef, from);
+}
+
+/** Connexion d'un identifiant anonyme : la personne garde la variante de l'identifiant le plus ancien (comme RevenueCat)
+ *  et ne compte qu'une fois dans les résultats. */
+async function mergeExperiments(pid: string, fromSnap: FirebaseFirestore.DocumentSnapshot, toSnap: FirebaseFirestore.DocumentSnapshot) {
+  const col = db.collection(`projects/${pid}/experimentEnrollments`);
+  const mine = await col.where("appUserId", "==", fromSnap.id).get();
+  const fromFirst = Number(fromSnap.get("firstSeenAt") ?? Infinity), toFirst = Number(toSnap.get("firstSeenAt") ?? Infinity);
+  for (const d of mine.docs) {
+    const target = col.doc(`${d.get("experimentId")}_${encodeURIComponent(toSnap.id)}`);
+    await db.runTransaction(async t => {
+      const existing = await t.get(target);
+      if (!existing.exists || fromFirst < toFirst) t.set(target, { ...d.data(), appUserId: toSnap.id });
+      t.delete(d.ref);
+    });
+  }
 }
 
 /** Comme RevenueCat : des identifiants fusionnés comptent pour un seul client, daté du premier passage

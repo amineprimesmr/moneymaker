@@ -62,13 +62,18 @@ export async function tabGrowth(el, h) {
   <button class="primary section" id="tgSave">Enregistrer ciblage &amp; placements</button>
 
   <div class="card section"><h2>Expériences A/B</h2>
-    <p class="muted">Chaque utilisateur (appUserId) est affecté de façon stable à une variante (hachage). Une seule expérience active par placement ; les variantes sont figées une fois l'expérience lancée.</p>
+    <p class="muted">Seules les personnes du public choisi entrent dans le test ; les autres gardent l'offre normale. Chacun garde sa variante. Un client est dans un seul test à la fois par placement : le premier de la liste est prioritaire.</p>
     <div id="exps"></div>
-    <h3 style="margin-top:14px">Nouvelle expérience</h3>
+    <h3 style="margin-top:14px" id="exTitle">Nouvelle expérience</h3>
     <div class="row"><div class="field"><label>Nom</label><input id="exName" placeholder="Prix annuel 49 € vs 59 €"></div>
       <div class="field"><label>Placement</label><select id="exPl"><option value="default">default (offre courante)</option>${Object.keys(targeting.placements).map(k => `<option>${esc(k)}</option>`).join("")}</select></div></div>
     <div id="exVars"></div><button class="small" id="exAddVar">+ Variante</button>
-    <div class="row" style="margin-top:10px"><button id="exDraft">Créer en brouillon</button><button class="primary" id="exStart">Créer et lancer</button></div>
+    <h3 style="margin-top:14px">Public du test</h3>
+    <p class="muted">Si une variante propose un nouveau produit, indique la première version de l'app qui sait l'afficher : les anciennes versions gardent l'offre normale.</p>
+    <div class="row"><div class="field"><label>Qui entre</label><select id="exEnroll"><option value="new">Nouveaux clients seulement</option><option value="all">Nouveaux et anciens clients</option></select></div>
+      <div class="field"><label>Part du public (%)</label><input id="exPct" type="number" min="10" max="100" value="100"></div></div>
+    <div id="exAud"></div>
+    <div class="row" style="margin-top:10px"><button id="exDraft">Enregistrer en brouillon</button><button class="primary" id="exStart">Enregistrer et lancer</button><button id="exCancel" hidden>Annuler</button></div>
     <div id="exResults"></div>
   </div>`;
 
@@ -135,32 +140,35 @@ export async function tabGrowth(el, h) {
   fill();
 
   // ── Targeting rules ──
+  const condFields = c => `<div class="row"><div class="field"><label>Pays (FR, BE…)</label><input data-k="countries" value="${esc((c.countries ?? []).join(", "))}"></div>
+        <div class="field"><label>Plateformes</label><div class="row">${PLATFORMS.map(pl => `<label class="row" style="flex:0;white-space:nowrap"><input type="checkbox" data-pl="${pl}" style="width:auto" ${(c.platforms ?? []).includes(pl) ? "checked" : ""}> ${pl}</label>`).join("")}</div></div></div>
+      <div class="row"><div class="field"><label>Version min</label><input data-k="appVersionMin" value="${esc(c.appVersionMin ?? "")}" placeholder="2.0"></div>
+        <div class="field"><label>Version max</label><input data-k="appVersionMax" value="${esc(c.appVersionMax ?? "")}"></div>
+        <div class="field"><label>Attributs (clé=valeur, …)</label><input data-k="attributes" value="${esc(Object.entries(c.attributes ?? {}).map(([k, v]) => `${k}=${v}`).join(", "))}"></div>
+        <label class="row" style="flex:0;white-space:nowrap"><input type="checkbox" data-k="newCustomersOnly" style="width:auto" ${c.newCustomersOnly ? "checked" : ""}> nouveaux clients</label></div>`;
+  const readCond = node => {
+    const v = k => node.querySelector(`[data-k="${k}"]`).value.trim();
+    const attrs = Object.fromEntries(split(v("attributes")).map(s => s.split("=").map(x => x.trim())).filter(([k]) => k));
+    const pl = [...node.querySelectorAll("[data-pl]:checked")].map(x => x.dataset.pl);
+    return {
+      ...(split(v("countries")).length ? { countries: split(v("countries")).map(x => x.toUpperCase()) } : {}),
+      ...(pl.length ? { platforms: pl } : {}),
+      ...(v("appVersionMin") ? { appVersionMin: v("appVersionMin") } : {}),
+      ...(v("appVersionMax") ? { appVersionMax: v("appVersionMax") } : {}),
+      ...(Object.keys(attrs).length ? { attributes: attrs } : {}),
+      ...(node.querySelector('[data-k="newCustomersOnly"]').checked ? { newCustomersOnly: true } : {}),
+    };
+  };
   const ruleRow = (r, i, scope) => {
     const c = r.conditions ?? {};
     return `<div class="card" style="margin-bottom:8px" data-rule="${scope}:${i}">
       <div class="row"><input data-k="name" placeholder="Nom" value="${esc(r.name ?? "")}"><div class="field"><label>→ offre</label>${offSelect('data-k="offeringId"', r.offeringId)}</div>
         <button class="small" data-up="${scope}:${i}">↑</button><button class="small danger" data-del="${scope}:${i}">✕</button></div>
-      <div class="row"><div class="field"><label>Pays (FR, BE…)</label><input data-k="countries" value="${esc((c.countries ?? []).join(", "))}"></div>
-        <div class="field"><label>Plateformes</label><div class="row">${PLATFORMS.map(pl => `<label class="row" style="flex:0;white-space:nowrap"><input type="checkbox" data-pl="${pl}" style="width:auto" ${(c.platforms ?? []).includes(pl) ? "checked" : ""}> ${pl}</label>`).join("")}</div></div></div>
-      <div class="row"><div class="field"><label>Version min</label><input data-k="appVersionMin" value="${esc(c.appVersionMin ?? "")}" placeholder="2.0"></div>
-        <div class="field"><label>Version max</label><input data-k="appVersionMax" value="${esc(c.appVersionMax ?? "")}"></div>
-        <div class="field"><label>Attributs (clé=valeur, …)</label><input data-k="attributes" value="${esc(Object.entries(c.attributes ?? {}).map(([k, v]) => `${k}=${v}`).join(", "))}"></div>
-        <label class="row" style="flex:0;white-space:nowrap"><input type="checkbox" data-k="newCustomersOnly" style="width:auto" ${c.newCustomersOnly ? "checked" : ""}> nouveaux clients</label></div></div>`;
+      ${condFields(c)}</div>`;
   };
   const readRule = node => {
     const v = k => node.querySelector(`[data-k="${k}"]`).value.trim();
-    const attrs = Object.fromEntries(split(v("attributes")).map(s => s.split("=").map(x => x.trim())).filter(([k]) => k));
-    return {
-      id: node.dataset.id, name: v("name") || undefined, offeringId: v("offeringId"),
-      conditions: {
-        ...(split(v("countries")).length ? { countries: split(v("countries")).map(x => x.toUpperCase()) } : {}),
-        ...(() => { const pl = [...node.querySelectorAll("[data-pl]:checked")].map(x => x.dataset.pl); return pl.length ? { platforms: pl } : {}; })(),
-        ...(v("appVersionMin") ? { appVersionMin: v("appVersionMin") } : {}),
-        ...(v("appVersionMax") ? { appVersionMax: v("appVersionMax") } : {}),
-        ...(Object.keys(attrs).length ? { attributes: attrs } : {}),
-        ...(node.querySelector('[data-k="newCustomersOnly"]').checked ? { newCustomersOnly: true } : {}),
-      },
-    };
+    return { id: node.dataset.id, name: v("name") || undefined, offeringId: v("offeringId"), conditions: readCond(node) };
   };
   const syncFromDom = () => {
     targeting.rules = qa('#rules [data-rule]').map((n, i) => ({ ...readRule(n), id: targeting.rules[i]?.id ?? `rule_${Date.now()}_${i}` }));
@@ -196,18 +204,33 @@ export async function tabGrowth(el, h) {
   renderTargeting();
 
   // ── Experiments ──
-  const statusPill = s => `<span class="pill ${s === "running" ? "ok" : s === "stopped" ? "" : "warn"}">${{ draft: "brouillon", running: "en cours", stopped: "terminée" }[s]}</span>`;
+  const statusPill = s => `<span class="pill ${s === "running" ? "ok" : s === "stopped" ? "" : "warn"}">${{ draft: "brouillon", running: "en cours", paused: "en pause", stopped: "terminée" }[s]}</span>`;
+  const audienceText = e => {
+    const c = e.audience ?? {};
+    const parts = [c.platforms?.join(", "), c.appVersionMin && `≥ ${c.appVersionMin}`, c.appVersionMax && `≤ ${c.appVersionMax}`, c.countries?.join(", "),
+      ...Object.entries(c.attributes ?? {}).map(([k, v]) => `${k}=${v}`), e.enrollment === "new" && "nouveaux clients", e.percentage && e.percentage < 100 && `${e.percentage} %`].filter(Boolean);
+    return parts.length ? parts.map(x => `<bdi>${esc(x)}</bdi>`).join(" · ") : `<span class="muted">Tout le monde</span>`;
+  };
   const renderExps = () => {
-    q("#exps").innerHTML = experiments.length ? `<table><thead><tr><th>Expérience</th><th>Placement</th><th>Variantes</th><th>Statut</th><th>Début</th><th></th></tr></thead><tbody>${experiments.map((e, i) => `<tr>
-      <td><b><bdi>${esc(e.name)}</bdi></b><div class="muted mono">${esc(e.id)}</div></td><td>${esc(e.placement ?? "default")}</td>
+    q("#exps").innerHTML = experiments.length ? `<table><thead><tr><th>Expérience</th><th>Placement</th><th>Public</th><th>Variantes</th><th>Statut</th><th>Début</th><th></th></tr></thead><tbody>${experiments.map((e, i) => `<tr>
+      <td><b><bdi>${esc(e.name)}</bdi></b><div class="muted mono">${esc(e.id)}</div></td><td>${esc(e.placement ?? "default")}</td><td>${audienceText(e)}</td>
       <td>${e.variants.map(v => `${esc(v.id)} → <span class="mono">${esc(v.offeringId)}</span> (${v.weight})`).join("<br>")}</td>
       <td>${statusPill(e.status)}</td><td>${h.date(e.startedAt)}</td>
-      <td style="white-space:nowrap">${e.status === "draft" ? `<button class="small primary" data-exgo="${i}">Lancer</button> <button class="small danger" data-exrm="${i}">Supprimer</button>` : ""}
-        ${e.status === "running" ? `<button class="small danger" data-exstop="${i}">Arrêter</button>` : ""}
+      <td style="white-space:nowrap">${i > 0 ? `<button class="small" data-exup="${i}" title="Priorité">↑</button> ` : ""}${e.status === "draft" ? `<button class="small primary" data-exgo="${i}">Lancer</button> <button class="small" data-exedit="${i}">Modifier</button> <button class="small danger" data-exrm="${i}">Supprimer</button>` : ""}
+        ${e.status === "running" ? `<button class="small" data-expause="${i}">Pause</button>` : ""}${e.status === "paused" ? `<button class="small primary" data-exresume="${i}">Reprendre</button>` : ""}
+        ${e.status === "running" || e.status === "paused" ? ` <button class="small" data-expct="${i}">%</button> <button class="small danger" data-exstop="${i}">Arrêter</button>` : ""}
         ${e.status !== "draft" ? `<button class="small" data-exres="${esc(e.id)}">Résultats</button>` : ""}</td></tr>`).join("")}</tbody></table>`
       : `<p class="muted">Aucune expérience.</p>`;
     const mutate = async (fn, msg) => { const backup = structuredClone(experiments); fn(); if (!(await save({ experiments }, msg))) { experiments.splice(0, experiments.length, ...backup); } renderExps(); };
     qa("[data-exgo]").forEach(b => b.onclick = () => mutate(() => { experiments[b.dataset.exgo].status = "running"; }, "Expérience lancée"));
+    qa("[data-expause]").forEach(b => b.onclick = () => mutate(() => { experiments[b.dataset.expause].status = "paused"; }, "Expérience en pause"));
+    qa("[data-exresume]").forEach(b => b.onclick = () => mutate(() => { experiments[b.dataset.exresume].status = "running"; }, "Expérience reprise"));
+    qa("[data-exup]").forEach(b => b.onclick = () => mutate(() => { const i = Number(b.dataset.exup); [experiments[i - 1], experiments[i]] = [experiments[i], experiments[i - 1]]; }, "Priorité modifiée"));
+    qa("[data-expct]").forEach(b => b.onclick = () => {
+      const e = experiments[b.dataset.expct], v = prompt("Part du public (%)", e.percentage ?? 100);
+      if (v !== null) mutate(() => { e.percentage = Number(v); }, "Enregistré");
+    });
+    qa("[data-exedit]").forEach(b => b.onclick = () => edit(Number(b.dataset.exedit)));
     qa("[data-exstop]").forEach(b => b.onclick = () => confirm("Arrêter l'expérience ? Elle ne pourra pas être relancée.") && mutate(() => { experiments[b.dataset.exstop].status = "stopped"; }, "Expérience arrêtée"));
     qa("[data-exrm]").forEach(b => b.onclick = () => mutate(() => { experiments.splice(Number(b.dataset.exrm), 1); }, "Supprimée"));
     qa("[data-exres]").forEach(b => b.onclick = () => showResults(b.dataset.exres));
@@ -233,20 +256,36 @@ export async function tabGrowth(el, h) {
   };
   const readVars = () => { draftVars = qa("[data-var]").map(n => ({ id: n.querySelector("[data-vid]").value.trim(), offeringId: n.querySelector("[data-voff]").value, weight: Number(n.querySelector("[data-vw]").value) || 0 })); };
   q("#exAddVar").onclick = () => { readVars(); if (draftVars.length < 5) draftVars.push({ id: `v${draftVars.length + 1}`, offeringId: offIds[0], weight: 50 }); renderVars(); };
+  // Brouillon en cours de modification (null = nouvelle expérience).
+  let editing = null;
+  const fillForm = e => {
+    q("#exTitle").textContent = e ? "Modifier l'expérience" : "Nouvelle expérience";
+    q("#exName").value = e?.name ?? ""; q("#exPl").value = e?.placement ?? "default";
+    q("#exEnroll").value = e ? (e.enrollment ?? "all") : "new"; q("#exPct").value = e?.percentage ?? 100;
+    q("#exAud").innerHTML = condFields(e?.audience ?? {});
+    if (e) draftVars = structuredClone(e.variants);
+    q("#exCancel").hidden = !e;
+    renderVars();
+  };
+  const edit = i => { editing = experiments[i].id; fillForm(experiments[i]); q("#exTitle").scrollIntoView({ behavior: "smooth", block: "center" }); };
   const create = async status => {
     readVars();
     const name = q("#exName").value.trim();
     if (!name) return toast("Donne un nom à l'expérience");
-    const id = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) + "_" + Date.now().toString(36);
-    const pl = q("#exPl").value;
-    experiments.push({ id, name, status, ...(pl !== "default" ? { placement: pl } : {}), variants: draftVars });
-    if (await save({ experiments }, status === "running" ? "Expérience lancée" : "Brouillon créé")) { q("#exName").value = ""; }
-    else experiments.pop();
+    const id = editing ?? name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) + "_" + Date.now().toString(36);
+    const pl = q("#exPl").value, pct = Number(q("#exPct").value) || 100, audience = readCond(q("#exAud"));
+    const exp = { id, name, status, ...(pl !== "default" ? { placement: pl } : {}), variants: draftVars, enrollment: q("#exEnroll").value,
+      ...(pct !== 100 ? { percentage: pct } : {}), ...(Object.keys(audience).length ? { audience } : {}) };
+    const backup = structuredClone(experiments), at = experiments.findIndex(e => e.id === id);
+    if (at >= 0) experiments[at] = exp; else experiments.push(exp);
+    if (await save({ experiments }, status === "running" ? "Expérience lancée" : "Brouillon enregistré")) { editing = null; fillForm(null); }
+    else experiments.splice(0, experiments.length, ...backup);
     renderExps();
   };
   q("#exDraft").onclick = () => create("draft");
   q("#exStart").onclick = () => create("running");
-  renderVars(); renderExps();
+  q("#exCancel").onclick = () => { editing = null; fillForm(null); };
+  fillForm(null); renderExps();
   webSection(el, h, cfg, offIds, save);
 }
 

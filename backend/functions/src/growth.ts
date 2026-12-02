@@ -3,8 +3,12 @@
  * Pure functions only (no Firestore) — unit-tested in tests/growth.test.cjs.
  *
  * Resolution order (documented in llms.txt):
- *   1. A running experiment on the placement (or on "default" for `current`) wins for every user with an appUserId:
- *      the user is deterministically assigned to a variant (sha256(appUserId + ":" + experimentId)), weights respected.
+ *   1. Experiments on the placement (or on "default" for `current`), for a user with an appUserId — like RevenueCat:
+ *      a user already enrolled keeps their variant while the experiment is running or paused; otherwise the running
+ *      experiments are tried in list order (priority): audience, enrollment type, percentage. The variant is
+ *      deterministic (sha256(appUserId + ":" + experimentId)), weights respected.
+ *      The platform and app version of the audience are re-checked on every request, even for enrolled users:
+ *      a device that cannot show the tested products never receives them.
  *   2. Otherwise the first matching targeting rule (placement rules for a placement, global rules for `current`).
  *   3. Otherwise the placement's fixed offeringId, then config.currentOffering, then the first offering.
  */
@@ -21,12 +25,20 @@ export interface Placement { offeringId?: string; rules?: TargetingRule[] }
 export interface Targeting { rules: TargetingRule[]; placements: Record<string, Placement> }
 export interface Variant { id: string; offeringId: string; weight: number }
 export interface Experiment {
-  id: string; name: string; status: "draft" | "running" | "stopped"; placement?: string;
+  id: string; name: string; status: "draft" | "running" | "paused" | "stopped"; placement?: string;
   variants: Variant[]; startedAt?: number; stoppedAt?: number;
+  /** Who may enter (same conditions as targeting rules). Missing = everyone. */
+  audience?: Conditions;
+  /** "new" = customers first seen after the start; "all" (or missing) = new and existing customers. */
+  enrollment?: "new" | "all";
+  /** Share of the audience that enters the experiment, 10–100 (missing = 100). */
+  percentage?: number;
 }
 export interface Context {
   appUserId?: string; platform?: string; appVersion?: string; country?: string;
   attributes?: Record<string, string>; isNewCustomer?: boolean;
+  /** First time the customer was seen (undefined = never seen before this request). */
+  firstSeenAt?: number;
 }
 
 // ── Paywall config ─────────────────────────────────────────────────────────
@@ -177,13 +189,40 @@ export function matchConditions(c: Conditions, ctx: Context): boolean {
 export const firstMatch = (rules: TargetingRule[] | undefined, ctx: Context) => rules?.find(r => matchConditions(r.conditions, ctx));
 
 // ── Experiments ────────────────────────────────────────────────────────────
-export function sanitizeExperiments(list: any, offeringIds: Set<string>, previous: Experiment[] = [], now = Date.now()): Experiment[] {
+const STATUSES = ["draft", "running", "paused", "stopped"];
+/** JSON with sorted keys: Firestore does not keep the key order of maps. */
+const stable = (v: any): string => JSON.stringify(v ?? null, (_k, x) =>
+  x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
+
+const PLATFORM_KEY: Record<Platform, string> = { ios: "app_store", android: "play_store", web: "stripe" };
+const PLATFORM_NAME: Record<Platform, string> = { ios: "iOS", android: "Android", web: "Web" };
+const hasProduct = (pkg: any, pl: Platform) => !!pkg?.productIds?.[PLATFORM_KEY[pl]];
+
+/**
+ * Packages that some users would lose if the experiment started: on a targeted platform, a variant has a package
+ * without product there, while another variant does offer something in its place.
+ */
+export function missingProducts(exp: Pick<Experiment, "variants" | "audience">, offerings: Record<string, any>) {
+  const packages = (v: Variant): any[] => offerings[v.offeringId]?.packages ?? [];
+  const used = PLATFORMS.filter(pl => exp.variants.some(v => packages(v).some(p => hasProduct(p, pl))));
+  const targeted = exp.audience?.platforms?.length ? exp.audience.platforms : used;
+  const out: { offeringId: string; packageId: string; platform: Platform }[] = [];
+  for (const pl of targeted) for (const v of exp.variants) for (const p of packages(v)) {
+    if (hasProduct(p, pl)) continue;
+    // Missing in the same way everywhere (e.g. an iOS-only lifetime in every variant): nobody loses anything.
+    if (exp.variants.every(o => packages(o).some(q => q.id === p.id && !hasProduct(q, pl)))) continue;
+    out.push({ offeringId: v.offeringId, packageId: String(p.id), platform: pl });
+  }
+  return out;
+}
+
+export function sanitizeExperiments(list: any, offeringIds: Set<string>, previous: Experiment[] = [], now = Date.now(), offerings: Record<string, any> = {}): Experiment[] {
   if (!Array.isArray(list) || list.length > 50) throw new HttpError(400, "invalid_experiments");
   const prev = new Map(previous.map(e => [e.id, e]));
   const out = list.map((e: any): Experiment => {
     const id = cleanId(e?.id, 64);
     const status = e.status ?? "draft";
-    if (!["draft", "running", "stopped"].includes(status)) throw new HttpError(400, "invalid_experiment_status");
+    if (!STATUSES.includes(status)) throw new HttpError(400, "invalid_experiment_status");
     if (!Array.isArray(e.variants) || e.variants.length < 2 || e.variants.length > 5) throw new HttpError(400, "invalid_variants", `Expérience ${id} : 2 à 5 variantes`);
     const variants = e.variants.map((v: any) => {
       const offeringId = cleanId(v?.offeringId, 64);
@@ -195,19 +234,39 @@ export function sanitizeExperiments(list: any, offeringIds: Set<string>, previou
     if (new Set(variants.map((v: Variant) => v.id)).size !== variants.length) throw new HttpError(400, "duplicate_variant");
     if (!variants.some((v: Variant) => v.weight > 0)) throw new HttpError(400, "invalid_weight", "Au moins un poids > 0");
     const before = prev.get(id);
-    // Variants of a running/stopped experiment are frozen (changing them would corrupt results).
-    if (before && before.status !== "draft" && JSON.stringify(before.variants) !== JSON.stringify(variants)) throw new HttpError(400, "experiment_locked", `Expérience ${id} : variantes figées une fois lancée`);
-    if (before?.status === "stopped" && status !== "stopped") throw new HttpError(400, "experiment_stopped", `Expérience ${id} : terminée, crée-en une nouvelle`);
-    const placement = e.placement && e.placement !== "default" ? cleanId(e.placement, 64) : undefined;
-    return compact({
-      id, name: str(e.name, 100, "invalid_experiment_name") ?? id, status, placement, variants,
+    const started = !!before && before.status !== "draft";
+    // A field left out of a started experiment keeps its value (clients that do not know it yet).
+    const keep = (k: "audience" | "enrollment" | "percentage" | "placement") => (started && e[k] === undefined ? before![k] : e[k]);
+    const conditions = sanitizeConditions(keep("audience"));
+    const audience = Object.keys(conditions).length ? conditions : undefined;
+    const enrollment = keep("enrollment") ?? undefined;
+    if (enrollment !== undefined && enrollment !== "new" && enrollment !== "all") throw new HttpError(400, "invalid_enrollment", "new | all");
+    const rawPct = keep("percentage");
+    const percentage = rawPct === undefined || rawPct === null || rawPct === "" ? undefined : Number(rawPct);
+    if (percentage !== undefined && (!Number.isFinite(percentage) || percentage < 10 || percentage > 100)) throw new HttpError(400, "invalid_percentage", "Pourcentage entre 10 et 100");
+    const rawPl = keep("placement");
+    const placement = rawPl && rawPl !== "default" ? cleanId(rawPl, 64) : undefined;
+    if (started) {
+      if (status === "draft") throw new HttpError(400, "experiment_locked", `Expérience ${id} : déjà lancée, elle ne peut plus redevenir un brouillon`);
+      if (before!.status === "stopped" && status !== "stopped") throw new HttpError(400, "experiment_stopped", `Expérience ${id} : terminée, crée-en une nouvelle`);
+      // Everything that decides who sees what is frozen once started (changing it would corrupt results).
+      if (stable(before!.variants) !== stable(variants)) throw new HttpError(400, "experiment_locked", `Expérience ${id} : variantes figées une fois lancée`);
+      if (stable(before!.audience) !== stable(audience) || before!.enrollment !== enrollment || before!.placement !== placement)
+        throw new HttpError(400, "experiment_locked", `Expérience ${id} : public figé une fois lancée (seul le pourcentage peut changer)`);
+    } else if (status === "paused") throw new HttpError(400, "invalid_experiment_status", `Expérience ${id} : pas encore lancée`);
+    const exp: Experiment = compact({
+      id, name: str(e.name, 100, "invalid_experiment_name") ?? id, status, placement, variants, audience, enrollment, percentage,
       startedAt: status === "draft" ? undefined : before?.startedAt ?? (typeof e.startedAt === "number" ? e.startedAt : now),
       stoppedAt: status === "stopped" ? before?.stoppedAt ?? now : undefined,
     });
+    if (!started && status === "running") {
+      const m = missingProducts(exp, offerings)[0];
+      if (m) throw new HttpError(400, "experiment_missing_products",
+        `Expérience ${id} : l'offre « ${m.offeringId} » n'a pas de produit ${PLATFORM_NAME[m.platform]} pour « ${m.packageId} ». Ajoute ce produit ou limite le public aux autres plateformes.`);
+    }
+    return exp;
   });
   if (new Set(out.map(e => e.id)).size !== out.length) throw new HttpError(400, "duplicate_experiment");
-  const running = out.filter(e => e.status === "running").map(e => e.placement ?? "default");
-  if (new Set(running).size !== running.length) throw new HttpError(400, "experiment_conflict", "Une seule expérience active par placement");
   return out;
 }
 
@@ -223,33 +282,61 @@ export function assignVariant(appUserId: string, exp: Pick<Experiment, "id" | "v
   const pos = exp.variants.filter(v => v.weight > 0); return pos[pos.length - 1];
 }
 
+/** Can this device show the experiment at all? (platform and app version, checked even for enrolled users) */
+const deviceMatches = (exp: Experiment, ctx: Context) => matchConditions(
+  { platforms: exp.audience?.platforms, appVersionMin: exp.audience?.appVersionMin, appVersionMax: exp.audience?.appVersionMax }, ctx);
+
+/** May a user who is not enrolled yet enter this experiment now? */
+export function canEnter(exp: Experiment, ctx: Context): boolean {
+  if (exp.status !== "running" || !ctx.appUserId) return false;
+  if (!matchConditions(exp.audience ?? {}, ctx)) return false;
+  if (exp.enrollment === "new" && ctx.firstSeenAt !== undefined && ctx.firstSeenAt < (exp.startedAt ?? 0)) return false;
+  // Salted differently from the variant, so a 10 % share still splits evenly between variants.
+  return exp.percentage === undefined || bucket(ctx.appUserId, `${exp.id}:audience`) * 100 < exp.percentage;
+}
+
+export const activeExperiments = (list: Experiment[] | undefined) => (list ?? []).filter(e => e.status === "running" || e.status === "paused");
+
 // ── Resolution ─────────────────────────────────────────────────────────────
 export interface Resolution {
   current: string | null;
   placements: Record<string, string | null>;
   experiments: { experimentId: string; variant: string; placement: string; offeringId: string }[];
+  /** Experiments entered during this request (to record). */
+  entered: string[];
 }
 
 export function resolveOfferings(
   config: { offerings: Record<string, unknown>; currentOffering?: string; targeting?: Targeting; experiments?: Experiment[] },
   ctx: Context,
+  /** experimentId → variant already recorded for this user. */
+  enrolled: Record<string, string> = {},
 ): Resolution {
   const exists = (id?: string) => (id && config.offerings[id] ? id : undefined);
   const experiments: Resolution["experiments"] = [];
+  const entered: string[] = [];
   const fromExperiment = (placement: string) => {
     if (!ctx.appUserId) return undefined;
-    const exp = config.experiments?.find(e => e.status === "running" && (e.placement ?? "default") === placement);
+    const active = activeExperiments(config.experiments).filter(e => (e.placement ?? "default") === placement);
+    const serve = (exp: Experiment, v: Variant) => {
+      experiments.push({ experimentId: exp.id, variant: v.id, placement, offeringId: v.offeringId });
+      return v.offeringId;
+    };
+    // Already in an experiment: stays in it (and in no other) while it is running or paused.
+    const current = active.map(exp => ({ exp, v: exp.variants.find(x => x.id === enrolled[exp.id]) })).find(x => x.v);
+    if (current) return current.v && exists(current.v.offeringId) && deviceMatches(current.exp, ctx) ? serve(current.exp, current.v) : undefined;
+    const exp = active.find(e => canEnter(e, ctx));
     if (!exp) return undefined;
     const v = assignVariant(ctx.appUserId, exp);
     if (!exists(v.offeringId)) return undefined;
-    experiments.push({ experimentId: exp.id, variant: v.id, placement, offeringId: v.offeringId });
-    return v.offeringId;
+    entered.push(exp.id);
+    return serve(exp, v);
   };
   const fallback = exists(config.currentOffering) ?? Object.keys(config.offerings)[0] ?? null;
   const current = fromExperiment("default") ?? exists(firstMatch(config.targeting?.rules, ctx)?.offeringId) ?? fallback;
   const placements = Object.fromEntries(Object.entries(config.targeting?.placements ?? {}).map(([id, p]) => [id,
     fromExperiment(id) ?? exists(firstMatch(p.rules, ctx)?.offeringId) ?? exists(p.offeringId) ?? current]));
-  return { current, placements, experiments };
+  return { current, placements, experiments, entered };
 }
 
 // ── Results statistics ─────────────────────────────────────────────────────
