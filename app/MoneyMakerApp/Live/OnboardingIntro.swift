@@ -151,8 +151,8 @@ struct IntroDashboard: View {
 
     private var overview: Overview { model.overview }
     private let tabItems: [MMTabBar.Item] = [
-        .init(tag: 0, title: String(localized: "Accueil"), icon: "square.grid.2x2.fill"),
-        .init(tag: 1, title: String(localized: "Ventes"), icon: "bolt.fill"),
+        .init(tag: 0, title: String(localized: "Accueil"), icon: "house.fill"),
+        .init(tag: 1, title: String(localized: "Ventes"), icon: "arrow.left.arrow.right"),
         .init(tag: 3, title: String(localized: "Classement"), icon: "trophy.fill"),
     ]
 

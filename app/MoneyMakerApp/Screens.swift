@@ -166,9 +166,10 @@ struct RootTabView: View {
     private var pinsSidebar: Bool { rootWidth >= MMAdaptive.sidebarMinWidth }
 
     private let items: [MMTabBar.Item] = [
-        .init(tag: 0, title: String(localized: "Accueil"), icon: "square.grid.2x2.fill"),
-        .init(tag: 1, title: String(localized: "Ventes"), icon: "bolt.fill"),
-        .init(tag: 2, title: String(localized: "Apps"), icon: "star.fill"),
+        .init(tag: 0, title: String(localized: "Accueil"), icon: "house.fill"),
+        .init(tag: 1, title: String(localized: "Ventes"), icon: "arrow.left.arrow.right"),
+        // Page Mes apps retirée temporairement (3 déc. 2026) : remettre cette ligne suffit ; le tutoriel saute ses étapes tout seul.
+        // .init(tag: 2, title: String(localized: "Apps"), icon: "star.fill"),
         .init(tag: 3, title: String(localized: "Classement"), icon: "trophy.fill"),
     ]
     @State private var showSettings = false
