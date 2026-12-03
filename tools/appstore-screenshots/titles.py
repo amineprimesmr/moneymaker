@@ -6,7 +6,7 @@ def fit(t,target):
     while ImageFont.truetype(F,s+2).getlength(t)<=target: s+=2
     return s
 S1=fit('TRACK ET ANALYSE',620*S);S2=fit('TES VENTES',1100*S)
-T={'mm_2':('TES VENTES',"SANS OUVRIR L'APP",2420),'mm_5':('ÉCRASE','LES AUTRES',420),'mm_3':('VOIS OÙ','ÇA PAIE',420),'mm_4':('LES CHIFFRES',"PAS D'EXCUSES",420),'mm_6':('TOUT','EN UN REGARD',420)}
+T={'mm_2':('TES VENTES',"SANS OUVRIR L'APP",2420),'mm_5':('ÉCRASE','LES AUTRES',420),'mm_3':('TES REVENUS','PAR PAYS',420),'mm_4':('CHAQUE ACHAT','EN DIRECT',420),'mm_6':('TA JOURNÉE','EN CHIFFRES',420)}
 p='app-store-screenshots.json';D=json.load(open(p))
 for s in D['slidesByDevice'][D['device']]:
     if s['id'] not in T: continue
