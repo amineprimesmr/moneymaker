@@ -310,6 +310,7 @@ final class Store: ObservableObject {
         token = nil; overview = nil; today = nil; feed = []; alerts = []; error = nil
         selectedIds = []
         LongHistory.shared.reset()
+        EvolutionStore.shared.reset()
         SetupCache.shared.reset()
         FinanceModel.shared.reset()
         PosthogStore.shared.reset()

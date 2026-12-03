@@ -152,7 +152,9 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
   // Daily snapshots win over reconstruction when present and unfiltered.
   const snap = new Map<string, ChartDaily>();
   if (!hasFilters(o.filters)) for (const s of data.daily ?? []) snap.set(s.date, s);
-  const snapFor = (b: Bucket) => snap.get(iso(pointAt(b, o.now)));
+  // L'instantané est pris à 00 h 05 UTC : celui daté du lendemain est l'état à la fin de la journée.
+  // Aujourd'hui n'en a pas encore : il est recalculé en direct depuis les achats.
+  const snapFor = (b: Bucket) => snap.get(iso(pointAt(b, o.now) + DAY));
 
   const subs = d.purchases.filter(p => isSub(p));
   const activeCount = (t: number) => subs.reduce((n, p) => n + (paidActiveAt(p, t) ? 1 : 0), 0);
@@ -329,7 +331,7 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
     case "churn": {
       const { churns } = subscriptionStarts(d.events);
       const rows = empty().map(r => ({ ...r, churned: 0, activeAtStart: 0 }));
-      bs.forEach((b, i) => { rows[i].activeAtStart = snap.get(iso(b.start - 1))?.activeSubscriptions ?? activeCount(b.start - 1); });
+      bs.forEach((b, i) => { rows[i].activeAtStart = snap.get(iso(b.start))?.activeSubscriptions ?? activeCount(b.start - 1); });
       for (const e of churns) { const i = indexOf(bs, e.at); if (i >= 0) rows[i].churned++; }
       const series = rows.map(r => ({ ...r, value: ratio(r.churned, r.activeAtStart + 0) } as ChartPoint));
       const s = sumSummary(series, ["churned"]);
@@ -391,6 +393,51 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
     }
   }
   throw new Error("unknown_chart");
+}
+
+/** Évolution jour par jour des chiffres affichés dans les pages de l'app, calculée sur un seul chargement de données. */
+export function evolutionSeries(data: ChartData, o: Omit<ChartOptions, "resolution">) {
+  const opt: ChartOptions = { ...o, resolution: "day" };
+  const bs = buckets(o.start, o.end, "day");
+  const d = clean(data, o.filters);
+  const of = (name: ChartName, field = "value") => computeChart(name, data, opt).series.map(p => (typeof p[field] === "number" ? p[field] as number : 0));
+  const perDay = (pick: (e: ChartEvent) => boolean) => {
+    const out: number[] = bs.map(() => 0);
+    for (const e of d.events) if (pick(e)) { const i = indexOf(bs, e.at); if (i >= 0) out[i]++; }
+    return out;
+  };
+  const type = (t: string) => perDay(e => e.type === t);
+  // Nouveaux payants : même définition que metrics.ts, chaque client compté le jour de son premier paiement.
+  const seen = new Set<string>();
+  const newPaying = perDay(e => {
+    const pays = ((e.type === "INITIAL_PURCHASE" || e.type === "NON_RENEWING_PURCHASE") && !e.isTrial && (e.priceMicros ?? 0) > 0) || e.type === "TRIAL_CONVERTED";
+    if (!pays || seen.has(e.appUserId)) return false;
+    seen.add(e.appUserId);
+    return true;
+  });
+  // Clients qui paient : un client compte une seule fois, abonnement en cours ou achat unique encore valable.
+  const paying = bs.map(b => new Set(d.purchases.filter(p => paidActiveAt(p, pointAt(b, o.now))).map(p => p.appUserId)).size);
+  const subscribers = d.purchases.filter(isSub);
+  const cancelAt = new Map<string, number>();
+  for (const e of d.events) if (e.type === "CANCELLATION") cancelAt.set(`${e.appUserId}\u0000${e.productId}`, e.at);
+  const subscriberIds = (t: number) => new Set(subscribers.filter(p => paidActiveAt(p, t)).map(p => p.appUserId));
+  const oneTime = bs.map(b => {
+    const t = pointAt(b, o.now), subs = subscriberIds(t);
+    return new Set(d.purchases.filter(p => !isSub(p) && paidActiveAt(p, t) && !subs.has(p.appUserId)).map(p => p.appUserId)).size;
+  });
+  return {
+    currency: o.currency, start: bs[0]?.date ?? null,
+    series: {
+      mrr: of("mrr"), active_subscriptions: of("active_subscriptions"), active_trials: of("active_trials"),
+      churned: of("churn", "churned"), active_at_start: of("churn", "activeAtStart"),
+      trials_started: of("trial_conversion_rate", "started"), trials_converted: of("trial_conversion_rate", "converted"),
+      renewals: type("RENEWAL"), cancellations: type("CANCELLATION"), refunds: type("REFUND"), billing_issues: type("BILLING_ISSUE"),
+      sales: perDay(e => ["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE", "TRIAL_CONVERTED", "RENEWAL"].includes(e.type) && !e.isTrial && (e.priceMicros ?? 0) > 0),
+      // Abonnés payés chaque mois et pas résiliés à cette date : ceux qui portent le MRR.
+      monthly_subscriptions: bs.map(b => { const t = pointAt(b, o.now); return subscribers.filter(p => isPaidEveryMonth(p.periodMonths) && paidActiveAt(p, t) && (p.willRenew !== false || t < (cancelAt.get(`${p.appUserId}\u0000${p.productId}`) ?? o.now))).length; }),
+      new_paying: newPaying, paying, one_time: oneTime,
+    } as Record<string, number[]>,
+  };
 }
 
 export function chartToCsv(r: ChartResult): string {

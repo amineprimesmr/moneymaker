@@ -361,6 +361,7 @@ struct OverviewView: View {
                         let scope = store.viewIds
                         // Grille de tuiles reprise de la page Effort de V2 ; toucher ouvre le détail.
                         Group { if !PerfProbe.isOff("tiles") { HomeTiles(o: o, today: store.today).mmDataSwap(scope) } }
+                            .task(id: scope) { await EvolutionStore.shared.load(Array(scope), client: store.client) }
                             .task(id: scope) { await PosthogStore.shared.load(o.projects.map(\.projectId), client: store.client) }
                         if !PerfProbe.isOff("globe") { GlobeSection().id(HomeTutorialAnchor.globe).homeTutorialTarget(.globe) }
                         Text("Mis à jour \(Date(timeIntervalSince1970: o.generatedAt / 1000).formatted(.relative(presentation: .named)))")

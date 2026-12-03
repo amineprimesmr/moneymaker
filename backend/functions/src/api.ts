@@ -29,7 +29,7 @@ import { AsyncLocalStorage } from "async_hooks";
 import { getSigningKey, signResponse, SIGNATURE_HEADER, REQUEST_TIME_HEADER, NONCE_HEADER } from "./signing";
 import { Role, roleOf, atLeast, defaultRequired } from "./roles";
 import { audit, listAudit, listMembers, createInvite, deleteInvite, peekInvite, acceptInvite, setMemberRole, removeMember } from "./team";
-import { projectChart } from "./chartsLoader";
+import { projectChart, projectEvolution } from "./chartsLoader";
 import { chartToCsv, CHART_NAMES } from "./charts";
 import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, activeExperiments, aggregateResults, PAYWALL_EVENT_TYPES, Context } from "./growth";
 import { searchApps, syncTrackers, translateReview, lookupApp, TrackedApp } from "./appstore";
@@ -1783,6 +1783,11 @@ route("GET", "/v1/projects/:pid/anomalies", async (req, _res, [pid]) => {
 
 // ── Charts (RevenueCat parity) ─────────────────────────────────────────────
 route("GET", "/v1/charts", async () => ({ charts: CHART_NAMES }));
+
+route("GET", "/v1/projects/:pid/evolution", async (req, _res, [pid]) => {
+  const project = await projectFor(await authenticate(req), pid);
+  return widgetCached(req.headers["user-agent"], `evolution|${project.id}|${req.originalUrl}`, () => projectEvolution(project, req.query as Record<string, unknown>));
+});
 
 route("GET", "/v1/projects/:pid/charts/:name", async (req, res, [pid, name]) => {
   const project = await projectFor(await authenticate(req), pid);

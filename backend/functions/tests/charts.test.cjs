@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { computeChart, buckets, bucketStart, chartToCsv, CHART_NAMES } = require("../lib/charts");
+const { computeChart, evolutionSeries, buckets, bucketStart, chartToCsv, CHART_NAMES } = require("../lib/charts");
 
 const DAY = 86400000;
 const T0 = Date.UTC(2026, 0, 1); // Thursday
@@ -33,9 +33,9 @@ test("active subscriptions + MRR reconstructed from purchases, snapshots win", (
   assert.equal(mrr.series[9].value, 10_000_000) // l'annuel (c) n'entre pas dans le MRR;
   assert.equal(computeChart("arr", { ...empty, purchases }, opts()).summary.value, 120_000_000);
   assert.equal(computeChart("active_trials", { ...empty, purchases }, opts()).summary.value, 1);
-  const snap = computeChart("active_subscriptions", { ...empty, purchases, daily: [{ date: "2026-01-01", activeSubscriptions: 42 }] }, opts());
+  const snap = computeChart("active_subscriptions", { ...empty, purchases, daily: [{ date: "2026-01-02", activeSubscriptions: 42 }] }, opts());
   assert.equal(snap.series[0].value, 42);
-  const filtered = computeChart("active_subscriptions", { ...empty, purchases, daily: [{ date: "2026-01-01", activeSubscriptions: 42 }] }, opts({ filters: { store: "play_store" } }));
+  const filtered = computeChart("active_subscriptions", { ...empty, purchases, daily: [{ date: "2026-01-02", activeSubscriptions: 42 }] }, opts({ filters: { store: "play_store" } }));
   assert.equal(filtered.series[0].value, 0);
 });
 
@@ -157,4 +157,21 @@ test("chartInCurrency : montants convertis, comptes intacts", () => {
   assert.deepEqual([c.series[0].value, c.series[0].net, c.series[0].new], [5, 2, 3]);
   assert.ok(c.series[0].amount > 50e6);
   assert.equal(chartInCurrency(money, "EUR"), money);
+});
+
+test("evolution: une valeur par jour, clients comptés une fois, premier paiement seulement", () => {
+  const purchases = [
+    sub({ appUserId: "a", purchasedAt: T0 + 2 * DAY, expiresAt: T0 + 40 * DAY }),
+    sub({ appUserId: "a", productId: "life", type: "non_consumable", periodMonths: 0, purchasedAt: T0 + 3 * DAY, expiresAt: null }),
+    sub({ appUserId: "b", productId: "life", type: "non_consumable", periodMonths: 0, purchasedAt: T0 + 4 * DAY, expiresAt: null }),
+  ];
+  const events = [ev("INITIAL_PURCHASE", "a", T0 + 2 * DAY), ev("NON_RENEWING_PURCHASE", "a", T0 + 3 * DAY), ev("NON_RENEWING_PURCHASE", "b", T0 + 4 * DAY), ev("RENEWAL", "a", T0 + 5 * DAY), ev("CANCELLATION", "a", T0 + 6 * DAY)];
+  const r = evolutionSeries({ ...empty, purchases, events }, opts());
+  for (const [k, v] of Object.entries(r.series)) assert.equal(v.length, 10, k);
+  assert.equal(r.start, "2026-01-01");
+  assert.deepEqual(r.series.paying, [0, 0, 1, 1, 2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(r.series.one_time, [0, 0, 0, 0, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(r.series.new_paying, [0, 0, 1, 0, 1, 0, 0, 0, 0, 0]);
+  assert.equal(r.series.renewals[5], 1); assert.equal(r.series.cancellations[6], 1); assert.equal(r.series.sales[5], 1);
+  assert.equal(r.series.mrr[3], 10_000_000);
 });

@@ -25,6 +25,7 @@
 		2CEF7A7C6571C771B1C867E5 /* NativeSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FF224E83BFAEB191053A5C /* NativeSignIn.swift */; };
 		2CF983620AD73848582EF209 /* AutoTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF2C55340E1A6229E1A78CE /* AutoTour.swift */; };
 		2F13A1B4CC19D980D0A815C3 /* MoneyMakerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C830002B2BC4B3D96025D8 /* MoneyMakerApp.swift */; };
+		3106A10A86B04123A4C5CAE0 /* MetricEvolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03390A69F7D15BF95F44EB64 /* MetricEvolution.swift */; };
 		32490C4FFF847939B5F0CA38 /* WidgetIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D0A47CF847D152078B53C9 /* WidgetIcons.swift */; };
 		33D08D31BAA7DF6527DC7A6B /* MMTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33B41F707AED2D8405F6A5A /* MMTheme.swift */; };
 		34C6F46F5402FE92C6EA848F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FD14036EDE28FCAC59987859 /* Localizable.xcstrings */; };
@@ -130,6 +131,7 @@
 
 /* Begin PBXFileReference section */
 		02FF224E83BFAEB191053A5C /* NativeSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSignIn.swift; sourceTree = "<group>"; };
+		03390A69F7D15BF95F44EB64 /* MetricEvolution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricEvolution.swift; sourceTree = "<group>"; };
 		07F6EC84619636688C1DCB35 /* WidgetShots.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = WidgetShots.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		085353DA18F77BB99F763AD1 /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
 		0CC97D26693EDB0CA8221A74 /* AdaptiveLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveLayout.swift; sourceTree = "<group>"; };
@@ -312,6 +314,7 @@
 				C21C1B609F5745CA0CD1EC26 /* Leaderboard.swift */,
 				A82382FF73CC673CD177B62B /* LiveScreens.swift */,
 				7F8C9B2ECD231050E024974A /* LiveServices.swift */,
+				03390A69F7D15BF95F44EB64 /* MetricEvolution.swift */,
 				02FF224E83BFAEB191053A5C /* NativeSignIn.swift */,
 				1438563ECD8EDE22D4DDA467 /* NotificationPermissionView.swift */,
 				8541C762ACE83A281DC77934 /* Onboarding.swift */,
@@ -570,6 +573,7 @@
 				4794E62556120F3F01B74FEE /* MMTabBar.swift in Sources */,
 				FF6CF15644F82D3C4793F7B6 /* MMTheme.swift in Sources */,
 				9326301A3D76873B8F70C942 /* MetricCards.swift in Sources */,
+				3106A10A86B04123A4C5CAE0 /* MetricEvolution.swift in Sources */,
 				2F13A1B4CC19D980D0A815C3 /* MoneyMakerApp.swift in Sources */,
 				8EFD41694F6ACF6B5C362766 /* MoneyMakerClient.swift in Sources */,
 				2CEF7A7C6571C771B1C867E5 /* NativeSignIn.swift in Sources */,

@@ -143,19 +143,6 @@ enum HomeMetric: String, CaseIterable, Hashable, Identifiable {
             return .bars(perProject.count > 1 ? Array(perProject.suffix(16)) : [perProject.first ?? 0])
         }
     }
-
-    var explanation: String {
-        switch self {
-        case .today: String(localized: "Ventes encaissées depuis minuit. Les remboursements du jour sont indiqués à part.")
-        case .mrr: String(localized: "Revenu récurrent mensuel : ce que rapportent les abonnements actifs chaque mois.")
-        case .revenue: String(localized: "Ventes encaissées sur la période, tous canaux confondus. Les remboursements sont indiqués à part.")
-        case .subscriptions: String(localized: "Abonnements en cours et renouvelés, hors essais gratuits.")
-        case .paying: String(localized: "Clients qui paient en ce moment : abonnés actifs et achats encore valables. Les nouveaux clients sont ceux qui ont payé pour la première fois sur la période.")
-        case .trials: String(localized: "Essais gratuits en cours, qui deviendront des abonnements s'ils sont convertis.")
-        case .downloads: String(localized: "Premiers téléchargements sur la période. En direct : chaque première ouverture de l'app (SDK MoneyMaker) compte tout de suite, puis les chiffres officiels d'Apple remplacent ces jours-là dès qu'ils sont publiés (sous 48 h).")
-        case .newCustomers: String(localized: "Clients qui ont payé pour la première fois sur la période.")
-        }
-    }
 }
 
 extension Overview {
@@ -247,6 +234,7 @@ final class LongHistory: ObservableObject {
 struct HomeMetricDetail: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var history = LongHistory.shared
+    @ObservedObject private var evo = EvolutionStore.shared
     let metric: HomeMetric
     @State private var range: ChartRange = .month
     @State private var selected: Date?
@@ -264,7 +252,6 @@ struct HomeMetricDetail: View {
                 if metric != .today { dayStrip(pts: pts, cur: cur).padding(.horizontal, -16) }
                 if let o {
                     stats(o, pts: pts)
-                    Text(metric.explanation).font(MMFont.system(13)).foregroundStyle(MMColor.ink3).padding(.horizontal, 4)
                     perBusiness(o)
                 }
             }
@@ -283,6 +270,7 @@ struct HomeMetricDetail: View {
         }
         .mmPage()
         .task { await history.load(store) }
+        .task(id: store.viewIds) { await evo.load(Array(store.viewIds), client: store.client) }
         .sensoryFeedback(.selection, trigger: range)
         .sensoryFeedback(.selection, trigger: idx)
     }
@@ -334,9 +322,7 @@ struct HomeMetricDetail: View {
         let point = idx.map { pts[$0] }
         let shownValue: String = {
             guard let point else { return headline(o, pts: pts) }
-            if metric == .mrr { return Int(dayValue(point, pts) * 1e6).money(cur) }
-            if metric == .downloads { return Int(point.value.rounded()).formatted() }
-            return Int(point.value * 1e6).money(cur)
+            return pointText(point.value, cur)
         }()
         let values = pts.map(\.value)
         return VStack(alignment: .leading, spacing: 4) {
@@ -377,81 +363,115 @@ struct HomeMetricDetail: View {
 
     private func stats(_ o: Overview, pts: [MMPoint]) -> some View {
         let items = detailStats(o, pts: pts)
-        // Une ligne pleine largeur par donnée, dans la même carte que sur l'Accueil.
+        // Une ligne pleine largeur par donnée, avec son évolution sur la période choisie.
         return VStack(spacing: RecoveryTileTheme.gridSpacing) {
-            ForEach(Array(items.enumerated()), id: \.element.0) { i, item in
-                RecoveryTileSurface(dotsAnchor: .trailing, dotsReach: 0.7) {
-                    HStack(spacing: 12) {
-                        RecoveryTileHeader(symbol: item.2, title: item.0)
-                        Spacer(minLength: 8)
-                        Text(item.1).mmNumeric()
-                            .font(V2Font.system(size: 22, weight: .medium)).foregroundStyle(RecoveryTileTheme.value)
-                            .lineLimit(1).fixedSize()
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(maxWidth: .infinity).frame(height: 64)
-                    .accessibilityElement(children: .combine)
+            ForEach(Array(items.enumerated()), id: \.element.title) { i, item in
+                EvolutionRow(value: item.value, spark: item.spark) {
+                    RecoveryTileHeader(symbol: item.symbol, title: item.title)
                 }
                 .environment(\.recoveryDotSeed, 60 + i)
             }
         }
     }
 
-    private func detailStats(_ o: Overview, pts: [MMPoint]) -> [(String, String, String)] {
-        let cur = o.currency
-        let sum = pts.reduce(0) { $0 + $1.value }
-        let active = pts.filter { $0.value > 0 }
-        let best = pts.max { $0.value < $1.value }
+    private struct StatItem {
+        let title: String, value: String, symbol: String
+        var spark: EvolutionSpark? = nil
+        init(_ title: String, _ value: String, _ symbol: String, _ spark: EvolutionSpark? = nil) {
+            self.title = title; self.value = value; self.symbol = symbol; self.spark = spark
+        }
+    }
+
+    /// Cumul d'une série jour par jour.
+    private func running(_ v: [Double]) -> [Double] { var r = 0.0; return v.map { r += $0; return r } }
+
+    private func detailStats(_ o: Overview, pts: [MMPoint]) -> [StatItem] {
+        let cur = o.currency, days = range.days
+        let ids = o.projects.map(\.projectId), appIds = o.projects.filter(\.isApp).map(\.projectId)
+        let daily = revenueDaily(o)
+        let sum = daily.reduce(0, +)
+        let active = daily.filter { $0 > 0 }
+        let best = daily.max()
         let paying = o.payingCustomers ?? o.activeSubscriptions
-        let feed = (history.feed.isEmpty ? store.feed : history.feed).filter { store.viewIds.contains($0.projectId) }
-        let since = Date().addingTimeInterval(-Double(range.days) * 86_400)
-        let inRange = feed.filter { $0.date >= since }
-        let count = { (types: [String]) in inRange.filter { types.contains($0.type) }.count }
         let rates = o.projects.compactMap(\.trialConversionRate)
         let churns = o.projects.compactMap(\.churnRate)
         let pct = { (v: Double) in "\(Int((v * 100).rounded()))%" }
+        // Courbes du serveur sur la période ; rien n'est dessiné tant qu'elles ne sont pas arrivées.
+        let line = { (n: String) -> EvolutionSpark? in evo.sum(n, ids, days: days).map { .line($0) } }
+        let bars = { (n: String) -> EvolutionSpark? in evo.sum(n, ids, days: days).map { .bars($0) } }
+        let total = { (n: String) -> String in evo.sum(n, ids, days: days).map { Int($0.reduce(0, +)).formatted() } ?? "—" }
+        let mrr = mrrSeries(o, days: days)
         switch metric {
         case .today:
             guard let t = store.today else { return [] }
-            return [(String(localized: "Ventes"), t.sales.formatted(), "cart.fill"), (String(localized: "Renouvellements"), t.renewals.formatted(), "arrow.clockwise"),
-                    (String(localized: "Nouveaux abonnés"), t.newSubscribers.formatted(), "person.badge.plus"), (String(localized: "Essais démarrés"), t.trials.formatted(), "hourglass"),
-                    (String(localized: "Remboursements"), t.refundsMicros.money(t.currency), "arrow.uturn.backward"), (String(localized: "Transactions"), t.transactions.formatted(), "list.bullet")]
+            let start = Date(timeIntervalSince1970: t.dayStart / 1000)
+            let hours = max(1, min(24, Int(Date().timeIntervalSince(start) / 3600) + 1))
+            let events = store.feed.filter { store.viewIds.contains($0.projectId) && $0.date >= start && $0.isSandbox != true }
+            let perHour = { (pick: (FeedEvent) -> Bool) -> EvolutionSpark in
+                var v = [Double](repeating: 0, count: hours)
+                for e in events where pick(e) { v[min(hours - 1, max(0, Int(e.date.timeIntervalSince(start) / 3600)))] += 1 }
+                return .bars(v)
+            }
+            return [StatItem(String(localized: "Ventes"), t.sales.formatted(), "cart.fill", perHour { $0.isRevenue && $0.type != "RENEWAL" }),
+                    StatItem(String(localized: "Renouvellements"), t.renewals.formatted(), "arrow.clockwise", perHour { $0.type == "RENEWAL" }),
+                    StatItem(String(localized: "Nouveaux abonnés"), t.newSubscribers.formatted(), "person.badge.plus", perHour { $0.isRevenue && ["INITIAL_PURCHASE", "TRIAL_CONVERTED"].contains($0.type) }),
+                    StatItem(String(localized: "Essais démarrés"), t.trials.formatted(), "hourglass", perHour { $0.type == "TRIAL_STARTED" }),
+                    StatItem(String(localized: "Remboursements"), t.refundsMicros.money(t.currency), "arrow.uturn.backward", perHour { $0.type == "REFUND" }),
+                    StatItem(String(localized: "Transactions"), t.transactions.formatted(), "list.bullet", perHour { $0.isRevenue })]
         case .mrr, .subscriptions:
-            var out = [(String(localized: "Abonnés actifs"), o.activeSubscriptions.formatted(), "person.2.fill"),
-                       ("ARR", (o.mrrMicros * 12).money(cur, compact: true), "calendar"),
-                       (String(localized: "Revenu par abonné"), o.revenuePerSubscriberMicros?.money(cur) ?? "—", "person.crop.circle.badge.checkmark"),
-                       (String(localized: "Essais en cours"), o.activeTrials.formatted(), "hourglass"),
-                       (String(localized: "Renouvellements"), count(["RENEWAL"]).formatted(), "arrow.clockwise"),
-                       (String(localized: "Annulations"), count(["CANCELLATION"]).formatted(), "xmark.circle")]
-            if !churns.isEmpty { out.append((String(localized: "Désabonnement"), pct(churns.reduce(0, +) / Double(churns.count)), "arrow.uturn.down")) }
-            if !rates.isEmpty { out.append((String(localized: "Conversion essais"), pct(rates.reduce(0, +) / Double(rates.count)), "checkmark.seal.fill")) }
+            var out = [StatItem(String(localized: "Abonnés actifs"), o.activeSubscriptions.formatted(), "person.2.fill", line("active_subscriptions")),
+                       StatItem("ARR", (o.mrrMicros * 12).money(cur, compact: true), "calendar", mrr.map { .line($0.map { $0 * 12 }, money: true) }),
+                       StatItem(String(localized: "Revenu par abonné"), o.revenuePerSubscriberMicros?.money(cur) ?? "—", "person.crop.circle.badge.checkmark",
+                                revenuePerSubscriber(mrr, ids, days).map { .line($0, money: true) }),
+                       StatItem(String(localized: "Essais en cours"), o.activeTrials.formatted(), "hourglass", line("active_trials")),
+                       StatItem(String(localized: "Renouvellements"), total("renewals"), "arrow.clockwise", bars("renewals")),
+                       StatItem(String(localized: "Annulations"), total("cancellations"), "xmark.circle", bars("cancellations"))]
+            if !churns.isEmpty {
+                out.append(StatItem(String(localized: "Désabonnement"), pct(churns.reduce(0, +) / Double(churns.count)), "arrow.uturn.down",
+                                    evo.rollingRatio("churned", "active_at_start", ids, days: days, averageBase: true).map { .line($0) }))
+            }
+            if !rates.isEmpty {
+                out.append(StatItem(String(localized: "Conversion essais"), pct(rates.reduce(0, +) / Double(rates.count)), "checkmark.seal.fill",
+                                    evo.rollingRatio("trials_converted", "trials_started", ids, days: days).map { .line($0) }))
+            }
             return out
         case .revenue:
-            return [(String(localized: "Total"), Int(sum * 1e6).money(cur), "eurosign.circle.fill"),
-                    (String(localized: "Moyenne / jour"), Int(sum / Double(max(pts.count, 1)) * 1e6).money(cur), "divide"),
-                    (String(localized: "Meilleur jour"), best.map { Int($0.value * 1e6).money(cur) } ?? "—", "trophy.fill"),
-                    (String(localized: "Jours avec vente"), "\(active.count)/\(pts.count)", "calendar"),
-                    (String(localized: "Ventes"), inRange.filter(\.isRevenue).count.formatted(), "cart.fill"),
-                    (String(localized: "Remboursements"), count(["REFUND"]).formatted(), "arrow.uturn.backward")]
+            let cum = running(daily)
+            return [StatItem(String(localized: "Total"), Int(sum * 1e6).money(cur), "eurosign.circle.fill", .line(cum, money: true)),
+                    StatItem(String(localized: "Moyenne / jour"), Int(sum / Double(max(daily.count, 1)) * 1e6).money(cur), "divide",
+                             .line(cum.enumerated().map { $1 / Double($0 + 1) }, money: true)),
+                    StatItem(String(localized: "Meilleur jour"), best.map { Int($0 * 1e6).money(cur) } ?? "—", "trophy.fill", .bars(daily, money: true)),
+                    StatItem(String(localized: "Jours avec vente"), "\(active.count)/\(daily.count)", "calendar", .bars(daily.map { $0 > 0 ? 1 : 0 })),
+                    StatItem(String(localized: "Ventes"), total("sales"), "cart.fill", bars("sales")),
+                    StatItem(String(localized: "Remboursements"), total("refunds"), "arrow.uturn.backward", bars("refunds"))]
         case .paying, .newCustomers:
-            return [(String(localized: "Utilisateurs payants"), paying.formatted(), "creditcard.fill"),
-                    (String(localized: "Abonnés actifs"), o.activeSubscriptions.formatted(), "person.2.fill"),
-                    (String(localized: "Achats uniques"), max(paying - o.activeSubscriptions, 0).formatted(), "bag.fill"),
-                    (String(localized: "Nouveaux clients"), o.newCustomers.formatted(), "sparkles"),
-                    (String(localized: "Problèmes de paiement"), o.projects.reduce(0) { $0 + $1.billingIssues }.formatted(), "exclamationmark.triangle.fill"),
-                    (String(localized: "Revenu par client"), Int(sum * 1e6 / Double(max(paying, 1))).money(cur), "person.crop.circle")]
+            return [StatItem(String(localized: "Utilisateurs payants"), paying.formatted(), "creditcard.fill", line("paying")),
+                    StatItem(String(localized: "Abonnés actifs"), o.activeSubscriptions.formatted(), "person.2.fill", line("active_subscriptions")),
+                    StatItem(String(localized: "Achats uniques"), max(paying - o.activeSubscriptions, 0).formatted(), "bag.fill", line("one_time")),
+                    StatItem(String(localized: "Nouveaux clients"), o.newCustomers.formatted(), "sparkles", bars("new_paying")),
+                    StatItem(String(localized: "Problèmes de paiement"), o.projects.reduce(0) { $0 + $1.billingIssues }.formatted(), "exclamationmark.triangle.fill", bars("billing_issues")),
+                    StatItem(String(localized: "Revenu par client"), Int(sum * 1e6 / Double(max(paying, 1))).money(cur), "person.crop.circle", .bars(daily, money: true))]
         case .trials:
-            var out = [(String(localized: "Essais en cours"), o.activeTrials.formatted(), "hourglass"),
-                       (String(localized: "Essais démarrés"), count(["TRIAL_STARTED"]).formatted(), "play.circle"),
-                       (String(localized: "Essais convertis"), count(["TRIAL_CONVERTED"]).formatted(), "checkmark.circle")]
-            if !rates.isEmpty { out.append((String(localized: "Conversion"), pct(rates.reduce(0, +) / Double(rates.count)), "checkmark.seal.fill")) }
+            var out = [StatItem(String(localized: "Essais en cours"), o.activeTrials.formatted(), "hourglass", line("active_trials")),
+                       StatItem(String(localized: "Essais démarrés"), total("trials_started"), "play.circle", bars("trials_started")),
+                       StatItem(String(localized: "Essais convertis"), total("trials_converted"), "checkmark.circle", bars("trials_converted"))]
+            if !rates.isEmpty {
+                out.append(StatItem(String(localized: "Conversion"), pct(rates.reduce(0, +) / Double(rates.count)), "checkmark.seal.fill",
+                                    evo.rollingRatio("trials_converted", "trials_started", ids, days: days).map { .line($0) }))
+            }
             return out
         case .downloads:
             let d = o.downloads ?? 0
-            return [(String(localized: "Téléchargements"), o.downloads.map { $0.formatted() } ?? "—", "arrow.down.app.fill"),
-                    (String(localized: "Nouveaux payants"), o.appNewPaying.formatted(), "sparkles"),
-                    (String(localized: "Téléchargement → payant"), d > 0 ? pct(Double(o.appNewPaying) / Double(d)) : "—", "arrow.right.circle"),
-                    (String(localized: "Revenu par téléchargement"), d > 0 ? (o.appRevenueMicros / d).money(cur) : "—", "eurosign")]
+            let downloads = pts.map(\.value)
+            let newPaying = evo.sum("new_paying", appIds, days: days)
+            let appDaily = dailySeries(o.projects.filter(\.isApp).reduce(into: [:]) { acc, p in p.revenueByDay.forEach { acc[$0, default: 0] += $1 } }, days: days).map(\.value)
+            // Rapports cumulés depuis le début de la période : un jour sans téléchargement ne casse pas la courbe.
+            let cumD = running(downloads)
+            let over = { (v: [Double]) -> [Double] in zip(running(v), cumD).map { $1 > 0 ? $0 / $1 : 0 } }
+            return [StatItem(String(localized: "Téléchargements"), o.downloads.map { $0.formatted() } ?? "—", "arrow.down.app.fill", .bars(downloads)),
+                    StatItem(String(localized: "Nouveaux payants"), o.appNewPaying.formatted(), "sparkles", newPaying.map { .bars($0) }),
+                    StatItem(String(localized: "Téléchargement → payant"), d > 0 ? pct(Double(o.appNewPaying) / Double(d)) : "—", "arrow.right.circle", newPaying.map { .line(over($0)) }),
+                    StatItem(String(localized: "Revenu par téléchargement"), d > 0 ? (o.appRevenueMicros / d).money(cur) : "—", "eurosign", .line(over(appDaily), money: true))]
         }
     }
 
@@ -462,51 +482,42 @@ struct HomeMetricDetail: View {
         // Téléchargements : uniquement les apps (un SaaS web n'en a pas, il n'apparaît pas avec « — »).
         let rows: [(ProjectSummary, Double)] = o.projects.filter { metric != .downloads || $0.isApp }
             .map { ($0, metric.value($0)) }.sorted { $0.1 > $1.1 }
-        let top = max(rows.first?.1 ?? 1, 1)
         if !rows.isEmpty && metric != .today && AppPrefs.perBusiness {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: RecoveryTileTheme.gridSpacing) {
                 MMLabel(text: String(localized: "Par business"), trailing: "\(rows.count)").padding(.horizontal, 4).padding(.top, 6)
-                ForEach(rows, id: \.0.id) { p, v in
-                    NavigationLink(value: p) {
-                        RecoveryTileSurface(dotsAnchor: nil, light: true) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack(spacing: 12) {
-                                    ProjectIcon(project: p, size: 36)
-                                        .overlay(alignment: .bottomTrailing) { PlatformMark(stores: p.stores ?? [], size: 16).offset(x: 4, y: 4) }
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(p.name).font(MMFont.system(15, .semibold)).lineLimit(1)
-                                        Text(businessCaption(p)).font(MMFont.system(12)).foregroundStyle(MMColor.ink3).lineLimit(1)
-                                    }
-                                    Spacer(minLength: 8)
-                                    Text(metric.format(v, o)).font(V2Font.system(size: 17, weight: .semibold))
-                                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(MMColor.ink3)
-                                }
-                                RecoverySliderTrack(fraction: min(max(v / top, 0.04), 1)).frame(height: 14)
+                ForEach(Array(rows.enumerated()), id: \.element.0.id) { i, row in
+                    NavigationLink(value: row.0) {
+                        EvolutionRow(value: metric.format(row.1, o), spark: businessSpark(row.0)) {
+                            HStack(spacing: 8) {
+                                ProjectIcon(project: row.0, size: 22)
+                                Text(row.0.name).font(V2Font.system(size: 15)).foregroundStyle(RecoveryTileTheme.title).lineLimit(1)
                             }
-                            .padding(14)
                         }
+                        .environment(\.recoveryDotSeed, 80 + i)
                     }
                     .buttonStyle(MMPressStyle(scale: 0.98))
-                    .foregroundStyle(MMColor.ink)
                 }
             }
         }
     }
 
-    private func businessCaption(_ p: ProjectSummary) -> String {
-        let detail = businessDetail(p)
-        guard let kind = p.kindLabel else { return detail }
-        return detail.isEmpty ? kind : "\(kind) · \(detail)"
-    }
-
-    private func businessDetail(_ p: ProjectSummary) -> String {
+    /// Évolution du chiffre de la page pour un seul business.
+    private func businessSpark(_ p: ProjectSummary) -> EvolutionSpark? {
+        let days = range.days
+        let one = { (n: String) in evo.sum(n, [p.projectId], days: days) }
         switch metric {
-        case .mrr, .subscriptions: String(localized: "\(p.activeSubscriptions) abonnés · \(p.activeTrials) essais")
-        case .revenue: "MRR \(p.mrrMicros.money(p.currency, compact: true))"
-        case .paying, .newCustomers: String(localized: "\(p.newCustomers) nouveaux · \(p.billingIssues) problèmes de paiement")
-        case .trials: p.trialConversionRate.map { String(localized: "Conversion \(Int(($0 * 100).rounded()))%") } ?? String(localized: "Pas encore de conversion")
-        case .downloads: String(localized: "\(p.newPayingCustomers ?? 0) nouveaux payants")
-        case .today: ""
+        case .mrr:
+            guard var v = one("mrr") else { return nil }
+            v[v.count - 1] = Double(p.mrrMicros)
+            return .line(v, money: true)
+        case .subscriptions: return one("active_subscriptions").map { .line($0) }
+        case .paying: return one("paying").map { .line($0) }
+        case .newCustomers: return one("new_paying").map { .bars($0) }
+        case .trials: return one("active_trials").map { .line($0) }
+        case .downloads: return .bars(dailySeries((p.downloadsByDay ?? [:]).mapValues { $0 * 1_000_000 }, days: days).map(\.value))
+        case .revenue, .today:
+            let byDay = history.revenueByDay([p.projectId]) ?? p.revenueByDay
+            return .bars(dailySeries(byDay, days: days).map(\.value), money: true)
         }
     }
 
@@ -522,11 +533,46 @@ struct HomeMetricDetail: View {
             // Nombre de téléchargements par jour (pas un montant).
             return dailySeries((o?.mergedDownloadsByDay ?? [:]).mapValues { $0 * 1_000_000 }, days: range.days)
         }
-        let byDay = history.revenueByDay(store.viewIds) ?? o?.mergedRevenueByDay ?? [:]
-        let daily = dailySeries(byDay, days: range.days)
-        // MRR : cumul sur la période (la tendance) ; le reste : revenu jour par jour.
-        if metric == .mrr { var run = 0.0; return daily.map { run += $0.value; return MMPoint(date: $0.date, value: run) } }
-        return daily
+        // La courbe montre le chiffre de la page lui-même, jamais les ventes à sa place.
+        if let o, let values = metricSeries(o) {
+            return zip(DayKeys.last(range.days), values).map { MMPoint(date: $0.1, value: $1) }
+        }
+        return []
+    }
+
+    /// Valeur de la page pour chaque jour (argent en unités, le reste en nombre) ; nil tant qu'elle n'est pas chargée.
+    private func metricSeries(_ o: Overview) -> [Double]? {
+        let days = range.days, ids = o.projects.map(\.projectId)
+        switch metric {
+        case .mrr: return mrrSeries(o, days: days)
+        case .subscriptions: return evo.sum("active_subscriptions", ids, days: days)
+        case .trials: return evo.sum("active_trials", ids, days: days)
+        case .paying, .newCustomers: return evo.sum("new_paying", ids, days: days)
+        default: return revenueDaily(o)
+        }
+    }
+
+    /// MRR de chaque jour ; le dernier point est le MRR en direct.
+    private func mrrSeries(_ o: Overview, days: Int) -> [Double]? {
+        guard var v = evo.sum("mrr", o.projects.map(\.projectId), days: days)?.map({ $0 / 1e6 }), !v.isEmpty else { return nil }
+        v[v.count - 1] = Double(o.mrrMicros) / 1e6
+        return v
+    }
+
+    private func revenuePerSubscriber(_ mrr: [Double]?, _ ids: [String], _ days: Int) -> [Double]? {
+        guard let mrr, let subs = evo.sum("monthly_subscriptions", ids, days: days) else { return nil }
+        return zip(mrr, subs).map { $1 > 0 ? $0 / $1 : 0 }
+    }
+
+    private func revenueDaily(_ o: Overview) -> [Double] {
+        dailySeries(history.revenueByDay(store.viewIds) ?? o.mergedRevenueByDay, days: range.days).map(\.value)
+    }
+
+    /// Niveau (MRR, abonnés, essais) : chaque jour montre le total et ce qui a changé. Sinon : la quantité du jour.
+    private var isLevel: Bool { [.mrr, .subscriptions, .trials].contains(metric) }
+
+    private func pointText(_ v: Double, _ cur: String, compact: Bool = false) -> String {
+        metric.isMoney ? Int((v * 1e6).rounded()).money(cur, compact: compact) : Int(v.rounded()).formatted()
     }
 
     private func headline(_ o: Overview?, pts: [MMPoint]) -> String {
@@ -544,9 +590,11 @@ struct HomeMetricDetail: View {
         switch metric {
         case .today: return String(localized: "Cumul depuis minuit")
         case .mrr: return String(localized: "\(o.activeSubscriptions) abonnés actifs · ARR \((o.mrrMicros * 12).money(o.currency, compact: true))")
-        case .paying, .subscriptions, .trials:
-            let total = Int(pts.reduce(0) { $0 + $1.value } * 1e6).money(o.currency)
-            return String(localized: "Encaissé sur \(range.label.lowercased()) : \(total)")
+        case .paying:
+            return String(localized: "\(Int(pts.reduce(0) { $0 + $1.value })) nouveaux sur \(range.days) jours")
+        case .subscriptions, .trials:
+            let d = Int((pts.last?.value ?? 0) - (pts.first?.value ?? 0))
+            return String(localized: "\(d >= 0 ? "+" : "")\(d) sur \(range.days) jours")
         default:
             let mid = pts.count / 2
             let a = pts[..<mid].reduce(0) { $0 + $1.value }, b = pts[mid...].reduce(0) { $0 + $1.value }
@@ -559,39 +607,36 @@ struct HomeMetricDetail: View {
 
     // MARK: Détail des jours
 
-    /// Bande des jours, du plus ancien (à gauche) au plus récent (à droite), bord à bord.
-    /// Juste la date et le montant, en petites pastilles légères ; on arrive calé sur aujourd'hui.
+    /// Cartes des jours, du plus ancien (à gauche) au plus récent (à droite), bord à bord.
+    /// Les cartes des bords pivotent légèrement vers l'intérieur ; on arrive calé sur aujourd'hui.
     private func dayStrip(pts: [MMPoint], cur: String) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 6) {
-                    ForEach(pts, id: \.date) { p in
+                LazyHStack(spacing: 10) {
+                    ForEach(Array(pts.enumerated()), id: \.element.date) { i, p in
                         let on = selected.map { Calendar.current.isDate($0, inSameDayAs: p.date) } ?? false
                         Button { withAnimation(.snappy) { selected = on ? nil : p.date } } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(Calendar.current.isDateInToday(p.date) ? String(localized: "Aujourd'hui") : p.date.formatted(.dateTime.day().month(.abbreviated)))
-                                    .font(MMFont.system(12, .medium)).foregroundStyle(on ? MMColor.inkInverse.opacity(0.65) : MMColor.ink3)
-                                    .lineLimit(1)
-                                // Téléchargements : un nombre par jour, pas un montant.
-                                Text(metric == .downloads ? Int(p.value.rounded()).formatted()
-                                     : Int((metric == .mrr ? dayValue(p, pts) : p.value) * 1e6).money(cur, compact: true)).mmNumeric()
-                                    .font(MMFont.number(17, .regular)).foregroundStyle(on ? MMColor.inkInverse : MMColor.ink)
-                                    .lineLimit(1).minimumScaleFactor(0.8)
-                            }
-                            .padding(.horizontal, 13).padding(.vertical, 10)
-                            .frame(minWidth: 90, alignment: .leading)
-                            .background(on ? AnyShapeStyle(MMColor.ink) : AnyShapeStyle(MMColor.fg(0.05)),
-                                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            DayCard(date: p.date, value: pointText(p.value, cur, compact: true),
+                                    change: isLevel && i > 0 ? change(p.value - pts[i - 1].value, cur) : nil, selected: on)
                         }
                         .buttonStyle(MMPressStyle(scale: 0.95))
+                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                            content
+                                .rotation3DEffect(.degrees(phase.value * -24), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+                                .scaleEffect(1 - abs(phase.value) * 0.06)
+                                .opacity(1 - abs(phase.value) * 0.35)
+                        }
                         .id(p.date)
                     }
                 }
+                .padding(.horizontal, 16)
+                .frame(maxHeight: .infinity)
             }
             .scrollIndicators(.hidden)
+            .scrollClipDisabled()
             .mmRail()
             .defaultScrollAnchor(.trailing)
-            .frame(height: 64)
+            .frame(height: DayCard.size.height + 24)
             .onAppear { if let last = pts.last { proxy.scrollTo(last.date, anchor: .trailing) } }
             .onChange(of: pts.last?.date) { _, d in if let d { proxy.scrollTo(d, anchor: .trailing) } }
             .onChange(of: selected) { _, d in
@@ -601,10 +646,10 @@ struct HomeMetricDetail: View {
         }
     }
 
-    /// MRR : le cumul est tracé, mais chaque jour affiche son propre revenu.
-    private func dayValue(_ p: MMPoint, _ pts: [MMPoint]) -> Double {
-        guard let i = pts.firstIndex(where: { $0.date == p.date }) else { return p.value }
-        return i == 0 ? p.value : p.value - pts[i - 1].value
+    private func change(_ d: Double, _ cur: String) -> (text: String, up: Bool)? {
+        let shown = metric.isMoney ? (d * 100).rounded() / 100 : d.rounded()
+        guard shown != 0 else { return nil }
+        return ((shown > 0 ? "+" : "−") + pointText(abs(shown), cur, compact: true), shown > 0)
     }
 }
 
@@ -759,6 +804,7 @@ struct PosthogRoute: Hashable {}
 
 struct HomeTiles: View {
     @ObservedObject private var ph = PosthogStore.shared
+    @ObservedObject private var evo = EvolutionStore.shared
     let o: Overview
     let today: Today?
 
@@ -775,7 +821,7 @@ struct HomeTiles: View {
             if isWide {
                 LazyVGrid(columns: wideColumns, spacing: RecoveryTileTheme.gridSpacing) {
                     ForEach(Array(metrics.enumerated()), id: \.element) { i, m in
-                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today).equatable().modifier(ZoomSource(id: m)) }
+                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today, mrr: m == .mrr ? mrrSeries : nil).equatable().modifier(ZoomSource(id: m)) }
                             .buttonStyle(MMPressStyle(scale: 0.97))
                             .recoveryTileEntrance(i)
                     }
@@ -783,7 +829,7 @@ struct HomeTiles: View {
             } else {
                 VStack(spacing: RecoveryTileTheme.gridSpacing) {
                     ForEach(Array(big.enumerated()), id: \.element) { i, m in
-                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today).equatable().modifier(ZoomSource(id: m)) }
+                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today, mrr: m == .mrr ? mrrSeries : nil).equatable().modifier(ZoomSource(id: m)) }
                             .buttonStyle(MMPressStyle(scale: 0.97))
                             .recoveryTileEntrance(i)
                             .homeTutorialTarget(i == 0 ? .firstTile : nil)
@@ -792,7 +838,7 @@ struct HomeTiles: View {
                 .homeTutorialTarget(.revenue)
                 VStack(spacing: RecoveryTileTheme.gridSpacing) {
                     ForEach(Array(mini.enumerated()), id: \.element) { i, m in
-                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today).equatable().modifier(ZoomSource(id: m)) }
+                        NavigationLink(value: m) { HomeTile(metric: m, o: o, today: today, mrr: m == .mrr ? mrrSeries : nil).equatable().modifier(ZoomSource(id: m)) }
                             .buttonStyle(MMPressStyle(scale: 0.97))
                             .recoveryTileEntrance(big.count + i)
                     }
@@ -847,6 +893,13 @@ struct HomeTiles: View {
             .sensoryFeedback(.selection, trigger: showMore)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { isWide = $0 }
+    }
+
+    /// Vrai MRR jour par jour, dernier point en direct.
+    private var mrrSeries: [Double]? {
+        guard var v = evo.sum("mrr", o.projects.map(\.projectId), days: 30) else { return nil }
+        v[v.count - 1] = Double(o.mrrMicros)
+        return v
     }
 
     @State private var showMore = false
@@ -969,6 +1022,8 @@ struct HomeTile: View, Equatable {
     let metric: HomeMetric
     let o: Overview
     let today: Today?
+    /// MRR de chaque jour (30 jours) ; nil tant qu'il n'est pas chargé.
+    var mrr: [Double]? = nil
 
     var body: some View {
         tile.environment(\.recoveryDotSeed, HomeMetric.allCases.firstIndex(of: metric) ?? 0)
@@ -991,7 +1046,7 @@ struct HomeTile: View, Equatable {
         case .mrr:
             RecoveryWideTile(symbol: metric.symbol, title: title, value: o.mrrMicros.money(o.currency, compact: true),
                              footerLead: "ARR", footerStrong: (o.mrrMicros * 12).money(o.currency, compact: true), dotsAnchor: .bottomTrailing) {
-                RecoveryVioletLine(values: { var run = 0.0; return dailySeries(o.mergedRevenueByDay, days: 30).map { run += $0.value; return run } }(), money: true)
+                RecoveryVioletLine(values: mrr ?? [], money: true).id(mrr == nil)
             }
         case .revenue:
             let daily = dailySeries(o.mergedRevenueByDay, days: 14).map(\.value)

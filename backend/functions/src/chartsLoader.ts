@@ -1,6 +1,6 @@
 import { Project, db } from "./store";
-import { computeChart, chartInCurrency, ChartData, ChartFilters, ChartResult, Resolution, CHART_NAMES } from "./charts";
-import { HttpError, Purchase } from "./engine";
+import { computeChart, evolutionSeries, chartInCurrency, ChartData, ChartFilters, ChartResult, Resolution, CHART_NAMES } from "./charts";
+import { HttpError, Purchase, convertMicros } from "./engine";
 
 const DAY = 86400000;
 const LOOKBACK = 400 * DAY; // first-payment / prior-churn context before the window
@@ -22,6 +22,20 @@ export async function projectChart(project: Project, name: string, q: Record<str
     ...(q.store ? { store: String(q.store) } : {}), ...(q.country ? { country: String(q.country).toUpperCase() } : {}),
     ...(q.product ? { product: String(q.product) } : {}),
   };
+  const data = await loadChartData(project, start);
+  try {
+    return {
+      ...shown(computeChart(name, data, {
+        start, end, now, resolution, currency: project.config.currency, filters,
+        conversionDays: q.conversionDays !== undefined ? Number(q.conversionDays) : undefined,
+        retentionPeriods: q.periods !== undefined ? Number(q.periods) : undefined,
+      })),
+      days, filters,
+    };
+  } catch (e) { throw new HttpError(400, (e as Error).message); }
+}
+
+async function loadChartData(project: Project, start: number): Promise<ChartData> {
   const pid = project.id;
   const from = start - LOOKBACK;
   const [subsSnap, lifetimeSnap, txSnap, evSnap, custSnap, dailySnap, paywallSnap] = await Promise.all([
@@ -33,7 +47,7 @@ export async function projectChart(project: Project, name: string, q: Record<str
     db.collection(`projects/${pid}/daily`).where("date", ">=", new Date(start).toISOString().slice(0, 10)).get(),
     db.collection(`projects/${pid}/paywallEvents`).where("at", ">=", start - 31 * DAY).get().catch(() => null),
   ]);
-  const data: ChartData = {
+  return {
     purchases: [...subsSnap.docs, ...lifetimeSnap.docs].map(d => ({ ...(d.data() as Purchase), appUserId: d.get("appUserId") as string })),
     txs: txSnap.docs.map(d => d.data() as any),
     events: evSnap.docs.map(d => d.data() as any),
@@ -41,14 +55,14 @@ export async function projectChart(project: Project, name: string, q: Record<str
     daily: dailySnap.docs.map(d => d.data() as any),
     paywallEvents: paywallSnap && !paywallSnap.empty ? paywallSnap.docs.map(d => d.data() as any) : null,
   };
-  try {
-    return {
-      ...shown(computeChart(name, data, {
-        start, end, now, resolution, currency: project.config.currency, filters,
-        conversionDays: q.conversionDays !== undefined ? Number(q.conversionDays) : undefined,
-        retentionPeriods: q.periods !== undefined ? Number(q.periods) : undefined,
-      })),
-      days, filters,
-    };
-  } catch (e) { throw new HttpError(400, (e as Error).message); }
+}
+
+/** Toutes les courbes d'un business en une seule lecture des données (pages de chiffres de l'app). */
+export async function projectEvolution(project: Project, q: Record<string, unknown>) {
+  const to = typeof q.currency === "string" && /^[A-Z]{3}$/.test(q.currency) ? q.currency : project.config.currency;
+  const now = Date.now();
+  const days = Math.min(366, Math.max(7, Number(q.days ?? 365) || 365));
+  const start = now - (days - 1) * DAY;
+  const r = evolutionSeries(await loadChartData(project, start), { start, end: now, now, currency: project.config.currency });
+  return { ...r, currency: to, series: { ...r.series, mrr: r.series.mrr.map(v => convertMicros(v, project.config.currency, to)) } };
 }
