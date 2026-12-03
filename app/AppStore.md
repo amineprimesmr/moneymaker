@@ -54,9 +54,15 @@ Version **1.1.1** (app id 6821596839). Textes complets par langue : `submission/
 > Crée ton compte directement dans l'app, puis connecte tes sources de revenus en quelques minutes. Les estimations fiscales sont indicatives et ne remplacent pas un expert-comptable.
 
 **Nouveautés 1.1.1**
-> • MoneyMaker est désormais 100 % gratuit pour les premiers utilisateurs : business illimités et toutes les fonctions
-> • Nouveau : donne ton avis depuis le menu, chaque message arrive directement chez nous
-> • Petites corrections
+> • Nouvel accueil : des cartes plus lisibles et un vrai graphique pour chaque chiffre, jour par jour
+> • Nouvelle page Transactions : chaque vente, avec recherche et filtres
+> • La planète passe en plein écran, avec tes revenus pays par pays
+> • Nouvelle page Mes apps : conversion, paywall et valeur de tes clients
+> • Chiffres plus justes : MRR, remboursements, annulations et net corrigés, achats de test masqués
+> • Téléchargements plus à jour et nouvelle période : mois calendaire
+> • Notifications plus claires, et plus de récap du soir
+> • Connexion de tes apps depuis ton agent IA
+> • Tout est gratuit pendant le lancement
 
 ## Confidentialité (questionnaire « App Privacy »)
 

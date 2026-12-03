@@ -58,9 +58,15 @@ Create your account right in the app, then connect your revenue sources in minut
 
 ## What's New in 1.1.1
 
-• MoneyMaker is now 100% free for early users: unlimited businesses and every feature
-• New: share your feedback from the menu, every message comes straight to us
-• Minor fixes
+• New home: clearer cards and a real day-by-day chart for every number
+• New Transactions page: every sale, with search and filters
+• Full-screen globe showing your revenue country by country
+• New My apps page: conversion, paywall, and customer value
+• More accurate numbers: MRR, refunds, cancellations, and take-home fixed, test purchases hidden
+• Fresher downloads and a new period: calendar month
+• Clearer notifications, and no more evening recap
+• Connect your apps from your AI agent
+• Everything is free during launch
 
 ## What's New in 1.1
 
