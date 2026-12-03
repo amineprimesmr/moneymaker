@@ -166,10 +166,6 @@ struct IntroDashboard: View {
                     Image(systemName: "line.3.horizontal").font(.system(size: 15, weight: .semibold)).foregroundStyle(MMColor.ink)
                         .frame(width: 42, height: 42).mmGlass(in: Circle())
                 }
-                .overlay(alignment: .trailing) {
-                    Image(systemName: "gearshape").font(.system(size: 16, weight: .semibold)).foregroundStyle(MMColor.ink)
-                        .frame(width: 34, height: 34)
-                }
                 .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

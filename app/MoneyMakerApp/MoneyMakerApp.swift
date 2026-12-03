@@ -125,7 +125,7 @@ final class Store: ObservableObject {
 
     var allProjects: [ProjectSummary] { overview?.projects ?? [] }
 
-    /// Logo touché sur l'Accueil : on ne regarde que ce business, sans changer la sélection.
+    /// Logo touché dans la page d'une carte : on ne regarde que ce business, sans changer la sélection.
     @Published var focusId: String? { didSet { memoValid = false } }
 
     /// Périmètre réellement affiché : le business mis en avant, sinon la sélection.

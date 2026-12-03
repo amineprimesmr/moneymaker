@@ -340,7 +340,6 @@ struct OverviewView: View {
     @Environment(\.mmPinnedSidebar) private var pinnedSidebar
     @Binding var path: NavigationPath
     @Binding var menuOpen: Bool
-    @State private var showSettings = false
     @State private var selected: Date?
     @Namespace private var zoomNS
 
@@ -351,7 +350,6 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     header
                         .id(HomeTutorialAnchor.top)
-                        .fullScreenCover(isPresented: $showSettings) { LiveSettingsView().mmCoverColumn() }
                     if !TourFlags.isOn { EnableAlertsCard().mmAppear(1) }
                     // Tout ce qui suit dépend du business choisi : changer d'identité rejoue la cascade
                     // avec les nouvelles données — l'Accueil se transforme au lieu d'ouvrir une page.
@@ -384,8 +382,8 @@ struct OverviewView: View {
             }
             .environment(\.homeZoom, zoomNS)
             .igShrinksTabBar()
-            // Toucher une carte ouvre sa page avec le même business choisi : seul un toucher « dans le vide » revient à tout.
-            .simultaneousGesture(TapGesture().onEnded { store.clearFocus(opened: { [path = $path] in !path.wrappedValue.isEmpty }) })
+            // Un business mis en avant dans une page ne l'est plus en revenant à l'Accueil (aucun logo ne l'y montre).
+            .onChange(of: path.count) { _, n in if n == 0 { store.clearFocus() } }
             .islandRefreshable(.home) { await store.refresh(); return store.error == nil }
             .navigationDestination(for: ProjectSummary.self) { ProjectView(p: $0) }
             .navigationDestination(for: HomeMetric.self) { HomeMetricDetail(metric: $0).modifier(ZoomDestination(id: $0, ns: zoomNS)) }
@@ -435,20 +433,8 @@ struct OverviewView: View {
                 .overlay(alignment: .leading) {
                     if !pinnedSidebar { menuButton.mmAppear(0).homeTutorialTarget(.menuButton) }
                 }
-                .overlay(alignment: .trailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(MMColor.ink)
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(MMPressStyle(scale: 0.92))
-                    .accessibilityLabel("Réglages")
-                    .mmAppear(0)
-                    .homeTutorialTarget(.gear)
-                }
                 .accessibilityLabel("MoneyMaker")
                 .padding(.bottom, 14)
-            scopeTitle.mmAppear(0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
@@ -467,30 +453,6 @@ struct OverviewView: View {
             .buttonStyle(MMPressStyle(scale: 0.92))
             .accessibilityLabel("Business connectés")
         }
-    }
-
-    /// Titre = périmètre affiché. Toucher ouvre le sélecteur.
-    /// Le périmètre affiché, sans texte : l'éventail 3D des logos choisis. Toucher ouvre le sélecteur.
-    private var scopeTitle: some View {
-        HStack(spacing: 12) {
-            LogoFan(projects: store.selectedProjects, focusId: store.focusId) { store.focus($0) }
-            // Business mis en avant : son nom et sa plateforme (Apple pour une app, Stripe sinon).
-            if let id = store.focusId, let p = store.selectedProjects.first(where: { $0.projectId == id }) {
-                HStack(spacing: 8) {
-                    PlatformMark(stores: p.stores ?? [], size: 26)
-                    Text(p.name).font(MMFont.system(15, .semibold)).lineLimit(1)
-                }
-                .padding(.leading, 5).padding(.trailing, 14).padding(.vertical, 5)
-                .mmGlass(in: Capsule())
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: -10)).combined(with: .scale(scale: 0.9, anchor: .leading)),
-                                        removal: .opacity))
-                .id(id)
-            }
-            Spacer(minLength: 0)
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.86), value: store.focusId)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
     }
 
     /// MRR : la valeur récurrente, sans période — chiffre qui roule quand la sélection change.

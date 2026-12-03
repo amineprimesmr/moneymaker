@@ -12,7 +12,7 @@ enum HomeTutorialTarget: Hashable {
     case revenue, firstTile, moreTiles, globe
     case menuButton, businesses, menuActions
     case tabHome, tabSales, tabApps, tabRanking
-    case feedList, appsSearch, gear
+    case feedList, appsSearch
 
     init?(tabTag: Int) {
         switch tabTag {
@@ -27,7 +27,7 @@ enum HomeTutorialTarget: Hashable {
     fileprivate var cornerRadius: CGFloat {
         switch self {
         case .revenue, .firstTile, .moreTiles: RecoveryTileTheme.cardRadius + 4
-        case .menuButton, .gear: 24
+        case .menuButton: 24
         case .tabHome, .tabSales, .tabApps, .tabRanking: 26
         case .globe, .businesses, .menuActions, .feedList, .appsSearch: 22
         }
@@ -37,7 +37,7 @@ enum HomeTutorialTarget: Hashable {
     fileprivate var margin: CGFloat {
         switch self {
         case .revenue, .firstTile, .moreTiles: 4
-        case .menuButton, .gear: 3
+        case .menuButton: 3
         case .tabHome, .tabSales, .tabApps, .tabRanking: 0
         case .globe, .businesses, .menuActions, .feedList, .appsSearch: 6
         }
@@ -56,7 +56,7 @@ struct HomeTutorialScene: Equatable {
 }
 
 enum HomeTutorialStep: Int, CaseIterable, Identifiable {
-    case revenue, detail, moreData, globe, menu, menuActions, sales, apps, appsSearch, ranking, settings
+    case revenue, detail, moreData, globe, menu, menuActions, sales, apps, appsSearch, ranking
 
     var id: Int { rawValue }
 
@@ -72,7 +72,6 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .apps: String(localized: "Tes apps sur les stores")
         case .appsSearch: String(localized: "N'importe quelle app")
         case .ranking: String(localized: "Le classement")
-        case .settings: String(localized: "Tes réglages")
         }
     }
 
@@ -88,7 +87,6 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .apps: String(localized: "Les classements, les notes et les avis de tes apps, pays par pays.")
         case .appsSearch: String(localized: "Cherche une app sur les stores pour voir ses classements et ses avis.")
         case .ranking: String(localized: "Compare tes revenus vérifiés avec les autres business, si tu choisis d'y apparaître.")
-        case .settings: String(localized: "Apparence, trophées, icône de l'app. Tu peux aussi y revoir ce tutoriel.")
         }
     }
 
@@ -105,7 +103,6 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .apps: nil
         case .appsSearch: .appsSearch
         case .ranking: nil
-        case .settings: .gear
         }
     }
 
@@ -117,7 +114,6 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .sales: .tabSales
         case .apps: .tabApps
         case .ranking: .tabRanking
-        case .settings: .tabHome
         default: nil
         }
     }
@@ -135,7 +131,7 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
 
     fileprivate var scene: HomeTutorialScene {
         switch self {
-        case .revenue, .settings: HomeTutorialScene()
+        case .revenue: HomeTutorialScene()
         case .detail: HomeTutorialScene(detail: true)
         case .moreData: HomeTutorialScene(anchor: .more)
         case .globe: HomeTutorialScene(anchor: .globe)
@@ -158,7 +154,6 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .sales: [.tabSales]
         case .apps, .appsSearch: [.tabApps]
         case .ranking: [.tabRanking]
-        case .settings: [.gear, .tabHome]
         }
     }
 }

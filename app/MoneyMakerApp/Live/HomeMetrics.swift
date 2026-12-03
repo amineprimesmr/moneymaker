@@ -302,7 +302,7 @@ struct HomeMetricDetail: View {
         .safeAreaInset(edge: .bottom, spacing: 10) { businessPicker }
     }
 
-    /// Même sélecteur qu'en haut de l'Accueil : l'éventail des logos, toucher met un business en avant.
+    /// L'éventail des logos, toucher met un business en avant.
     private var businessPicker: some View {
         HStack(spacing: 12) {
             LogoFan(projects: store.selectedProjects, focusId: store.focusId) { store.focus($0) }
