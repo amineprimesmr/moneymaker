@@ -24,6 +24,7 @@
 		2AFD4C6B033F517E98B4102C /* NotificationPermissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1438563ECD8EDE22D4DDA467 /* NotificationPermissionView.swift */; };
 		2CEF7A7C6571C771B1C867E5 /* NativeSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FF224E83BFAEB191053A5C /* NativeSignIn.swift */; };
 		2CF983620AD73848582EF209 /* AutoTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF2C55340E1A6229E1A78CE /* AutoTour.swift */; };
+		2E642AE46635470AB0DB8243 /* AppConversion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33C770D6AF59CFF1EB466372 /* AppConversion.swift */; };
 		2F13A1B4CC19D980D0A815C3 /* MoneyMakerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C830002B2BC4B3D96025D8 /* MoneyMakerApp.swift */; };
 		3106A10A86B04123A4C5CAE0 /* MetricEvolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03390A69F7D15BF95F44EB64 /* MetricEvolution.swift */; };
 		32490C4FFF847939B5F0CA38 /* WidgetIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4D0A47CF847D152078B53C9 /* WidgetIcons.swift */; };
@@ -150,6 +151,7 @@
 		31F1C0E48C5404311EC16885 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		3363C1059D0F3A8BB7B01D0E /* Growth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Growth.swift; sourceTree = "<group>"; };
 		336E7C5A2396FA2E832FA819 /* RCWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RCWidgets.swift; sourceTree = "<group>"; };
+		33C770D6AF59CFF1EB466372 /* AppConversion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConversion.swift; sourceTree = "<group>"; };
 		383FDA69C9F3FCE44ED59A32 /* MetricCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetricCards.swift; sourceTree = "<group>"; };
 		396EF7084D644B385DD90578 /* WidgetShotsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetShotsApp.swift; sourceTree = "<group>"; };
 		451D713AE517F26284C13278 /* MMInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MMInsights.swift; sourceTree = "<group>"; };
@@ -303,6 +305,7 @@
 			children = (
 				CF4DA20AAFA948BD458F8224 /* AgentSetup.swift */,
 				31F1C0E48C5404311EC16885 /* Analytics.swift */,
+				33C770D6AF59CFF1EB466372 /* AppConversion.swift */,
 				26A2CBF5C8FBEBB912567FC6 /* AppsScreen.swift */,
 				2B505E5DB6CC437E02CFFDC2 /* BusinessSideBar.swift */,
 				5FE648BA236ABC3D5505E9B1 /* Feedback.swift */,
@@ -549,6 +552,7 @@
 				E76C91F1E4F1A93873A41498 /* AdaptiveLayout.swift in Sources */,
 				C5577EBD0336F73B0E14A7CD /* AgentSetup.swift in Sources */,
 				2397B63C9E9B3545F93A3E6D /* Analytics.swift in Sources */,
+				2E642AE46635470AB0DB8243 /* AppConversion.swift in Sources */,
 				EDE35245B27EBBFD0BB59F83 /* AppsScreen.swift in Sources */,
 				2CF983620AD73848582EF209 /* AutoTour.swift in Sources */,
 				AF79FEB78C3C31BD156BF1D8 /* BusinessSideBar.swift in Sources */,

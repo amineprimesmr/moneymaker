@@ -134,10 +134,6 @@ struct BusinessSideBar: View, Equatable {
                     .homeTutorialTarget(.businesses)
                     Rectangle().fill(ink.opacity(0.08)).frame(height: 1).padding(.vertical, 12)
                     VStack(alignment: .leading, spacing: 6) {
-                    menuButton("plus.circle.fill", "Nouveau business") {
-                        // Ouvre la création du business sur usemoneymaker.com (tout est gratuit au lancement).
-                        Task { await ProPaywall.shared.newBusiness(client: client) }
-                    }
                     menuButton("gearshape.fill", "Réglages") { openSettings() }
                     }
                     .homeTutorialTarget(.menuActions)

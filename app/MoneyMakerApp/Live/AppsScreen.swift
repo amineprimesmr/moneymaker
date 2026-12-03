@@ -372,6 +372,9 @@ private struct AppDetailView: View {
                     }
                 storeLine
                 header.mmAppear(1)
+                if let p = item.project, item.app.own != false {
+                    AppConversionSection(project: p).proLocked("Conversion et paywall").mmAppear(2)
+                }
                 positions.mmAppear(2)
                 VStack(alignment: .leading, spacing: 14) {
                     if timeline.count > 1 { evolution }

@@ -1000,14 +1000,6 @@ private struct LeaderboardSkeleton: View {
 private struct BusinessPublicSheet: View {
     let entry: LeaderboardEntry
     let currency: String
-    @Environment(\.dismiss) private var dismiss
-    @State private var confirmsReport = false
-    @State private var reported = false
-
-    private func report(_ reason: String) {
-        reported = true
-        Task { try? await MoneyMakerClient.stored.reportBusiness(projectId: entry.projectId, reason: reason) }
-    }
 
     var body: some View {
         ScrollView {
@@ -1035,19 +1027,8 @@ private struct BusinessPublicSheet: View {
                             .mmGlass(in: Capsule(), interactive: true)
                     }
                 }
-                Button(reported ? String(localized: "Signalement envoyé") : String(localized: "Signaler ce business")) { confirmsReport = true }
-                    .font(MMFont.system(14, .medium)).foregroundStyle(MMColor.ink2).disabled(reported)
-                Button(String(localized: "Masquer ce business")) {
-                    LeaderboardStore.shared.hide(entry.projectId)
-                    dismiss()
-                }
-                .font(MMFont.system(14, .medium)).foregroundStyle(MMColor.ink2)
             }
             .padding(.horizontal, 20).padding(.bottom, 24)
-            .confirmationDialog(String(localized: "Signaler ce business ?"), isPresented: $confirmsReport, titleVisibility: .visible) {
-                Button(String(localized: "Contenu inapproprié"), role: .destructive) { report("inappropriate") }
-                Button(String(localized: "Chiffres ou identité trompeurs"), role: .destructive) { report("misleading") }
-            }
         }
         .background(MMColor.bg.ignoresSafeArea())
         .presentationBackground(MMColor.bg)
