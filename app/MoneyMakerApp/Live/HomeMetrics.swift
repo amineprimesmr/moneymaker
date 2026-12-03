@@ -275,6 +275,12 @@ struct HomeMetricDetail: View {
         // réapparaître pendant le zoom décalait toute la page vers le bas une fois l'animation finie.
         .safeAreaInset(edge: .top, spacing: 8) { topBar }
         .toolbar(.hidden, for: .navigationBar)
+        // Petits carrés de toute la page : jusqu'au bord haut de l'écran (heure et menu compris), fondus vers le bas.
+        .background(alignment: .top) {
+            HeroDots()
+                .frame(maxWidth: .infinity).frame(height: 400)
+                .ignoresSafeArea(edges: .top)
+        }
         .mmPage()
         .task { await history.load(store) }
         .sensoryFeedback(.selection, trigger: range)
@@ -365,7 +371,6 @@ struct HomeMetricDetail: View {
             }
             .font(MMFont.system(11)).foregroundStyle(MMColor.ink3)
         }
-        .background(alignment: .topTrailing) { HeroDots().frame(width: 190, height: 130).offset(x: 16, y: -8) }
     }
 
     // MARK: Chiffres propres à chaque donnée
