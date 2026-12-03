@@ -155,123 +155,11 @@ func percentText(_ v: Double?) -> String {
     return v.formatted(.percent.precision(.fractionLength(v < 0.1 ? 1 : 0)))
 }
 
-// MARK: - Connexion
-
-struct PosthogConnectSheet: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
-    let project: ProjectSummary
-
-    @State private var region = "eu"
-    @State private var posthogProject = ""
-    @State private var apiKey = ""
-    @State private var events: [PosthogEventCount] = []
-    @State private var mapping: [String: String] = [:]
-    @State private var connected = false
-    @State private var busy = false
-    @State private var error: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Serveur", selection: $region) {
-                        Text("Europe (eu.posthog.com)").tag("eu")
-                        Text("États-Unis (us.posthog.com)").tag("us")
-                    }
-                    TextField("Identifiant du projet (ex. 12345)", text: $posthogProject)
-                        .keyboardType(.numberPad)
-                    SecureField(connected ? String(localized: "Clé personnelle (déjà enregistrée)") : String(localized: "Clé personnelle phx_…"), text: $apiKey)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: {
-                    Text("Projet PostHog de \(project.name)")
-                } footer: {
-                    Text("Dans PostHog : Paramètres → Clés API personnelles → nouvelle clé avec le droit « Query » (lecture). L'identifiant du projet est dans l'adresse : /project/12345.")
-                }
-
-                if connected {
-                    Section {
-                        ForEach(PosthogStep.allCases) { step in
-                            Picker(selection: Binding(get: { mapping[step.rawValue] ?? "" }, set: { mapping[step.rawValue] = $0 })) {
-                                Text("Aucun").tag("")
-                                ForEach(events, id: \.event) { e in Text(e.event).tag(e.event) }
-                            } label: {
-                                Label(step.label, systemImage: step.symbol)
-                            }
-                        }
-                    } header: {
-                        Text("Étapes de l'entonnoir")
-                    } footer: {
-                        Text("Proposées automatiquement d'après tes événements. Corrige si besoin, une étape « Aucun » est sautée.")
-                    }
-                    Section {
-                        Button("Déconnecter PostHog", role: .destructive) { Task { await disconnect() } }
-                    }
-                }
-
-                if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(MMColor.red) }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background { MMBackdrop() }
-            .navigationTitle("PostHog")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(connected ? String(localized: "Enregistrer") : String(localized: "Connecter")) { Task { await save() } }
-                        .disabled(busy || posthogProject.isEmpty || (!connected && apiKey.isEmpty))
-                }
-            }
-            .overlay { if busy { ProgressView().controlSize(.large) } }
-            .task { await loadStatus() }
-        }
-    }
-
-    private func loadStatus() async {
-        guard let s = try? await store.client.posthog(projectId: project.projectId), let c = s.config else { return }
-        connected = s.connected
-        region = c.host.contains("us.") ? "us" : "eu"
-        posthogProject = c.projectId
-        mapping = c.events
-        if connected, let r = try? await store.client.connectPosthog(projectId: project.projectId, host: region, posthogProject: c.projectId, apiKey: nil, events: nil) {
-            events = r.events
-        }
-    }
-
-    private func save() async {
-        busy = true; error = nil
-        defer { busy = false }
-        do {
-            let r = try await store.client.connectPosthog(projectId: project.projectId, host: region, posthogProject: posthogProject,
-                                                          apiKey: apiKey, events: connected ? mapping : nil)
-            let wasConnected = connected
-            connected = true; apiKey = ""; events = r.events; mapping = r.config.events
-            await PosthogStore.shared.load([project.projectId], client: store.client, force: true)
-            if wasConnected { dismiss() }
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func disconnect() async {
-        busy = true
-        defer { busy = false }
-        do {
-            try await store.client.disconnectPosthog(projectId: project.projectId)
-            PosthogStore.shared.forget(project.projectId)
-            dismiss()
-        } catch { self.error = error.localizedDescription }
-    }
-}
-
 // MARK: - Détail : l'entonnoir
 
 struct PosthogFunnelDetail: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var ph = PosthogStore.shared
-    @State private var connecting: ProjectSummary?
 
     var body: some View {
         let ids = store.scoped?.projects.map(\.projectId) ?? []
@@ -286,7 +174,6 @@ struct PosthogFunnelDetail: View {
                 } else {
                     Text("Aucun business du périmètre n'est relié à PostHog.").font(MMFont.system(14)).foregroundStyle(MMColor.ink2)
                 }
-                connections
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
         }
@@ -296,7 +183,6 @@ struct PosthogFunnelDetail: View {
         .navigationTitle("Entonnoir")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .sheet(item: $connecting) { PosthogConnectSheet(project: $0) }
         .mmPage()
     }
 
@@ -334,29 +220,6 @@ struct PosthogFunnelDetail: View {
                 }
             }
             .padding(18)
-        }
-    }
-
-    private var connections: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            MMLabel(text: String(localized: "Connexions PostHog")).padding(.horizontal, 4).padding(.top, 12)
-            ForEach(store.scoped?.projects ?? []) { p in
-                Button { connecting = p } label: {
-                    HStack(spacing: 12) {
-                        ProjectIcon(project: p, size: 30)
-                        Text(p.name).font(MMFont.system(15, .semibold)).lineLimit(1)
-                        Spacer()
-                        (ph.connected.contains(p.projectId) ? Text("Connecté") : Text("Connecter"))
-                            .font(MMFont.system(13, .medium))
-                            .foregroundStyle(ph.connected.contains(p.projectId) ? MMColor.accent : MMColor.ink2)
-                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(MMColor.ink3)
-                    }
-                    .padding(.vertical, 6)
-                    .foregroundStyle(MMColor.ink)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(MMPressStyle(scale: 0.98))
-            }
         }
     }
 }
@@ -449,27 +312,18 @@ struct PosthogAppSection: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var ph = PosthogStore.shared
     let project: ProjectSummary
-    @State private var connecting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: RecoveryTileTheme.gridSpacing) {
-            MMLabel(text: String(localized: "Conversion et onboarding")).padding(.horizontal, 4).padding(.top, 8)
+            // Rien tant que PostHog n'est pas relié : la connexion se fait par l'agent, jamais dans l'app.
             if let s = ph.summaries[project.projectId] {
+                MMLabel(text: String(localized: "Conversion et onboarding")).padding(.horizontal, 4).padding(.top, 8)
                 PosthogFunnelDetail.funnel(s)
                 PosthogOnboardingDrops(summary: s)
                 PosthogTiles(summary: s, includeHeadline: true)
                 Text("Données PostHog des \(s.days) derniers jours").font(MMFont.system(11)).foregroundStyle(MMColor.ink3).frame(maxWidth: .infinity)
-            } else {
-                Button { connecting = true } label: {
-                    Label("Connecter PostHog pour l'onboarding et la rétention", systemImage: "chart.bar.xaxis")
-                        .font(MMFont.system(14, .medium)).foregroundStyle(MMColor.ink)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                        .mmGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
-                }
-                .buttonStyle(MMPressStyle(scale: 0.98))
             }
         }
         .task { await ph.load([project.projectId], client: store.client) }
-        .sheet(isPresented: $connecting) { PosthogConnectSheet(project: project) }
     }
 }
