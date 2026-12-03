@@ -1,6 +1,6 @@
 # Set up MoneyMaker
 
-MoneyMaker shows live revenue for apps and businesses (App Store, Google Play, Stripe). The user asked you to set up their account. You do the work; they only step in to sign in and give you their keys. Speak to them in their language, simply, one step at a time.
+MoneyMaker shows live revenue for apps and businesses (App Store, Google Play, Stripe). The user asked you to set up their account. You do the work; they only step in to sign in and download their keys. Speak to them in their language, simply, one step at a time.
 
 ## 1. Add the MCP server
 
@@ -27,24 +27,32 @@ MoneyMaker is free during launch, with unlimited businesses: there is nothing to
 
 Ask which sources they use, then handle only those.
 
-| Source | What you need | Tool |
+| Source | What the user downloads | Key kind |
 |---|---|---|
-| Stripe | Restricted key `rk_` preferred (`sk_` accepted). Write: Webhook Endpoints, Subscriptions (adds `app_user_id` to metadata), Checkout Sessions and Customer portal (only for web checkout and subscription management). Read: Charges, Refunds, Customers, Invoices, Payment Intents, Prices, Products, Promotion codes. Optional: read Account (shows the account name). Stripe Dashboard › Developers › API keys | `connect_stripe` |
-| App Store | App Store Connect API key, App Manager or Admin role: issuer ID, key ID, contents of the `.p8`. Users and Access › Integrations | `connect_app_store` |
-| Google Play | JSON of a service account invited in Play Console, with "View financial data" and "Manage orders" permissions, and the package name. The tool returns a Pub/Sub endpoint to set in Play Console: pass it on | `connect_google_play` |
-| RevenueCat | Secret key `sk_`, to import history | `import_revenuecat` |
+| App Store, first | App Store Connect API key, App Manager role: `AuthKey_….p8`, plus the Issuer ID shown on the same page. https://appstoreconnect.apple.com/access/integrations/api | `app_store` |
+| App Store, second (required) | In-App Purchase key: `SubscriptionKey_….p8`. https://appstoreconnect.apple.com/access/integrations/api/subs | `in_app_purchase` |
+| Google Play | JSON of a service account invited in Play Console with "View financial data" and "Manage orders" | `google_play` |
+| Stripe | Restricted key `rk_` preferred (`sk_` accepted). Write: Webhook Endpoints, Subscriptions, Checkout Sessions and Customer portal (the last two only for web checkout). Read: Charges, Refunds, Customers, Invoices, Payment Intents, Prices, Products, Promotion codes. Optional: read Account | `stripe` |
+| PostHog | Personal key with `query:read` and `project:read` | `posthog` |
 
-Key safety: the user can paste a key or give you the path of a file (`.p8`, JSON) that you read to pass to the tool. Never display them again, never copy them into a file and never add them to the repository. If they'd rather not share them, they can connect the source themselves on https://usemoneymaker.com, then you resume at step 5.
+For every key, call `create_key_upload` with its kind. It returns a one-time link and, for files, a command:
 
-If `connect_app_store` reports a server notification URL already set, ask before replacing it with `setNotificationUrl: true`.
+- With a terminal: run the returned command with the file path (usually in Downloads). **Never open or print the file**: the command sends it directly.
+- Without a terminal: give the user the link. They drop the file on that page.
 
-## 5. Check
+MoneyMaker tests the key with its service before saving it, and answers OK or exactly what to fix. If it is refused, fix it and try again with the same link.
 
-Don't announce success before checking:
+If the notification URL belongs to another server, ask before retrying with `setNotificationUrl: true`. If several apps share one PostHog project, pass `filter` (for example `{ "property": "app", "value": "MyApp" }`).
 
-1. `get_import_status` with the `jobId` returned by `import_revenuecat`, if you ran that import.
-2. `get_setup_checklist`: handle what's missing, flagging optional steps.
-3. `get_overview`: show the user their real numbers. A zero account after a successful connection may simply mean the import isn't finished: say so.
+RevenueCat history: `import_revenuecat` with an `sk_` key.
+
+## 5. Add the SDK and verify
+
+1. For an app, add the SDK by following https://usemoneymaker.com/llms.txt, with the public key from `create_project`.
+2. Ask the user to launch the app and make one sandbox purchase.
+3. Call `verify_setup`. It tests everything live: keys, notification URL, a real test notification, products, SDK, purchase. Apply each `fix`, then call it again.
+
+**The setup is finished only when `verify_setup` returns `complete: true`.** Never announce success before. Then call `get_overview` to show their real numbers (`get_import_status` first if an import is running).
 
 ## 6. Finish in the app
 

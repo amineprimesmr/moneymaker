@@ -10,4 +10,4 @@ description: Integrate MoneyMaker (hosted RevenueCat alternative) into an iOS, A
 3. Integrate: configure at launch → logIn/logOut with the app's auth → gate with `isEntitled` → paywall with `loadOfferings` + `purchase` (or the drop-in `MoneyMakerPaywall`) → restore button.
 4. Remove RevenueCat / hand-written StoreKit or Play Billing listeners the SDK replaces. Keep product ids identical.
 5. Verify: build the app, then `GET /v1/customers/{appUserId}` with the public key returns the expected `activeEntitlements` after a sandbox purchase.
-6. Store setup the user must do in consoles (you cannot): App Store Server Notifications V2 URL, In-App Purchase key (.p8), Play service account + Pub/Sub push URL, Stripe webhook. Give them the exact URLs from `GET /v1/projects/{id}` → `endpoints`.
+6. Store keys: with the MoneyMaker connector, follow https://usemoneymaker.com/setup.md (`create_key_upload`, then `verify_setup` until `complete: true`). The user only downloads the keys; never open a .p8 file. Without the connector, give them the exact URLs from `GET /v1/projects/{id}` → `endpoints`.

@@ -21,6 +21,7 @@ const OPENAI_CHALLENGES: Record<string, string> = {
 const SERVER = { name: "moneymaker", title: "MoneyMaker", version: "2.0.0", websiteUrl: `${ORIGIN}/mcp-docs` };
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const ALLOWED_ORIGINS = [...ORIGINS, "https://moneymaker-io.firebaseapp.com", "https://claude.ai", "https://claude.com", "https://chatgpt.com", "https://chat.openai.com"];
+const SETUP_PROMPT = { name: "setup_app", title: "Configurer mon app", description: "Configure une app de A à Z et vérifie tout.", arguments: [{ name: "app", description: "Nom de l'app", required: false }] };
 const MAX_TEXT = 300_000;
 const INSTRUCTIONS = [
   "Données de revenus et d'abonnements MoneyMaker de l'utilisateur (apps iOS/Android/web).",
@@ -28,6 +29,8 @@ const INSTRUCTIONS = [
   "Montants en micro-unités : diviser les champs …Micros par 1 000 000. Dates en millisecondes Unix.",
   "Les champs …En sont la version anglaise d'un libellé ; réponds dans la langue de l'utilisateur.",
   "Écritures : décris le changement et obtiens l'accord de l'utilisateur avant d'appeler un outil d'écriture. Les suppressions exigent confirm=true après accord explicite.",
+  "Configurer une app : list_projects → create_project si besoin → create_key_upload (app_store, puis in_app_purchase) → SDK (https://usemoneymaker.com/llms.txt) → achat de test → verify_setup. L'utilisateur télécharge seulement les clés chez Apple ; tu fais le reste. Aucune clé ne passe par la conversation : n'ouvre pas les fichiers .p8, utilise la commande renvoyée.",
+  "Une configuration n'est terminée que si verify_setup renvoie complete=true. Sinon, applique le fix de chaque point et recommence.",
   "Pour update_project et update_offerings, lis la configuration actuelle d'abord : chaque champ envoyé remplace la valeur entière.",
 ].join("\n");
 
@@ -87,14 +90,19 @@ export async function rpc(msg: any, id: Identity, dispatch: Dispatch, ip?: strin
     switch (msg.method) {
       case "initialize": {
         const asked = msg.params?.protocolVersion;
-        return ok({ protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER, instructions: INSTRUCTIONS });
+        return ok({ protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0], capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER, instructions: INSTRUCTIONS });
       }
       case "ping": return ok({});
       case "tools/list": return ok({ tools: toolList(id.write) });
       case "tools/call": return ok(await callTool(id, msg.params, dispatch, ip));
       case "resources/list": return ok({ resources: [] });
       case "resources/templates/list": return ok({ resourceTemplates: [] });
-      case "prompts/list": return ok({ prompts: [] });
+      case "prompts/list": return ok({ prompts: [SETUP_PROMPT] });
+      case "prompts/get": {
+        if (msg.params?.name !== SETUP_PROMPT.name) throw Object.assign(new Error("Prompt inconnu"), { code: -32602 });
+        return ok({ description: SETUP_PROMPT.description, messages: [{ role: "user", content: { type: "text",
+          text: `Configure mon app${msg.params?.arguments?.app ? ` « ${String(msg.params.arguments.app).slice(0, 100)} »` : ""} dans MoneyMaker, du début à la fin, en suivant les instructions du serveur. Ne me demande que ce que tu ne peux pas faire toi-même, une étape à la fois, et ne dis pas que c'est terminé avant que verify_setup renvoie complete=true.` } }] });
+      }
       default: return { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: `Méthode inconnue : ${msg.method}` } };
     }
   } catch (e) {

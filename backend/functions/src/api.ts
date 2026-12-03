@@ -19,7 +19,8 @@ import { ingestAmazonPurchase, ingestAmazonNotification } from "./amazon";
 import { ingestGalaxyPurchase } from "./galaxy";
 import { ingestRokuPurchase, ingestRokuNotification } from "./roku";
 import { projectMetrics, projectCohorts } from "./metrics";
-import { connectStripe, connectAppStore, connectGooglePlay, markConnected } from "./connect";
+import { connectStripe, connectAppStore, connectGooglePlay, markConnected, asc, googleSubscriptions } from "./connect";
+import { verifyIapKey, testNotificationResult, createUpload, readUpload, claimUpload, parseKeyFile, uploadPage, check, summarize, SetupCheck } from "./setup";
 import { sanitizeIntegrations, fanOut } from "./integrations";
 import { resolveAppleAds } from "./appleads";
 import { sanitizeExports, sanitizeExportSecrets } from "./exports";
@@ -27,6 +28,8 @@ import { toRevenueCatSubscriber, promotionalDays } from "./rccompat";
 import { DEMO_TOKEN, DEMO_UID } from "./demo";
 import { AsyncLocalStorage } from "async_hooks";
 import { getSigningKey, signResponse, SIGNATURE_HEADER, REQUEST_TIME_HEADER, NONCE_HEADER } from "./signing";
+import { randomBytes } from "crypto";
+import Stripe from "stripe";
 import { Role, roleOf, atLeast, defaultRequired } from "./roles";
 import { audit, listAudit, listMembers, createInvite, deleteInvite, peekInvite, acceptInvite, setMemberRole, removeMember } from "./team";
 import { projectChart, projectEvolution } from "./chartsLoader";
@@ -699,8 +702,9 @@ route("PUT", "/v1/projects/:pid/credentials", async (req, _res, [pid]) => {
   const update: Record<string, unknown> = {};
   if (b.apple) {
     const { issuerId, keyId, privateKey } = b.apple;
-    if (!issuerId || !keyId || !/BEGIN PRIVATE KEY/.test(String(privateKey))) throw new HttpError(400, "invalid_apple_credentials");
-    update.apple = { issuerId: String(issuerId), keyId: String(keyId), privateKey: String(privateKey) };
+    const key = { issuerId: String(issuerId ?? "").trim(), keyId: String(keyId ?? "").trim(), privateKey: String(privateKey ?? "") };
+    await verifyIapKey(key, project.config.apple?.bundleId); // testée auprès d'Apple avant d'être enregistrée
+    update.apple = key;
   }
   if (b.google) {
     let sa: any;
@@ -883,8 +887,8 @@ export function setupSteps(project: any, creds: Credentials, counts: { customers
       help: "Clé API App Store Connect (rôle App Manager) : importe les produits, active les classements et règle l'URL des notifications." },
     { id: "appleNotifications", group: "App Store", title: "Recevoir les notifications serveur Apple", done: Boolean(h.appleNotifications?.lastAt), optional: !apple, tab: "connect",
       help: "URL V2 en production et en sandbox (réglée automatiquement par la connexion App Store Connect si elle était vide). Se valide à la première notification reçue." },
-    { id: "iap", group: "App Store", title: "Ajouter la clé In-App Purchase", done: Boolean(creds.apple), optional: true, tab: "settings",
-      help: "Recommandé : MoneyMaker interroge Apple pour le statut exact (période de grâce, renouvellement) au lieu de se fier au seul reçu." },
+    { id: "iap", group: "App Store", title: "Ajouter la clé In-App Purchase", done: Boolean(creds.apple), optional: !apple, tab: "settings",
+      help: "MoneyMaker interroge Apple pour le statut exact (période de grâce, renouvellement) au lieu de se fier au seul reçu." },
     { id: "google", group: "Google Play", title: "Connecter Google Play", done: Boolean(creds.google), optional: !google, tab: "connect",
       help: "Compte de service avec l'accès « Finances » dans Play Console." },
     { id: "googleNotifications", group: "Google Play", title: "Recevoir les notifications Play (RTDN)", done: Boolean(h.googleNotifications?.lastAt), optional: !google, tab: "connect",
@@ -909,8 +913,7 @@ export function setupSteps(project: any, creds: Credentials, counts: { customers
   return { steps, progress: required.length ? required.filter(s => s.done).length / required.length : 1, next: required.find(s => !s.done)?.id ?? null };
 }
 
-route("GET", "/v1/projects/:pid/setup", async (req, _res, [pid]) => {
-  const project = await projectFor(await authenticate(req), pid);
+async function setupState(project: Project) {
   const [snap, creds, customers, purchases] = await Promise.all([
     db.doc(`projects/${project.id}`).get(), getCredentials(project.id),
     db.collection(`projects/${project.id}/customers`).count().get(),
@@ -919,7 +922,161 @@ route("GET", "/v1/projects/:pid/setup", async (req, _res, [pid]) => {
   const events = purchases.empty ? await db.collection(`projects/${project.id}/events`).where("type", "!=", "TEST").limit(1).get() : null;
   // Imported history (RevenueCat, Stripe) counts as "purchases received" too.
   const imported = purchases.empty && events?.empty ? await db.collectionGroup("purchases").where("projectId", "==", project.id).limit(1).get() : null;
-  return setupSteps(snap.data(), creds, { customers: customers.data().count, purchases: purchases.size + (events?.size ?? 0) + (imported?.size ?? 0) });
+  return { data: snap.data() as any, creds, setup: setupSteps(snap.data(), creds, { customers: customers.data().count, purchases: purchases.size + (events?.size ?? 0) + (imported?.size ?? 0) }) };
+}
+
+route("GET", "/v1/projects/:pid/setup", async (req, _res, [pid]) =>
+  (await setupState(await projectFor(await authenticate(req), pid))).setup);
+
+// ── Configuration par l'agent : dépôt de clés et vérification en direct ────
+route("POST", "/v1/projects/:pid/setup/uploads", async (req, _res, [pid]) => {
+  const project = await projectFor(await authenticate(req), pid, false, "admin");
+  const out = await createUpload(project, requestCtx.getStore()?.actor ?? "", req.body ?? {}, PUBLIC_BASE);
+  auditNote("setup.upload_link", { kind: out.kind });
+  return out;
+});
+
+route("GET", "/v1/setup/upload/:token", async (req, res, [token]) => {
+  const upload = await readUpload(token);
+  const nonce = randomBytes(16).toString("base64");
+  res.set("Cache-Control", "no-store"); res.set("Referrer-Policy", "no-referrer"); res.set("X-Frame-Options", "DENY");
+  res.set("Content-Security-Policy", `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`);
+  res.status(200).type("text/html").send(uploadPage(upload, /^fr/i.test(req.get("accept-language") ?? "") ? "fr" : "en", nonce));
+});
+
+route("POST", "/v1/setup/upload/:token", async (req, res, [token]) => {
+  res.set("Cache-Control", "no-store");
+  const { upload, release } = await claimUpload(token);
+  try {
+    const project = await getProject(upload.projectId);
+    // Les droits de la personne qui a créé le lien sont revérifiés au moment de l'envoi.
+    if (upload.actor !== "key:secret") {
+      const role = roleOf(project, upload.actor);
+      if (!role || !atLeast(role, "admin")) throw new HttpError(403, "forbidden");
+    }
+    const file = parseKeyFile(req.rawBody, upload.kind);
+    const o = upload.options as Record<string, any>;
+    const out = await saveUploadedKey(project, upload.kind, file, o);
+    await audit(project.id, upload.actor, "setup.key_saved", { kind: upload.kind });
+    return { ok: true, verified: true, kind: upload.kind, ...out };
+  } catch (e) { await release().catch(() => undefined); throw e; }
+});
+
+async function saveUploadedKey(project: Project, kind: string, file: ReturnType<typeof parseKeyFile>, o: Record<string, any>) {
+  const creds = await getCredentials(project.id);
+  const apple = { issuerId: String(o.issuerId ?? file.issuerId ?? creds.appStoreConnect?.issuerId ?? creds.apple?.issuerId ?? "").trim(),
+    keyId: String(o.keyId ?? file.keyId ?? ""), privateKey: file.secret };
+  switch (kind) {
+    case "app_store": {
+      const r = await connectAppStore(project, PUBLIC_BASE, { ...apple, appAppleId: o.appAppleId, bundleId: o.bundleId, setNotificationUrl: o.setNotificationUrl });
+      await markConnected(project.id, "app_store");
+      await db.collection("scanRequests").add({ appIds: [r.app.id], at: Date.now() });
+      return r;
+    }
+    case "in_app_purchase": {
+      const r = await verifyIapKey(apple, project.config.apple?.bundleId);
+      await db.doc(`projects/${project.id}/private/credentials`).set({ apple }, { merge: true });
+      return { environment: r.environment, notificationUrlMissing: r.notificationUrlMissing };
+    }
+    case "google_play": {
+      const r = await connectGooglePlay(project, { serviceAccount: file.secret, packageName: o.packageName });
+      await markConnected(project.id, "play_store");
+      return { packageName: r.packageName, importedProducts: r.importedProducts };
+    }
+    case "stripe": {
+      const r = await connectStripe(project, PUBLIC_BASE, file.secret);
+      await markConnected(project.id, "stripe");
+      return r;
+    }
+    default:
+      return savePosthog(project.id, { apiKey: file.secret, host: o.host, projectId: o.posthogProjectId, filter: o.filter });
+  }
+}
+
+/** Vérifie tout en direct auprès de chaque service : rien n'est déclaré bon sur simple présence d'une clé. */
+route("POST", "/v1/projects/:pid/setup/verify", async (req, _res, [pid]) => {
+  const project = await projectFor(await authenticate(req), pid, false, "admin");
+  const { data, creds, setup } = await setupState(project);
+  const c = data?.config ?? {}, health = data?.health ?? {};
+  const step = (id: string) => Boolean(setup.steps.find(s => s.id === id)?.done);
+  if (c.mode === "rankings") return summarize([check("appstore", true, step("appstore"), ["Suivi App Store", "App Store tracking"], ["Ajoute l'app avec add_tracked_app.", "Add the app with add_tracked_app."])]);
+  const why = (e: unknown) => e instanceof HttpError ? e.message : "Le service ne répond pas, réessaie dans quelques minutes";
+  const bad = (e: unknown): [string, string] => [why(e), errorMessage(why(e), "en")];
+  const checks: Promise<SetupCheck[]>[] = [];
+  const products: string[] = Object.values(c.entitlements ?? {}).flat() as string[];
+  const android = Boolean(c.google?.packageName), stripe = Boolean(creds.stripe?.secretKey);
+  const apple = Boolean(c.apple?.bundleId) || (!android && !stripe);
+
+  if (apple) checks.push((async () => {
+    const T: [string, string] = ["Clé App Store Connect", "App Store Connect key"];
+    const url = `${PUBLIC_BASE}/v1/webhooks/apple/${project.id}`;
+    if (!creds.appStoreConnect) return [check("app_store_key", true, false, T, ["Clé absente : create_key_upload avec kind=app_store.", "Missing key: create_key_upload with kind=app_store."])];
+    try {
+      const k = creds.appStoreConnect, id = c.apple?.appAppleId;
+      const [app, groups, iaps] = await Promise.all([asc(k, `/v1/apps/${id}`), asc(k, `/v1/apps/${id}/subscriptionGroups?include=subscriptions&limit=50`), asc(k, `/v1/apps/${id}/inAppPurchasesV2?limit=200`)]);
+      const store = [...(groups.included ?? []).filter((s: any) => s.type === "subscriptions").map((s: any) => s.attributes.productId),
+        ...(iaps.data ?? []).filter((p: any) => p.attributes.inAppPurchaseType !== "CONSUMABLE").map((p: any) => p.attributes.productId)];
+      const a = app.data.attributes, lost = products.includes("*") ? [] : store.filter((p: string) => !products.includes(p));
+      const urlOk = a.subscriptionStatusUrl === url && a.subscriptionStatusUrlForSandbox === url && a.subscriptionStatusUrlVersion === "V2" && a.subscriptionStatusUrlVersionForSandbox === "V2";
+      // Serveur du client qui reçoit Apple puis transmet à MoneyMaker : valable tant que des notifications arrivent.
+      const relayed = Boolean(a.subscriptionStatusUrl) && Number(health.appleNotifications?.lastAt ?? 0) > Date.now() - 30 * 86400000;
+      return [check("app_store_key", true, true, T, null),
+        check("notification_url", true, urlOk || relayed, ["Adresse des notifications Apple (production et test)", "Apple notification URL (production and sandbox)"],
+          ["L'adresse n'est pas celle de MoneyMaker et rien n'est arrivé depuis 30 jours. Si un autre serveur s'en sert, il doit transmettre les notifications. Sinon, demande l'accord, puis refais le dépôt app_store avec setNotificationUrl=true.", "The URL isn't MoneyMaker's and nothing arrived in 30 days. If another server uses it, it must forward notifications. Otherwise ask first, then upload the app_store key again with setNotificationUrl=true."]),
+        check("store_products", true, lost.length === 0, ["Produits de l'App Store reconnus", "App Store products recognised"],
+          [`Produits à rattacher à un accès (update_project › entitlements) : ${lost.join(", ")}`, `Products to attach to an entitlement (update_project › entitlements): ${lost.join(", ")}`])];
+    } catch (e) { return [check("app_store_key", true, false, T, bad(e))]; }
+  })());
+
+  if (apple) checks.push((async () => {
+    const T: [string, string] = ["Clé Achats intégrés", "In-App Purchase key"], N: [string, string] = ["Notification de test reçue par MoneyMaker", "Test notification received by MoneyMaker"];
+    if (!creds.apple) return [check("in_app_purchase_key", true, false, T, ["Clé absente : create_key_upload avec kind=in_app_purchase.", "Missing key: create_key_upload with kind=in_app_purchase."])];
+    try {
+      const r = await verifyIapKey(creds.apple, c.apple?.bundleId);
+      const sent = r.notificationUrlMissing ? null : await testNotificationResult(creds.apple, c.apple.bundleId, r);
+      return [check("in_app_purchase_key", true, true, T, null),
+        check("test_notification", true, sent === "SUCCESS", N, r.notificationUrlMissing
+          ? ["Apple n'a aucune adresse de notification : refais le dépôt app_store.", "Apple has no notification URL: upload the app_store key again."]
+          : sent === null ? ["Apple n'a pas encore envoyé la notification : relance verify_setup dans une minute.", "Apple hasn't sent the notification yet: run verify_setup again in a minute."]
+          : [`Apple n'a pas pu joindre MoneyMaker (${sent}).`, `Apple couldn't reach MoneyMaker (${sent}).`])];
+    } catch (e) { return [check("in_app_purchase_key", true, false, T, bad(e))]; }
+  })());
+
+  if (android) checks.push((async () => {
+    const T: [string, string] = ["Compte de service Google Play", "Google Play service account"];
+    const N = check("google_notifications", true, Boolean(health.googleNotifications?.lastAt), ["Notifications Google Play", "Google Play notifications"], ["Aucune reçue : règle le topic Pub/Sub dans Play Console.", "None received: set the Pub/Sub topic in Play Console."]);
+    if (!creds.google) return [check("google_key", true, false, T, ["Clé absente : create_key_upload avec kind=google_play.", "Missing key: create_key_upload with kind=google_play."]), N];
+    try { await googleSubscriptions(creds.google.serviceAccount, c.google.packageName); return [check("google_key", true, true, T, null), N]; }
+    catch (e) { return [check("google_key", true, false, T, bad(e)), N]; }
+  })());
+
+  if (stripe) checks.push((async () => {
+    const T: [string, string] = ["Clé Stripe et webhook", "Stripe key and webhook"];
+    try { await new Stripe(creds.stripe!.secretKey!).subscriptions.list({ limit: 1 }); } catch { return [check("stripe", true, false, T, ["Stripe refuse la clé : create_key_upload avec kind=stripe.", "Stripe rejects the key: create_key_upload with kind=stripe."])]; }
+    return [check("stripe", true, Boolean(creds.stripe!.webhookSecret), T, ["Le webhook manque : refais le dépôt stripe avec le droit Webhook Endpoints.", "The webhook is missing: upload the stripe key again with Webhook Endpoints access."])];
+  })());
+
+  checks.push((async () => {
+    const P = await import("./posthog");
+    const { config, apiKey } = await P.posthogState(project.id);
+    if (!config || !apiKey) return [];
+    const T: [string, string] = ["PostHog", "PostHog"];
+    try {
+      const split = config.filter ? [] : await P.appsInProject(config, apiKey);
+      return [check("posthog", false, split.length < 2, T, [`Ce projet PostHog mélange plusieurs apps (${split.join(", ")}) : appelle connect_posthog avec filter.`, `This PostHog project mixes several apps (${split.join(", ")}): call connect_posthog with filter.`])];
+    } catch (e) { return [check("posthog", false, false, T, bad(e))]; }
+  })());
+
+  const live = (await Promise.all(checks)).flat();
+  const all = [
+    check("products", true, products.length > 0, ["Produits et accès premium", "Products and premium access"], ["Connecte l'App Store (import automatique) ou remplis entitlements avec update_project.", "Connect the App Store (automatic import) or fill entitlements with update_project."]),
+    ...live,
+    check("sdk", apple || android, step("sdk"), ["SDK dans l'app", "SDK in the app"], ["Ajoute le SDK (https://usemoneymaker.com/llms.txt), puis lance l'app une fois.", "Add the SDK (https://usemoneymaker.com/llms.txt), then launch the app once."]),
+    check("first_purchase", true, step("firstPurchase"), ["Achat de test reçu", "Test purchase received"], ["Fais un achat de test dans l'app : il doit arriver en quelques secondes.", "Make a test purchase in the app: it should arrive within seconds."]),
+  ];
+  const result = summarize(all);
+  await db.doc(`projects/${project.id}`).set({ setupCheck: { at: Date.now(), complete: result.complete, missing: result.missing } }, { merge: true });
+  return result;
 });
 
 // ── RevenueCat-compatible API (secret key): existing backends switch base URL + key ──
@@ -1325,19 +1482,25 @@ route("GET", "/v1/projects/:pid/posthog", async (req, _res, [pid]) => {
 
 route("PUT", "/v1/projects/:pid/posthog", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid, false, "admin");
+  return savePosthog(project.id, req.body ?? {});
+});
+
+async function savePosthog(pid: string, body: any) {
   const P = await import("./posthog");
-  const prev = await P.posthogState(project.id);
-  const { config, apiKey } = P.sanitizePosthog(req.body ?? {}, prev.config ?? undefined);
+  const prev = await P.posthogState(pid);
+  const { config, apiKey } = P.sanitizePosthog(body, prev.config ?? undefined);
   const key = apiKey ?? prev.apiKey;
   if (!key) throw new HttpError(400, "missing_key", "Colle ta clé personnelle PostHog");
   // Vérifie la connexion et propose les étapes de l'entonnoir si rien n'est encore choisi.
   const events = await P.listEvents(config, key);
   if (!Object.keys(config.events).length) config.events = P.suggestMapping(events);
-  await db.doc(`projects/${project.id}`).update({ posthog: config });
-  if (apiKey) await db.doc(`projects/${project.id}/private/credentials`).set({ posthogRead: { apiKey } }, { merge: true });
-  await P.invalidatePosthog(project.id);
-  return { connected: true, config, events: events.slice(0, 100) };
-});
+  await db.doc(`projects/${pid}`).update({ posthog: config });
+  if (apiKey) await db.doc(`projects/${pid}/private/credentials`).set({ posthogRead: { apiKey } }, { merge: true });
+  await P.invalidatePosthog(pid);
+  // Plusieurs apps dans le même projet PostHog : sans filtre, leurs chiffres s'additionnent.
+  const apps = config.filter ? [] : await P.appsInProject(config, key).catch(() => []);
+  return { connected: true, config, events: events.slice(0, 100), ...(apps.length > 1 ? { apps, warning: "Ce projet PostHog contient plusieurs apps : rappelle connect_posthog avec filter pour ne garder que celle-ci." } : {}) };
+}
 
 route("DELETE", "/v1/projects/:pid/posthog", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid, false, "admin");

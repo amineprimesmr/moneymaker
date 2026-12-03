@@ -262,7 +262,7 @@ export const SETUP_EN: Record<string, { group: string; title: string; help: stri
   sdk: { group: "Basics", title: "Plug the SDK into your app", help: "Copy the prompt from the Connections tab into Claude. This step completes as soon as the app calls MoneyMaker." },
   asc: { group: "App Store", title: "Connect App Store Connect", help: "App Store Connect API key (App Manager role): imports products, enables rankings and sets the notification URL." },
   appleNotifications: { group: "App Store", title: "Receive Apple server notifications", help: "V2 URL for production and sandbox (set automatically by the App Store Connect connection if it was empty). Completes on the first notification received." },
-  iap: { group: "App Store", title: "Add the In-App Purchase key", help: "Recommended: MoneyMaker asks Apple for the exact status (grace period, renewal) instead of relying on the receipt alone." },
+  iap: { group: "App Store", title: "Add the In-App Purchase key", help: "MoneyMaker asks Apple for the exact status (grace period, renewal) instead of relying on the receipt alone." },
   google: { group: "Google Play", title: "Connect Google Play", help: "Service account with \"Financial data\" access in Play Console." },
   googleNotifications: { group: "Google Play", title: "Receive Play notifications (RTDN)", help: "Pub/Sub topic + push subscription to the provided URL, then set the topic in Play Console → Monetization." },
   stripe: { group: "Stripe", title: "Connect Stripe", help: "One key is enough: the webhook is created and history is imported automatically." },
@@ -275,6 +275,24 @@ export const SETUP_EN: Record<string, { group: string; title: string; help: stri
 // Écrits en français dans le code ; renvoyés en anglais sauf si le client demande le français.
 
 const ERROR_EN: Record<string, string> = {
+  "L'Issuer ID est absent ou mal recopié (App Store Connect › Utilisateurs et accès › Intégrations, en haut de la page)": "The Issuer ID is missing or mistyped (App Store Connect › Users and Access › Integrations, top of the page)",
+  "Le Key ID est absent : garde le nom d'origine du fichier téléchargé chez Apple, ou donne le Key ID": "The Key ID is missing: keep the original file name from Apple, or give the Key ID",
+  "Ce fichier n'est pas une clé Apple .p8 valide": "This file is not a valid Apple .p8 key",
+  "Connecte d'abord App Store Connect : MoneyMaker doit savoir quelle app cette clé concerne": "Connect App Store Connect first: MoneyMaker needs to know which app this key is for",
+  "Apple refuse cette clé. Vérifie que c'est bien une clé « Achats intégrés » (fichier SubscriptionKey_….p8), que l'Issuer ID est le bon, qu'elle n'a pas été révoquée et qu'elle vient du compte Apple qui possède l'app": "Apple rejects this key. Check that it is an In-App Purchase key (SubscriptionKey_….p8 file), that the Issuer ID is right, that it hasn't been revoked and that it comes from the Apple account that owns the app",
+  "Apple ne répond pas, réessaie dans quelques minutes : rien n'a été enregistré": "Apple isn't responding, try again in a few minutes: nothing was saved",
+  "Lien de dépôt inconnu": "Unknown upload link",
+  "Ce lien a déjà servi : demande un nouveau lien": "This link was already used: ask for a new one",
+  "Ce lien a expiré : demande un nouveau lien": "This link has expired: ask for a new one",
+  "Le fichier est vide ou n'a pas été envoyé": "The file is empty or wasn't sent",
+  "Fichier trop gros pour une clé": "File too large for a key",
+  "C'est la clé App Store Connect (AuthKey). Ici il faut la clé « Achats intégrés », dont le fichier s'appelle SubscriptionKey_….p8": "This is the App Store Connect key (AuthKey). Here you need the In-App Purchase key, whose file is named SubscriptionKey_….p8",
+  "C'est la clé « Achats intégrés » (SubscriptionKey). Ici il faut la clé API App Store Connect, dont le fichier s'appelle AuthKey_….p8": "This is the In-App Purchase key (SubscriptionKey). Here you need the App Store Connect API key, whose file is named AuthKey_….p8",
+  "La clé Stripe commence par rk_ ou sk_": "The Stripe key starts with rk_ or sk_",
+  "Apple refuse cette clé : vérifie que c'est une clé API App Store Connect (AuthKey_….p8), que l'Issuer ID est le bon et qu'elle n'a pas été révoquée": "Apple rejects this key: check that it is an App Store Connect API key (AuthKey_….p8), that the Issuer ID is right and that it hasn't been revoked",
+  "La clé est valable mais n'a pas assez de droits : recrée-la avec le rôle « App Manager »": "The key is valid but lacks permissions: create it again with the App Manager role",
+  "Le service ne répond pas, réessaie dans quelques minutes": "The service isn't responding, try again in a few minutes",
+  "Filtre PostHog invalide": "Invalid PostHog filter",
   "value = taille de la cohorte ; pK = part encore abonnée K mois après le premier paiement.": "value = cohort size; pK = share still subscribed K months after the first payment.",
   "Clé d'idempotence déjà utilisée pour une autre opération": "Idempotency key already used for another operation",
   // Notes des graphiques

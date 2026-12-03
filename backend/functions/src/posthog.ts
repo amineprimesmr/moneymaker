@@ -15,6 +15,17 @@ export interface PosthogConfig {
   projectId: string;
   /** Événement PostHog pour chaque étape ; une étape absente est sautée. */
   events: Partial<Record<PosthogStep, string>>;
+  /** Projet PostHog partagé par plusieurs apps : ne garder que les événements où property = value. */
+  filter?: { property: string; value: string };
+}
+
+const SAFE_PROPERTY = /^\$?[A-Za-z_][A-Za-z0-9_]{0,63}$/, SAFE_VALUE = /^[\p{L}\p{N} ._:+-]{1,100}$/u;
+/** Condition HogQL du filtre (valeurs contrôlées à l'enregistrement et à la lecture). */
+export function appCondition(cfg: Pick<PosthogConfig, "filter">): string {
+  const f = cfg.filter;
+  if (!f) return "1 = 1";
+  if (!SAFE_PROPERTY.test(f.property) || !SAFE_VALUE.test(f.value)) throw new HttpError(400, "invalid_filter", "Filtre PostHog invalide");
+  return `properties.${f.property} = '${f.value}'`;
 }
 
 export interface PosthogSummary {
@@ -54,7 +65,10 @@ export function sanitizePosthog(body: any, prev?: PosthogConfig): { config: Post
   }
   const apiKey = typeof body.apiKey === "string" && body.apiKey.trim() ? body.apiKey.trim() : undefined;
   if (apiKey && !/^phx_[A-Za-z0-9]{20,}$/.test(apiKey)) throw new HttpError(400, "invalid_key", "La clé personnelle PostHog commence par phx_");
-  return { config: { host, projectId, events }, apiKey };
+  let filter = prev && prev.projectId === projectId ? prev.filter : undefined;
+  if (body.filter === null) filter = undefined;
+  else if (body.filter !== undefined) { filter = { property: String(body.filter?.property ?? ""), value: String(body.filter?.value ?? "") }; appCondition({ filter }); }
+  return { config: { host, projectId, events, ...(filter ? { filter } : {}) }, apiKey };
 }
 
 async function query(cfg: PosthogConfig, apiKey: string, q: Record<string, unknown>): Promise<any> {
@@ -80,15 +94,22 @@ async function onboardingSteps(cfg: PosthogConfig, apiKey: string, days: number)
   const event = events.find(e => /onboarding.*(step|page|screen)/i.test(e.event) && /^[\w $.-]+$/.test(e.event))?.event;
   if (!event) return [];
   const rows = await hogql(cfg, apiKey, `SELECT toString(coalesce(properties.step, properties.step_name, properties.page, properties.screen)) AS name, uniq(person_id) AS users
-    FROM events WHERE event = '${event}' AND timestamp > now() - INTERVAL ${days} DAY AND ${NOT_DEBUG} AND name != ''
+    FROM events WHERE event = '${event}' AND timestamp > now() - INTERVAL ${days} DAY AND ${NOT_DEBUG} AND ${appCondition(cfg)} AND name != ''
     GROUP BY name ORDER BY users DESC LIMIT 20`);
   return rows.map(([name, users]) => ({ name: String(name), users: Number(users) }));
+}
+
+/** Apps présentes dans le projet PostHog, pour repérer un projet partagé. */
+export async function appsInProject(cfg: PosthogConfig, apiKey: string): Promise<string[]> {
+  const rows = await hogql(cfg, apiKey, `SELECT toString(coalesce(properties.app, properties.$app_namespace)) AS name, count() AS c
+    FROM events WHERE timestamp > now() - INTERVAL 30 DAY AND ${NOT_DEBUG} GROUP BY name HAVING name != '' ORDER BY c DESC LIMIT 10`);
+  return rows.map(([name]) => String(name)).filter(n => n && n !== "null");
 }
 
 /** Événements des 30 derniers jours, du plus fréquent au moins fréquent. */
 export async function listEvents(cfg: PosthogConfig, apiKey: string): Promise<{ event: string; count: number }[]> {
   const rows = await hogql(cfg, apiKey,
-    "SELECT event, count() AS c FROM events WHERE timestamp > now() - INTERVAL 30 DAY GROUP BY event ORDER BY c DESC LIMIT 300");
+    `SELECT event, count() AS c FROM events WHERE timestamp > now() - INTERVAL 30 DAY AND ${appCondition(cfg)} GROUP BY event ORDER BY c DESC LIMIT 300`);
   return rows.map(([event, count]) => ({ event: String(event), count: Number(count) }));
 }
 
@@ -120,7 +141,8 @@ async function compute(cfg: PosthogConfig, apiKey: string, days: number): Promis
         kind: "FunnelsQuery",
         series: steps.map(s => ({ kind: "EventsNode", event: cfg.events[s], name: cfg.events[s] })),
         dateRange: { date_from: `-${days}d` },
-        properties: [{ key: "env", value: ["debug"], operator: "is_not", type: "event" }],
+        properties: [{ key: "env", value: ["debug"], operator: "is_not", type: "event" },
+          ...(cfg.filter ? [{ key: cfg.filter.property, value: [cfg.filter.value], operator: "exact", type: "event" }] : [])],
         funnelsFilter: { funnelWindowInterval: 14, funnelWindowIntervalUnit: "day", funnelVizType: "steps" },
       }).then(r => (Array.isArray(r.results?.[0]) ? r.results[0] : r.results) as any[])
     : Promise.resolve([] as any[]);
@@ -128,21 +150,21 @@ async function compute(cfg: PosthogConfig, apiKey: string, days: number): Promis
       uniqIf(person_id, timestamp > now() - INTERVAL 1 DAY),
       uniqIf(person_id, timestamp > now() - INTERVAL 7 DAY),
       uniq(person_id)
-    FROM events WHERE timestamp > now() - INTERVAL 30 DAY AND ${NOT_DEBUG}`);
+    FROM events WHERE timestamp > now() - INTERVAL 30 DAY AND ${NOT_DEBUG} AND ${appCondition(cfg)}`);
   // Rétention : parmi les personnes vues pour la première fois il y a 8 à 37 jours,
   // part de celles revenues au moins 1 jour (J1) / 7 jours (J7) après leur premier événement.
   const retentionP = hogql(cfg, apiKey, `SELECT
       countIf(last >= first + INTERVAL 1 DAY) / count(),
       countIf(last >= first + INTERVAL 7 DAY) / count()
     FROM (SELECT person_id, min(timestamp) AS first, max(timestamp) AS last
-          FROM events WHERE timestamp > now() - INTERVAL 60 DAY AND ${NOT_DEBUG} GROUP BY person_id)
+          FROM events WHERE timestamp > now() - INTERVAL 60 DAY AND ${NOT_DEBUG} AND ${appCondition(cfg)} GROUP BY person_id)
     WHERE first BETWEEN now() - INTERVAL 37 DAY AND now() - INTERVAL 8 DAY`);
   const longP = hogql(cfg, apiKey, `SELECT
       countIf(first BETWEEN now() - INTERVAL 67 DAY AND now() - INTERVAL 31 DAY AND last >= first + INTERVAL 30 DAY)
         / nullIf(countIf(first BETWEEN now() - INTERVAL 67 DAY AND now() - INTERVAL 31 DAY), 0),
       countIf(first > now() - INTERVAL ${days} DAY)
     FROM (SELECT person_id, min(timestamp) AS first, max(timestamp) AS last
-          FROM events WHERE timestamp > now() - INTERVAL 120 DAY AND ${NOT_DEBUG} GROUP BY person_id)`);
+          FROM events WHERE timestamp > now() - INTERVAL 120 DAY AND ${NOT_DEBUG} AND ${appCondition(cfg)} GROUP BY person_id)`);
   const [funnelRows, active, retention, long, steps2] = await Promise.all([
     funnelP, activeP, retentionP.catch(() => [[null, null]]), longP.catch(() => [[null, 0]]), onboardingSteps(cfg, apiKey, days).catch(() => []),
   ]);

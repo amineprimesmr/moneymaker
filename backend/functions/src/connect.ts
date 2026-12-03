@@ -4,6 +4,7 @@ import { createSign } from "crypto";
 import { JWT } from "google-auth-library";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpError } from "./engine";
+import { assertAppleKey, verifyIapKey } from "./setup";
 import { Project, ProjectConfig, db, getCredentials, sha256, upsertPurchase } from "./store";
 import { storeSubscription, stripeOneTimePurchase, oneTimeOwner, isSubscriptionCharge, invoiceSubscription, isAffiliateSale, chargeIsAffiliate } from "./stripe";
 import { toAlpha2 } from "./countries";
@@ -106,37 +107,45 @@ export function ascToken(c: { issuerId: string; keyId: string; privateKey: strin
   return `${head}.${sig}`;
 }
 
-async function asc(c: { issuerId: string; keyId: string; privateKey: string }, path: string, init: RequestInit = {}) {
+export async function asc(c: { issuerId: string; keyId: string; privateKey: string }, path: string, init: RequestInit = {}) {
   const res = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
     ...init, signal: AbortSignal.timeout(20000),
     headers: { Authorization: `Bearer ${ascToken(c)}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });
   const text = await res.text();
-  if (!res.ok) throw new HttpError(res.status === 401 || res.status === 403 ? 400 : 502, "app_store_connect_error", text.slice(0, 400));
+  if (res.status === 401) throw new HttpError(400, "app_store_connect_key_rejected", "Apple refuse cette clé : vérifie que c'est une clé API App Store Connect (AuthKey_….p8), que l'Issuer ID est le bon et qu'elle n'a pas été révoquée");
+  if (res.status === 403) throw new HttpError(400, "app_store_connect_forbidden", "La clé est valable mais n'a pas assez de droits : recrée-la avec le rôle « App Manager »");
+  if (!res.ok) throw new HttpError(res.status === 404 ? 404 : 502, "app_store_connect_error", text.slice(0, 400));
   return text ? JSON.parse(text) : {};
+}
+
+/** Adresses de notification à régler : jamais celle d'un autre serveur sans accord (force). */
+export function notificationAttributes(app: any, url: string, force?: boolean): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (force === false) return out;
+  for (const [k, v] of [["subscriptionStatusUrl", "subscriptionStatusUrlVersion"], ["subscriptionStatusUrlForSandbox", "subscriptionStatusUrlVersionForSandbox"]]) {
+    const mine = app[k] === url;
+    if (mine ? String(app[v] ?? "").toUpperCase() !== "V2" : (!app[k] || force === true)) { out[k] = url; out[v] = "V2"; }
+  }
+  return out;
 }
 
 /** App Store Connect: read the app, optionally point Server Notifications V2 at MoneyMaker, import products, track rankings. */
 export async function connectAppStore(project: Project, baseUrl: string, body: any) {
   const c = { issuerId: String(body?.issuerId ?? ""), keyId: String(body?.keyId ?? ""), privateKey: String(body?.privateKey ?? "") };
-  if (!c.issuerId || !c.keyId || !/BEGIN PRIVATE KEY/.test(c.privateKey)) throw new HttpError(400, "invalid_app_store_connect_key");
+  assertAppleKey(c);
+  const bundleId = String(body?.bundleId ?? project.config.apple?.bundleId ?? "");
   const appAppleId = String(body?.appAppleId ?? project.config.apple?.appAppleId ?? "");
   let app: any;
   if (appAppleId) app = (await asc(c, `/v1/apps/${encodeURIComponent(appAppleId)}`)).data;
-  else if (project.config.apple?.bundleId) app = (await asc(c, `/v1/apps?filter[bundleId]=${encodeURIComponent(project.config.apple.bundleId)}`)).data?.[0];
+  else if (bundleId) app = (await asc(c, `/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`)).data?.find((a: any) => a.attributes.bundleId === bundleId);
   if (!app) throw new HttpError(404, "app_not_found", "Give appAppleId (App Store Connect → App Information → Apple ID)");
 
   const notificationUrl = `${baseUrl}/v1/webhooks/apple/${project.id}`;
   const previous = { production: app.attributes.subscriptionStatusUrl ?? null, sandbox: app.attributes.subscriptionStatusUrlForSandbox ?? null };
-  let notificationsConfigured = false;
-  // Never silently steal notifications from another backend: only overwrite when asked or when empty.
-  if (body?.setNotificationUrl === true || (!previous.production && body?.setNotificationUrl !== false)) {
-    await asc(c, `/v1/apps/${app.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "apps", id: app.id, attributes: {
-      subscriptionStatusUrl: notificationUrl, subscriptionStatusUrlVersion: "V2",
-      subscriptionStatusUrlForSandbox: notificationUrl, subscriptionStatusUrlVersionForSandbox: "V2",
-    } } }) });
-    notificationsConfigured = true;
-  }
+  const attributes = notificationAttributes(app.attributes, notificationUrl, body?.setNotificationUrl);
+  if (Object.keys(attributes).length) await asc(c, `/v1/apps/${app.id}`, { method: "PATCH", body: JSON.stringify({ data: { type: "apps", id: app.id, attributes } }) });
+  const notificationsConfigured = ["subscriptionStatusUrl", "subscriptionStatusUrlForSandbox"].every(k => (attributes[k] ?? app.attributes[k]) === notificationUrl);
 
   // Catalog: auto-renewable subscriptions + in-app purchases.
   const productIds: string[] = [];
@@ -155,6 +164,8 @@ export async function connectAppStore(project: Project, baseUrl: string, body: a
   }
   const tracked = config.appStore?.apps ?? [];
   if (!tracked.some(a => a.appId === app.id)) config.appStore = { apps: [...tracked, { appId: app.id, own: true }] };
+  // Clé d'achats intégrés fournie en même temps : testée auprès d'Apple avant d'être enregistrée.
+  if (body?.inAppPurchaseKey) await verifyIapKey(body.inAppPurchaseKey, app.attributes.bundleId);
   await db.doc(`projects/${project.id}`).update({ config, name: project.name || app.attributes.name });
   await db.doc(`projects/${project.id}/private/credentials`).set({ appStoreConnect: c, ...(body?.inAppPurchaseKey ? { apple: body.inAppPurchaseKey } : {}) }, { merge: true });
   await syncTrackers(project.id, config.appStore!.apps, tracked);
@@ -164,6 +175,16 @@ export async function connectAppStore(project: Project, baseUrl: string, body: a
   };
 }
 
+export async function googleSubscriptions(sa: { client_email: string; private_key: string }, pkg: string): Promise<any[]> {
+  const jwt = new JWT({ email: sa.client_email, key: sa.private_key, scopes: ["https://www.googleapis.com/auth/androidpublisher"] });
+  const { token } = await jwt.getAccessToken().catch(e => { throw new HttpError(400, "google_auth_failed", e.message); });
+  const res = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkg)}/subscriptions`, {
+    headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new HttpError(400, "google_play_access_denied", (await res.text()).slice(0, 300));
+  return (await res.json()).subscriptions ?? [];
+}
+
 /** Google Play: validate the service account against the app and import subscription products. */
 export async function connectGooglePlay(project: Project, body: any) {
   let sa: any;
@@ -171,13 +192,7 @@ export async function connectGooglePlay(project: Project, body: any) {
   catch { throw new HttpError(400, "invalid_service_account", "Le JSON du compte de service Google est illisible"); }
   const pkg = String(body?.packageName ?? project.config.google?.packageName ?? "");
   if (!sa?.client_email || !sa?.private_key || !pkg) throw new HttpError(400, "invalid_google_connection");
-  const jwt = new JWT({ email: sa.client_email, key: sa.private_key, scopes: ["https://www.googleapis.com/auth/androidpublisher"] });
-  const { token } = await jwt.getAccessToken().catch(e => { throw new HttpError(400, "google_auth_failed", e.message); });
-  const res = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(pkg)}/subscriptions`, {
-    headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new HttpError(400, "google_play_access_denied", (await res.text()).slice(0, 300));
-  const productIds = ((await res.json()).subscriptions ?? []).map((s: any) => s.productId as string);
+  const productIds = (await googleSubscriptions(sa, pkg)).map((x: any) => x.productId as string);
   const config = { ...project.config, google: { packageName: pkg } };
   if (productIds.length) {
     const ent = Object.keys(config.entitlements).length ? config.entitlements : { premium: [] };

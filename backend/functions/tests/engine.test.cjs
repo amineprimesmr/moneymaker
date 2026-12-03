@@ -169,7 +169,7 @@ test("setup checklist detects progress", () => {
   const ios = setupSteps({ config: { entitlements: { premium: ["m"] }, apple: { bundleId: "a" } }, health: { sdk: { lastAt: 1 } } }, { appStoreConnect: {} }, { customers: 3, purchases: 0 });
   assert.equal(ios.next, "appleNotifications");
   assert.ok(ios.steps.find(s => s.id === "google").optional);
-  const done = setupSteps({ config: { entitlements: { premium: ["m"] }, apple: { bundleId: "a" } }, health: { sdk: { lastAt: 1 }, appleNotifications: { lastAt: 1 } } }, { appStoreConnect: {} }, { customers: 3, purchases: 1 });
+  const done = setupSteps({ config: { entitlements: { premium: ["m"] }, apple: { bundleId: "a" } }, health: { sdk: { lastAt: 1 }, appleNotifications: { lastAt: 1 } } }, { appStoreConnect: {}, apple: {} }, { customers: 3, purchases: 1 });
   assert.equal(done.progress, 1); assert.equal(done.next, null);
 });
 
