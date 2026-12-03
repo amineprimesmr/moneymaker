@@ -201,7 +201,7 @@ struct FeedItemRow: View {
                         .foregroundStyle(e.isNegative ? MMColor.red : e.amountText == nil ? MMColor.ink3 : MMColor.ink)
                     if detailed { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(MMColor.ink3) }
                 }
-                TransactionBadge(kind: e.badge, symbol: detailed ? e.badgeSymbol : nil)
+                if detailed { BadgeImage(kind: e.badge, symbol: e.badgeSymbol) } else { TransactionBadge(kind: e.badge) }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -235,6 +235,11 @@ struct FeedScreen: View {
     /// Groupes par jour précalculés (filtres + regroupement + totaux) : recalculés seulement
     /// quand le flux, un filtre ou la devise change, pas à chaque publication du Store.
     @State private var groups: [FeedDayGroup] = []
+    /// Choix des filtres et texte de recherche, recalculés seulement quand le flux ou le business change.
+    @State private var statusOptions: [(id: String, label: String)] = []
+    @State private var countryOptions: [(id: String, label: String)] = []
+    @State private var storeOptions: [(id: String, label: String)] = []
+    @State private var searchTexts: [String: String] = [:]
     @State private var loaded = false
     @State private var picked: String?
     @State private var query = ""
@@ -250,48 +255,34 @@ struct FeedScreen: View {
 
     var body: some View {
         let projects = Dictionary(allProjects.map { ($0.projectId, $0) }, uniquingKeysWith: { a, _ in a })
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
+        let asCustomer = AppPrefs.openAsCustomer
+        return ScrollView {
+            // Chaque ligne est un élément paresseux : un jour chargé n'est plus construit d'un bloc pendant le défilement.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !searching { header.transition(.opacity.combined(with: .move(edge: .top))) }
                     searchBar
                     if !searching || typed { chips.transition(.opacity) }
                 }
-                .padding(.top, 8).mmAppear(0)
+                .padding(.top, 8)
                 // Recherche ouverte sans rien de tapé : page vide.
                 let shown = searching && !typed ? [] : groups
                 if groups.isEmpty, loaded, !searching || typed { empty }
-                ForEach(Array(shown.enumerated()), id: \.element.id) { gi, group in
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text(group.title).font(MMFont.system(17, .semibold)).foregroundStyle(MMColor.ink)
-                            Spacer()
-                            Text(group.total).font(MMFont.number(17, .regular)).foregroundStyle(MMColor.ink2)
-                        }
-                        .padding(.horizontal, 6).padding(.top, 10)
-                        FeedSurface {
-                            // Pas de pile paresseuse dans la pile paresseuse : hauteurs estimées, jours mal placés.
-                            VStack(spacing: 0) {
-                                ForEach(Array(group.items.enumerated()), id: \.element.id) { i, e in
-                                    VStack(spacing: 0) {
-                                        if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 74) }
-                                        Group {
-                                            if AppPrefs.openAsCustomer, let user = e.appUserId {
-                                                NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) { FeedItemRow(e: e, project: projects[e.projectId], detailed: true).contentShape(Rectangle()) }
-                                            } else {
-                                                NavigationLink(value: e) { FeedItemRow(e: e, project: projects[e.projectId], detailed: true).contentShape(Rectangle()) }
-                                            }
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-                        .homeTutorialTarget(gi == 0 ? .feedList : nil)
+                ForEach(shown) { group in
+                    HStack {
+                        Text(group.title).font(MMFont.system(17, .semibold)).foregroundStyle(MMColor.ink)
+                        Spacer()
+                        Text(group.total).font(MMFont.number(17, .regular)).foregroundStyle(MMColor.ink2)
                     }
-                    .mmAppear(1 + min(gi, 6))
+                    .padding(.horizontal, 6).padding(.top, 24).padding(.bottom, 10)
+                    ForEach(group.lines) { line in
+                        FeedLineView(line: line, project: projects[line.event.projectId], asCustomer: asCustomer).equatable()
+                            .homeTutorialTarget(line.index == 0 && group.id == shown.first?.id ? .feedList : nil)
+                    }
                 }
             }
+            // Une seule apparition pour la page : rejouée par jour, elle faisait clignoter la liste au défilement.
+            .mmAppear(0)
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden).igShrinksTabBar()
@@ -306,10 +297,11 @@ struct FeedScreen: View {
         .mmPage()
         .task(id: picked) {
             if events.isEmpty { events = store.feed }
+            index()
             regroup()
             await load()
         }
-        .onChange(of: events) { _, _ in regroup() }
+        .onChange(of: events) { _, _ in index(); regroup() }
         .onChange(of: query) { _, _ in regroup() }
         .onChange(of: filter) { _, _ in withAnimation(.snappy) { regroup() } }
         .onChange(of: store.overview?.currency) { _, _ in regroup() }
@@ -382,19 +374,23 @@ struct FeedScreen: View {
     }
 
     private var chips: some View {
-        let pool = events.filter { picked == nil || $0.projectId == picked }
-        return ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                chip(String(localized: "Statut"), $filter.status, unique(pool.map(\.badge.label)).map { ($0, $0) })
+        ScrollView(.horizontal) {
+            glassGroup { HStack(spacing: 8) {
+                chip(String(localized: "Statut"), $filter.status, statusOptions)
                 chip(String(localized: "Date"), $filter.date, FeedFilter.dates)
-                chip(String(localized: "Pays"), $filter.country, unique(pool.compactMap(\.country)).map { ($0, flagEmoji($0) + " " + FeedFilter.countryName($0)) })
-                chip(String(localized: "Boutique"), $filter.store, unique(pool.compactMap(\.storeName)).map { ($0, $0) })
+                chip(String(localized: "Pays"), $filter.country, countryOptions)
+                chip(String(localized: "Boutique"), $filter.store, storeOptions)
                 chip(String(localized: "Prix"), $filter.price, FeedFilter.prices)
-            }
+            } }
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden).scrollClipDisabled()
         .padding(.horizontal, -16)
+    }
+
+    /// Les filtres en verre sont rendus ensemble, en une seule passe.
+    @ViewBuilder private func glassGroup<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 0) { c() } } else { c() }
     }
 
     private func unique(_ v: [String]) -> [String] { Set(v).sorted() }
@@ -433,11 +429,19 @@ struct FeedScreen: View {
 
     // MARK: Données
 
+    private func index() {
+        let pool = events.filter { picked == nil || $0.projectId == picked }
+        statusOptions = unique(pool.map(\.badge.label)).map { ($0, $0) }
+        countryOptions = unique(pool.compactMap(\.country)).map { ($0, flagEmoji($0) + " " + FeedFilter.countryName($0)) }
+        storeOptions = unique(pool.compactMap(\.storeName)).map { ($0, $0) }
+        searchTexts = Dictionary(events.map { ($0.id, FeedFilter.searchText($0)) }, uniquingKeysWith: { a, _ in a })
+    }
+
     private func regroup() {
         let words = FeedFilter.fold(query).split(separator: " ")
         let shown = events.filter { e in
             (picked == nil || e.projectId == picked) && filter.matches(e)
-                && (words.isEmpty || { let t = FeedFilter.searchText(e); return words.allSatisfy { t.contains($0) } }())
+                && (words.isEmpty || { let t = searchTexts[e.id] ?? FeedFilter.searchText(e); return words.allSatisfy { t.contains($0) } }())
         }
         groups = FeedDayGroup.build(shown, currency: store.overview?.currency)
     }
@@ -452,30 +456,131 @@ struct FeedScreen: View {
     }
 }
 
-/// Fond noir en relief du classement de l'Accueil, sans `drawingGroup` ni ombre interne :
-/// une journée chargée fait des milliers de points de haut, trop pour une texture.
-private struct FeedSurface<Content: View>: View {
-    @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var scheme
+/// Une ligne de la liste : redessinée seulement si sa vente ou son business change.
+private struct FeedLineView: View, Equatable {
+    let line: FeedLine
+    let project: ProjectSummary?
+    let asCustomer: Bool
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: RecoveryTileTheme.cardRadius, style: .continuous)
-        let light = scheme == .light
-        content.background {
-            ZStack {
-                shape.fill(LinearGradient(colors: [RecoveryTileTheme.cardTop, RecoveryTileTheme.cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-                shape.fill(RadialGradient(colors: [.white.opacity(light ? 0 : 0.09), .clear], center: .topLeading, startRadius: 0, endRadius: 140))
-                // En calque : posés dans la pile, les 200 pt de points agrandissaient les cartes d'une ou deux lignes.
-                Color.clear
-                    .overlay(alignment: .top) {
-                        RecoveryDotMatrix(anchor: .topTrailing, reach: 0.7, animated: false).frame(height: 200).drawingGroup()
-                    }
-                    .clipShape(shape)
-                shape.strokeBorder(LinearGradient(colors: [RecoveryTileTheme.bevelLight, RecoveryTileTheme.bevelDark], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                shape.strokeBorder(RadialGradient(stops: [.init(color: .white.opacity(light ? 0 : 0.6), location: 0), .init(color: .white.opacity(light ? 0 : 0.22), location: 0.45), .init(color: .clear, location: 1)],
-                                                  center: .topLeading, startRadius: 0, endRadius: 110), lineWidth: 1.5)
+        let e = line.event
+        VStack(spacing: 0) {
+            if line.index > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 74) }
+            if asCustomer, let user = e.appUserId {
+                NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) { row }.buttonStyle(.plain)
+            } else {
+                NavigationLink(value: e) { row }.buttonStyle(.plain)
             }
-            .allowsHitTesting(false)
         }
+        .background { FeedSlice(index: line.index, count: line.count) }
+    }
+
+    private var row: some View {
+        FeedItemRow(e: line.event, project: project, detailed: true).contentShape(Rectangle())
+    }
+}
+
+/// Tranche du fond noir en relief d'une journée : mises bout à bout, les lignes forment la carte.
+/// Aplats et dégradés simples seulement ; les points viennent d'une image partagée.
+private struct FeedSlice: View {
+    let index: Int
+    let count: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let first = index == 0, last = index == count - 1
+        let r = RecoveryTileTheme.cardRadius
+        let shape = UnevenRoundedRectangle(topLeadingRadius: first ? r : 0, bottomLeadingRadius: last ? r : 0,
+                                           bottomTrailingRadius: last ? r : 0, topTrailingRadius: first ? r : 0, style: .continuous)
+        let light = scheme == .light
+        // Dégradé continu d'une tranche à l'autre.
+        let start = UnitPoint(x: 0, y: -Double(index)), end = UnitPoint(x: 1, y: Double(count - index))
+        ZStack {
+            LinearGradient(colors: [RecoveryTileTheme.cardTop, RecoveryTileTheme.cardBottom], startPoint: start, endPoint: end)
+            if index < 3 {
+                GeometryReader { g in
+                    ZStack(alignment: .topLeading) {
+                        if !light {
+                            RadialGradient(colors: [.white.opacity(0.09), .clear], center: UnitPoint(x: 0, y: -Double(index)), startRadius: 0, endRadius: 140)
+                        }
+                        if g.size.width > 1 {
+                            Image(uiImage: RecoveryDotImage.image(width: g.size.width, height: 200, reach: 0.7))
+                                .foregroundStyle(MMColor.ink)
+                                .offset(y: -g.size.height * CGFloat(index))
+                        }
+                    }
+                    .frame(width: g.size.width, height: g.size.height, alignment: .topLeading)
+                }
+            }
+        }
+        .clipShape(shape)
+        .overlay {
+            // Liseré de la carte entière, dont on ne garde que la tranche.
+            SliceBorder(first: first, last: last).stroke(RecoveryTileTheme.bevelLight, lineWidth: 1)
+        }
+        .overlay {
+            if index < 2, !light {
+                SliceBorder(first: first, last: last).stroke(.white.opacity(0.6), lineWidth: 1.5)
+                    .mask { RadialGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.37), location: 0.45), .init(color: .clear, location: 1)],
+                                           center: UnitPoint(x: 0, y: -Double(index)), startRadius: 0, endRadius: 110) }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Bords gauche et droit, plus l'arrondi du haut ou du bas pour la première et la dernière ligne.
+private struct SliceBorder: Shape {
+    let first: Bool, last: Bool
+    func path(in rect: CGRect) -> Path {
+        let b = rect.insetBy(dx: 0.5, dy: 0)
+        let r = min(RecoveryTileTheme.cardRadius - 0.5, b.height / (first && last ? 2 : 1))
+        let top = first ? b.minY + 0.5 : b.minY, bottom = last ? b.maxY - 0.5 : b.maxY
+        var p = Path()
+        p.move(to: CGPoint(x: b.minX, y: last ? bottom - r : bottom))
+        if first {
+            p.addArc(tangent1End: CGPoint(x: b.minX, y: top), tangent2End: CGPoint(x: b.midX, y: top), radius: r)
+            p.addArc(tangent1End: CGPoint(x: b.maxX, y: top), tangent2End: CGPoint(x: b.maxX, y: bottom), radius: r)
+        } else {
+            p.addLine(to: CGPoint(x: b.minX, y: top))
+            p.move(to: CGPoint(x: b.maxX, y: top))
+        }
+        if last {
+            p.addArc(tangent1End: CGPoint(x: b.maxX, y: bottom), tangent2End: CGPoint(x: b.midX, y: bottom), radius: r)
+            p.addArc(tangent1End: CGPoint(x: b.minX, y: bottom), tangent2End: CGPoint(x: b.minX, y: top), radius: r)
+        } else {
+            p.addLine(to: CGPoint(x: b.maxX, y: bottom))
+        }
+        return p
+    }
+}
+
+/// Badge en relief dessiné une seule fois par type, puis affiché comme une image :
+/// ses ombres et ses dégradés coûtaient cher sur chaque ligne, à chaque image du défilement.
+private struct BadgeImage: View {
+    let kind: FeedEvent.Badge
+    let symbol: String?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
+    private static let margin: CGFloat = 10
+    @MainActor private static var cache: [String: UIImage] = [:]
+
+    var body: some View {
+        if let img = rendered {
+            Image(uiImage: img).padding(-Self.margin).accessibilityLabel(Text(kind.label))
+        } else {
+            TransactionBadge(kind: kind, symbol: symbol)
+        }
+    }
+
+    @MainActor private var rendered: UIImage? {
+        let key = "\(kind.label)|\(symbol ?? "")|\(scheme)"
+        if let hit = Self.cache[key] { return hit }
+        let renderer = ImageRenderer(content: TransactionBadge(kind: kind, symbol: symbol).padding(Self.margin).environment(\.colorScheme, scheme))
+        renderer.scale = scale
+        let img = renderer.uiImage
+        Self.cache[key] = img
+        return img
     }
 }
 
@@ -518,12 +623,20 @@ struct FeedFilter: Equatable {
     }
 }
 
+/// Une vente et sa place dans la carte du jour.
+struct FeedLine: Identifiable, Equatable {
+    let event: FeedEvent
+    let index: Int
+    let count: Int
+    var id: String { event.id }
+}
+
 /// Un jour du flux des ventes, avec son titre et son total déjà formatés.
 struct FeedDayGroup: Identifiable {
     let id: Date
     let title: String
     let total: String
-    let items: [FeedEvent]
+    let lines: [FeedLine]
 
     static func build(_ events: [FeedEvent], currency: String?) -> [FeedDayGroup] {
         let cal = Calendar.current
@@ -531,7 +644,8 @@ struct FeedDayGroup: Identifiable {
         return byDay.keys.sorted(by: >).map { d in
             let items = byDay[d]!.sorted { $0.at > $1.at }
             let title = cal.isDateInToday(d) ? String(localized: "Aujourd'hui") : cal.isDateInYesterday(d) ? String(localized: "Hier") : d.formatted(.dateTime.weekday(.wide).day().month(.wide))
-            return FeedDayGroup(id: d, title: title, total: dayTotal(items, currency: currency), items: items)
+            return FeedDayGroup(id: d, title: title, total: dayTotal(items, currency: currency),
+                                lines: items.enumerated().map { FeedLine(event: $1, index: $0, count: items.count) })
         }
     }
 

@@ -113,6 +113,30 @@ struct RecoveryDotMatrix: View {
 
 }
 
+/// Nuage de points fixe, dessiné une seule fois par largeur puis partagé par toutes les cartes (listes longues).
+@MainActor enum RecoveryDotImage {
+    private static var cache: [Int: UIImage] = [:]
+    static func image(width: CGFloat, height: CGFloat, reach: CGFloat) -> UIImage {
+        let key = Int(width.rounded())
+        if let hit = cache[key] { return hit }
+        let size = CGSize(width: width, height: height)
+        let img = UIGraphicsImageRenderer(size: size).image { ctx in
+            // Les deux couches au repos : 0,55 et 1.
+            for (parity, strength) in [(0, 0.55), (1, 1.0)] {
+                let buckets = RecoveryDotLayer.buckets(size: size, anchor: .topTrailing, reach: reach, parity: parity, seed: 0)
+                for (i, path) in buckets.enumerated() where !path.isEmpty {
+                    let alpha = 0.30 * 1.25 * (Double(i) + 0.5) / Double(buckets.count) * strength
+                    ctx.cgContext.setFillColor(UIColor(white: 1, alpha: alpha).cgColor)
+                    ctx.cgContext.addPath(path.cgPath)
+                    ctx.cgContext.fillPath()
+                }
+            }
+        }.withRenderingMode(.alwaysTemplate)
+        cache[key] = img
+        return img
+    }
+}
+
 /// Une couche de points. `Equatable` : SwiftUI ne la redessine pas tant que
 /// ses paramètres ne changent pas, même si la page au-dessus se réévalue à
 /// chaque image (ouverture du coach, défilement…).
@@ -126,54 +150,61 @@ private struct RecoveryDotLayer: View, Equatable {
 
     var body: some View {
         Canvas(opaque: false, rendersAsynchronously: true) { canvas, size in
-            // Une taille infinie ou NaN ferait tourner les boucles sans fin.
-            guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0,
-                  size.width < 4000, size.height < 4000 else { return }
-            let spacing: CGFloat = 4.6
-            let dot: CGFloat = 1.5
-            let origin = CGPoint(x: anchor.x * size.width, y: anchor.y * size.height)
-            let radius = max(size.width, size.height) * reach
-            // Points regroupés par palier d'opacité : ~24 remplissages au lieu d'un par point
-            // (des centaines par carte), et la couleur dynamique n'est résolue qu'une fois par palier.
-            let levels = 24
-            var buckets = [Path](repeating: Path(), count: levels)
-            let s = Double(seed &* 37 % 100) / 100 * .pi * 2
-            var x: CGFloat = spacing / 2
-            var column = 0
-            while x < size.width {
-                var y: CGFloat = spacing / 2
-                var row = 0
-                while y < size.height {
-                    // Tirage déterministe : un point sur deux dans chaque couche.
-                    let hash = (column &* 73 &+ row &* 151 &+ column &* row &* 7) & 1
-                    if hash == parity {
-                        let dx = x - origin.x, dy = y - origin.y
-                        // Contour irrégulier : le rayon ondule selon l'angle, différemment par carte.
-                        let angle = atan2(dy, dx)
-                        let wobble = 1 + 0.22 * sin(angle * 3 + s) + 0.14 * sin(angle * 7 - s * 1.7) + 0.08 * sin(angle * 13 + s * 2.3)
-                        let d = sqrt(dx * dx + dy * dy) / (radius * wobble)
-                        // Bruit par point : trous, grappes plus denses.
-                        var h = UInt64(bitPattern: Int64(column &* 92_821 &+ row &* 68_917 &+ seed &* 1_299_709))
-                        h = (h ^ (h >> 13)) &* 0x5bd1e995; h ^= h >> 15
-                        let noise = Double(h % 1000) / 1000
-                        if d < 1 && noise > 0.22 {
-                            // Fraction de maxOpacity, de 0 à 1,25 (0,35 + 0,9 au plus).
-                            let f = pow(1 - d, 1.7) * (0.35 + noise * 0.9) / 1.25
-                            buckets[min(levels - 1, Int(f * Double(levels)))]
-                                .addRect(CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot))
-                        }
-                    }
-                    y += spacing
-                    row += 1
-                }
-                x += spacing
-                column += 1
-            }
+            let buckets = Self.buckets(size: size, anchor: anchor, reach: reach, parity: parity, seed: seed)
+            let levels = buckets.count
             for (i, path) in buckets.enumerated() where !path.isEmpty {
                 let alpha = maxOpacity * 1.25 * (Double(i) + 0.5) / Double(levels)
                 canvas.fill(path, with: .color(ink.opacity(alpha)))
             }
         }
+    }
+
+    /// Points d'une couche, regroupés par palier d'opacité.
+    static func buckets(size: CGSize, anchor: UnitPoint, reach: CGFloat, parity: Int, seed: Int) -> [Path] {
+        // Une taille infinie ou NaN ferait tourner les boucles sans fin.
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0,
+              size.width < 4000, size.height < 4000 else { return [] }
+        let spacing: CGFloat = 4.6
+        let dot: CGFloat = 1.5
+        let origin = CGPoint(x: anchor.x * size.width, y: anchor.y * size.height)
+        let radius = max(size.width, size.height) * reach
+        // Points regroupés par palier d'opacité : ~24 remplissages au lieu d'un par point
+        // (des centaines par carte), et la couleur dynamique n'est résolue qu'une fois par palier.
+        let levels = 24
+        var buckets = [Path](repeating: Path(), count: levels)
+        let s = Double(seed &* 37 % 100) / 100 * .pi * 2
+        var x: CGFloat = spacing / 2
+        var column = 0
+        while x < size.width {
+            var y: CGFloat = spacing / 2
+            var row = 0
+            while y < size.height {
+                // Tirage déterministe : un point sur deux dans chaque couche.
+                let hash = (column &* 73 &+ row &* 151 &+ column &* row &* 7) & 1
+                if hash == parity {
+                    let dx = x - origin.x, dy = y - origin.y
+                    // Contour irrégulier : le rayon ondule selon l'angle, différemment par carte.
+                    let angle = atan2(dy, dx)
+                    let wobble = 1 + 0.22 * sin(angle * 3 + s) + 0.14 * sin(angle * 7 - s * 1.7) + 0.08 * sin(angle * 13 + s * 2.3)
+                    let d = sqrt(dx * dx + dy * dy) / (radius * wobble)
+                    // Bruit par point : trous, grappes plus denses.
+                    var h = UInt64(bitPattern: Int64(column &* 92_821 &+ row &* 68_917 &+ seed &* 1_299_709))
+                    h = (h ^ (h >> 13)) &* 0x5bd1e995; h ^= h >> 15
+                    let noise = Double(h % 1000) / 1000
+                    if d < 1 && noise > 0.22 {
+                        // Fraction de maxOpacity, de 0 à 1,25 (0,35 + 0,9 au plus).
+                        let f = pow(1 - d, 1.7) * (0.35 + noise * 0.9) / 1.25
+                        buckets[min(levels - 1, Int(f * Double(levels)))]
+                            .addRect(CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot))
+                    }
+                }
+                y += spacing
+                row += 1
+            }
+            x += spacing
+            column += 1
+        }
+        return buckets
     }
 }
 
