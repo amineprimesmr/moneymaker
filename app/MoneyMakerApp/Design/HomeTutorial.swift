@@ -152,7 +152,9 @@ enum HomeTutorialStep: Int, CaseIterable, Identifiable {
         case .menu: [.menuButton]
         case .menuActions: [.menuActions]
         case .sales: [.tabSales]
-        case .apps, .appsSearch: [.tabApps]
+        case .apps: [.tabApps]
+        // Sans barre de recherche dans Mes apps, cette étape est sautée.
+        case .appsSearch: [.tabApps, .appsSearch]
         case .ranking: [.tabRanking]
         }
     }

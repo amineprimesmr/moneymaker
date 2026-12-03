@@ -234,8 +234,8 @@ struct LeaderboardScreen: View {
 
     private var header: some View {
         VStack(spacing: 14) {
-            Text("Classement").font(MMFont.system(30, .bold)).foregroundStyle(MMColor.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Classement").font(MMFont.system(22, .bold)).tracking(-0.4).foregroundStyle(MMColor.ink)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             SortPicker(selection: $sort)
         }
         .mmAppear(0)

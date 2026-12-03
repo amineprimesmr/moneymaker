@@ -118,8 +118,8 @@ struct AppsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Mes apps").font(MMFont.system(34, .bold)).tracking(-0.8).padding(.top, 8).mmAppear(0)
-                searchBar.mmAppear(0).homeTutorialTarget(.appsSearch)
+                // Même titre que Transactions. Barre de recherche retirée le 3 déc. 2026 (`searchBar`, réutilisable).
+                Text("Mes apps").font(MMFont.system(22, .bold)).tracking(-0.4).frame(height: 44).padding(.top, 8).mmAppear(0)
                 if !trimmed.isEmpty {
                     if searching && results.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
