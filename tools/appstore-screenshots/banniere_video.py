@@ -4,8 +4,8 @@ from PIL import Image,ImageDraw,ImageFont,ImageFilter
 import numpy as np,sys,subprocess,math,os
 from scipy.ndimage import map_coordinates,gaussian_filter
 O,lang=sys.argv[1:3];W,H,FPS,DUR=3840,1646,60,10;R=os.path.expanduser('~/Developer/moneymaker');fr=lang=='fr'
-Q=1400/378                              # 1 pt iPhone = 3,7 px
-CW,CH,RAD=1400,round(66*Q),26*Q;TOP=412;X0,X1,Y0,Y1=1060,2780,0,1400;RW,RH=X1-X0,Y1-Y0;CX=1920-X0
+Q=1640/378                              # 1 pt iPhone = 4,3 px
+CW,CH,RAD=1640,round(66*Q),26*Q;TOP=270;X0,X1,Y0,Y1=940,2900,0,1640;RW,RH=X1-X0,Y1-Y0;CX=1920-X0
 def F(s,w):
     f=ImageFont.truetype('/System/Library/Fonts/SFNS.ttf',round(s*Q));f.set_variation_by_name(w);return f
 SALES=[.35,1.45,2.25,2.95,3.6,4.15,4.65,5.1,5.55,6.0,6.45,6.9];FADE=8.9
@@ -22,8 +22,8 @@ def contenu(v):
     d.text((CW-round(14*Q),round(29.5*Q)),'maintenant' if fr else 'now',font=F(13,'Regular'),fill=(255,255,255,140),anchor='rs')
     d.text((x,round(48.5*Q)),('Nouvelle vente de ' if fr else 'New sale: ')+prix(v),font=F(15,'Regular'),fill='white',anchor='ls');return premul(o)
 K=[contenu(v) for v in AM]
-L0=Image.open(R+'/branding/moneymaker-logo-white.png').convert('RGBA');L0=L0.crop(L0.getchannel('A').getbbox());LW=1240;L0=L0.resize((LW,round(L0.height*LW/L0.width)),Image.LANCZOS)
-base=Image.new('RGBA',(RW,RH));base.paste(L0,(CX-LW//2,800));a=np.asarray(base.getchannel('A')).astype(np.float32)/255
+L0=Image.open(R+'/branding/moneymaker-logo-white.png').convert('RGBA');L0=L0.crop(L0.getchannel('A').getbbox());LW=1560;L0=L0.resize((LW,round(L0.height*LW/L0.width)),Image.LANCZOS)
+base=Image.new('RGBA',(RW,RH));base.paste(L0,(CX-LW//2,745));a=np.asarray(base.getchannel('A')).astype(np.float32)/255
 LOGO=np.asarray(base.convert('RGB')).astype(np.float32)/255*a[...,None];HALO=gaussian_filter(a,52)*.30+gaussian_filter(a,16)*.10
 def sp(t):                              # .spring(response: 0.5, dampingFraction: 0.88)
     if t<=0: return 0.
@@ -69,7 +69,7 @@ def frame(n):
 if __name__=='__main__':
     if len(sys.argv)>3: Image.fromarray(frame(int(sys.argv[3]))).save(f'{O}/v-{lang}-{sys.argv[3]}.png');sys.exit()
     from multiprocessing import get_context
-    ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','60','-i','-','-c:v','libx264','-profile:v','high','-preset','medium','-crf','14','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709:out_range=tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',f'{O}/banniere-{lang}.mp4'],stdin=subprocess.PIPE)
+    ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','60','-i','-','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-shortest','-c:a','aac','-b:a','128k','-c:v','libx264','-profile:v','high','-preset','medium','-crf','10','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',f'{O}/banniere-{lang}.mp4'],stdin=subprocess.PIPE)
     with get_context('fork').Pool(4) as po:
         for f in po.imap(frame,range(DUR*FPS),4): ff.stdin.write(f.tobytes())
     ff.stdin.close();print(ff.wait())
