@@ -403,37 +403,73 @@ struct GlobeSection: View {
                 .onChange(of: picked) { _, _ in withAnimation(.snappy) { selected = nil } }
                 .animation(.smooth(duration: 0.5), value: picked)
                 MMLabel(text: String(localized: "Classement"), trailing: pickedProject?.name).padding(.horizontal, 4).mmAppear(2)
-                MMCard(padding: 0) {
+                // Même carte que les données au-dessus : relief, petits carrés et arête éclairée.
+                RecoveryTileSurface(dotsAnchor: .topTrailing, dotsReach: ranked.count > 5 ? 0.4 : 0.7) {
                     VStack(spacing: 0) {
                         ForEach(Array(ranked.prefix(20).enumerated()), id: \.element.cc) { i, s in
-                            if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 52) }
                             Button { withAnimation(.snappy) { selected = s.cc } } label: {
-                                HStack(spacing: 12) {
-                                    Text(flagEmoji(s.cc)).font(.system(size: 20)).frame(width: 26)
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        HStack {
-                                            Text(GlobeData.name(s.cc)).font(MMFont.system(14, .medium)).lineLimit(1)
-                                            Spacer()
-                                            Text(Int(s.value * 1e6).money(cur, compact: true)).font(MMFont.number(14, .regular)).mmNumeric()
-                                        }
-                                        GeometryReader { g in
-                                            Capsule().fill(MMColor.chartGradient)
-                                                .frame(width: max(4, g.size.width * s.value / (ranked.first?.value ?? 1)), height: 3)
-                                        }
-                                        .frame(height: 3)
-                                    }
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 11)
-                                .background(selected == s.cc ? MMColor.fg(0.05) : .clear)
+                                CountryRankRow(rank: i + 1, spot: s, share: s.value / total,
+                                               fraction: s.value / (ranked.first?.value ?? 1), currency: cur, selected: selected == s.cc)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MMPressStyle(scale: 0.98))
                         }
                         if ranked.isEmpty {
-                            Text("Tes premières ventes apparaîtront ici, pays par pays.").font(MMFont.system(14)).foregroundStyle(MMColor.ink2).padding(18)
+                            Text("Tes premières ventes apparaîtront ici, pays par pays.")
+                                .font(V2Font.system(size: 15)).foregroundStyle(RecoveryTileTheme.title)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                         }
                     }
+                    .padding(.vertical, ranked.isEmpty ? 0 : 6)
+                    .frame(maxWidth: .infinity)
                 }
+                .environment(\.recoveryDotSeed, 12)
             }
+    }
+}
+
+/// Un pays du classement : rang, drapeau, part du revenu, montant et barre dans le vert des courbes d'argent.
+private struct CountryRankRow: View {
+    let rank: Int
+    let spot: GlobeSpot
+    let share: Double
+    let fraction: Double
+    let currency: String
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(rank.formatted())
+                .font(V2Font.system(size: 13, weight: .semibold)).foregroundStyle(RecoveryTileTheme.title).monospacedDigit()
+                .frame(width: 20)
+            Text(flagEmoji(spot.cc)).font(.system(size: 24))
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(GlobeData.name(spot.cc)).font(V2Font.system(size: 15)).foregroundStyle(RecoveryTileTheme.value)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Text(share.formatted(.percent.precision(.fractionLength(0))))
+                        .font(V2Font.system(size: 13)).foregroundStyle(RecoveryTileTheme.title).fixedSize()
+                    Spacer(minLength: 8)
+                    Text(Int(spot.value * 1e6).money(currency, compact: true)).mmNumeric()
+                        .font(V2Font.system(size: 17, weight: .medium)).foregroundStyle(RecoveryTileTheme.value).fixedSize()
+                }
+                Capsule().fill(RecoveryTileTheme.gaugeTrack).frame(height: 5)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { g in
+                            Capsule()
+                                .fill(LinearGradient(colors: [Color(red: 0.06, green: 0.62, blue: 0.32), Color(red: 0.25, green: 0.92, blue: 0.52)],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(5, g.size.width * min(max(fraction, 0), 1)))
+                        }
+                    }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .background {
+            if selected { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(MMColor.fg(0.07)).padding(.horizontal, 6) }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
