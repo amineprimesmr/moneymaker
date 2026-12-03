@@ -114,7 +114,9 @@ export function keepRenewal(prev: Purchase | undefined, next: Purchase, now = Da
   if (next.type !== "subscription" || !isPurchaseActive(next, now)) return next;
   const willRenew = !prev ? now - next.latestPurchaseAt < 86400000
     : next.latestPurchaseAt > prev.latestPurchaseAt || prev.willRenew;
-  return { ...next, willRenew };
+  // Sans info de renouvellement, ce reçu ne doit pas passer pour plus récent qu'une notification d'Apple
+  // signée avant lui mais arrivée après (une vraie résiliation serait ignorée).
+  return { ...next, willRenew, updatedAt: Math.max(prev?.updatedAt ?? 0, next.latestPurchaseAt) };
 }
 
 /** Approximate FX table (units of currency per 1 EUR). Only used for dashboard aggregation. */

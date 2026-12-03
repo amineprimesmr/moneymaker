@@ -445,7 +445,7 @@ struct FeedScreen: View {
 
     private func load() async {
         let asked = picked
-        let e = try? await store.client.feed(limit: 300, projectIds: asked.map { [$0] } ?? store.scopeIds)
+        let e = try? await store.client.feed(limit: 300, projectIds: asked.map { [$0] } ?? store.scopeIds, sandbox: PushManager.shared.prefs.sandbox)
         // Le business a changé pendant le chargement : sa propre demande est déjà partie.
         guard asked == picked, !Task.isCancelled else { return }
         if let e, e != events { withAnimation(.snappy) { events = e } }

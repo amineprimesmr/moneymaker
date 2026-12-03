@@ -383,7 +383,7 @@ export async function mergeCustomers(project: Project, fromId: string, toId: str
   const purchases = await from.collection("purchases").get();
   for (const doc of purchases.docs) {
     const p = doc.data() as Purchase;
-    await upsertPurchase(project, toId, { ...p, updatedAt: Date.now() }, [], { silent: true });
+    await upsertPurchase(project, toId, { ...p }, [], { silent: true }); // date d'origine : sinon une notification d'Apple déjà en route serait ignorée
     await doc.ref.delete();
   }
   const idx = await db.collection(`projects/${project.id}/index`).where("appUserId", "==", fromId).get();

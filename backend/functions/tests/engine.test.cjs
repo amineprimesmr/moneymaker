@@ -345,3 +345,13 @@ test("reçu Apple sans info de renouvellement : jamais une fausse résiliation",
   // Information fournie par Apple : la résiliation reste signalée.
   assert.deepEqual(diffEvents(prev, next), ["CANCELLATION"]);
 });
+
+test("reçu sans info de renouvellement : une vraie résiliation arrivée juste après passe quand même", () => {
+  const now = Date.now();
+  const receipt = { id: "1", store: "app_store", productId: "a", type: "subscription", status: "active", purchasedAt: now - 9000, latestPurchaseAt: now - 9000,
+    expiresAt: now + 864e5 * 365, willRenew: false, isTrial: false, isSandbox: false, priceMicros: 34990000, currency: "EUR", periodMonths: 12, billingIssue: false, updatedAt: now };
+  const stored = keepRenewal(undefined, receipt, now);
+  const cancel = { ...receipt, updatedAt: now - 2000 };
+  assert.ok(stored.updatedAt <= cancel.updatedAt);
+  assert.deepEqual(diffEvents(stored, cancel), ["CANCELLATION"]);
+});

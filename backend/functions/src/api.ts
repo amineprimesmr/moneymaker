@@ -1554,10 +1554,12 @@ route("GET", "/v1/feed", async req => {
   const limit = Math.min(300, Math.max(1, (Number(req.query.limit ?? 30) || 30)));
   const projects = await db.collection("projects").where("members", "array-contains", uid).select("name").get();
   const only = projectIdsParam(req);
+  // Achats de test : absents du flux (app, widgets), sauf demande explicite (?sandbox=1). On lit plus large pour remplir la page.
+  const sandbox = req.query.sandbox === "1";
   const all = (await Promise.all(projects.docs.filter(p => !only?.length || only.includes(p.id)).map(async p =>
-    (await db.collection(`projects/${p.id}/events`).orderBy("at", "desc").limit(limit).select("type", "productId", "priceMicros", "currency", "country", "store", "isSandbox", "isTrial", "periodMonths", "productName", "reason", "refundMicros", "at", "appUserId", "purchaseId", "expiresAt").get())
+    (await db.collection(`projects/${p.id}/events`).orderBy("at", "desc").limit(sandbox ? limit : limit * 2 + 60).select("type", "productId", "priceMicros", "currency", "country", "store", "isSandbox", "isTrial", "periodMonths", "productName", "reason", "refundMicros", "at", "appUserId", "purchaseId", "expiresAt").get())
       .docs.map(d => ({ id: d.id, projectId: p.id, projectName: p.get("name"), ...d.data() })),
-  ))).flat().filter((e: any) => e.type !== "TEST").sort((a: any, b: any) => b.at - a.at).slice(0, limit);
+  ))).flat().filter((e: any) => e.type !== "TEST" && (sandbox || !e.isSandbox)).sort((a: any, b: any) => b.at - a.at).slice(0, limit);
   // Montant converti dans la devise d'affichage choisie (?currency=EUR), en plus du montant d'origine.
   const to = typeof req.query.currency === "string" && /^[A-Z]{3}$/.test(req.query.currency) ? req.query.currency : undefined;
   if (to) for (const e of all as any[]) if (e.priceMicros && e.currency && e.currency !== to) {

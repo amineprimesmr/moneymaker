@@ -299,9 +299,9 @@ extension MoneyMakerClient {
         return t
     }
 
-    func feed(limit: Int = 30, projectIds: [String]? = nil) async throws -> [FeedEvent] {
+    func feed(limit: Int = 30, projectIds: [String]? = nil, sandbox: Bool = false) async throws -> [FeedEvent] {
         struct R: Decodable { let events: [FeedEvent] }
-        let r: R = try await get("feed?limit=\(limit)" + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? "") + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
+        let r: R = try await get("feed?limit=\(limit)" + (sandbox ? "&sandbox=1" : "") + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? "") + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
         if projectIds == nil, ownsSharedCache, let data = try? JSONEncoder().encode(Array(r.events.prefix(20))) { MM.write("feed", data) }
         return r.events
     }
