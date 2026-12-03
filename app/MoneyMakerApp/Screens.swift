@@ -167,7 +167,7 @@ struct RootTabView: View {
 
     private let items: [MMTabBar.Item] = [
         .init(tag: 0, title: String(localized: "Accueil"), icon: "house.fill"),
-        .init(tag: 1, title: String(localized: "Ventes"), icon: "arrow.left.arrow.right"),
+        .init(tag: 1, title: String(localized: "Transactions"), icon: "arrow.left.arrow.right"),
         // Page Mes apps retirée temporairement (3 déc. 2026) : remettre cette ligne suffit ; le tutoriel saute ses étapes tout seul.
         // .init(tag: 2, title: String(localized: "Apps"), icon: "star.fill"),
         .init(tag: 3, title: String(localized: "Classement"), icon: "trophy.fill"),
@@ -279,6 +279,7 @@ struct RootTabView: View {
     }
 
     @State private var appsSearching = false
+    @State private var feedSearching = false
 
     private var tabs: some View {
         ZStack(alignment: .bottom) {
@@ -287,11 +288,11 @@ struct RootTabView: View {
             // la planète n'est rendue que visible : elle anime 60 i/s.
             OverviewView(path: $homePath, menuOpen: $menuOpen).mmReadableColumn().tabLayer(tab == 0)
             // Onglets secondaires : rendus seulement quand ils sont visibles (rien ne tourne en arrière-plan).
-            if tab == 1 { NavigationStack { FeedScreen().toolbar(.hidden, for: .navigationBar) }.mmReadableColumn().transition(.opacity) }
+            if tab == 1 { NavigationStack { FeedScreen(searchActive: $feedSearching).toolbar(.hidden, for: .navigationBar) }.mmReadableColumn().transition(.opacity) }
             if tab == 2 { NavigationStack { AppsScreen(searchActive: $appsSearching).toolbar(.hidden, for: .navigationBar) }.mmReadableColumn().transition(.opacity) }
             if tab == 3 { NavigationStack { LeaderboardScreen().toolbar(.hidden, for: .navigationBar) }.mmReadableColumn().transition(.opacity) }
-            // Pendant une recherche d'app, la barre laisse toute la place au clavier.
-            if !(tab == 2 && appsSearching) {
+            // Pendant une recherche, la barre laisse toute la place au clavier.
+            if !(tab == 2 && appsSearching), !(tab == 1 && feedSearching) {
                 tabBar
                     .padding(.bottom, 4)
                     // Cadre pleine hauteur : sans lui, ignorer le clavier ne suffit pas et la barre monte avec.

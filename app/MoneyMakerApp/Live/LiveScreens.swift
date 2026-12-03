@@ -240,7 +240,11 @@ struct FeedScreen: View {
     @State private var query = ""
     @State private var filter = FeedFilter()
     @FocusState private var searchFocused: Bool
+    /// Recherche ouverte : la page se vide, la barre monte en haut et passe en verre, la barre d'onglets s'efface.
+    @State private var searching = false
+    @Binding var searchActive: Bool
 
+    private var typed: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     private var allProjects: [ProjectSummary] { store.overview?.projects ?? [] }
     private var pickedProject: ProjectSummary? { picked.flatMap { id in allProjects.first { $0.projectId == id } } }
 
@@ -248,11 +252,16 @@ struct FeedScreen: View {
         let projects = Dictionary(allProjects.map { ($0.projectId, $0) }, uniquingKeysWith: { a, _ in a })
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                header.padding(.top, 8).mmAppear(0)
-                searchBar.mmAppear(0)
-                chips.mmAppear(0)
-                if groups.isEmpty, loaded { empty }
-                ForEach(Array(groups.enumerated()), id: \.element.id) { gi, group in
+                VStack(alignment: .leading, spacing: 14) {
+                    if !searching { header.transition(.opacity.combined(with: .move(edge: .top))) }
+                    searchBar
+                    if !searching || typed { chips.transition(.opacity) }
+                }
+                .padding(.top, 8).mmAppear(0)
+                // Recherche ouverte sans rien de tapé : page vide.
+                let shown = searching && !typed ? [] : groups
+                if groups.isEmpty, loaded, !searching || typed { empty }
+                ForEach(Array(shown.enumerated()), id: \.element.id) { gi, group in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(group.title).font(MMFont.system(17, .semibold)).foregroundStyle(MMColor.ink)
@@ -287,6 +296,9 @@ struct FeedScreen: View {
         .scrollIndicators(.hidden).igShrinksTabBar()
         .scrollDismissesKeyboard(.immediately)
         .islandRefreshable(.home) { await load(); return true }
+        .onChange(of: searchFocused) { _, on in if on { setSearching(true) } }
+        .onAppear { searchActive = searching }
+        .onDisappear { searchActive = false }
         .navigationDestination(for: FeedEvent.self) { TransactionDetailView(e: $0) }
         .navigationDestination(for: CustomerRoute.self) { CustomerHistoryView(route: $0) }
         .navigationBarTitleDisplayMode(.inline)
@@ -308,7 +320,7 @@ struct FeedScreen: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Transactions").font(MMFont.system(32, .bold)).tracking(-0.8)
+            Text("Transactions").font(MMFont.system(22, .bold)).tracking(-0.4)
                 .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
             Spacer(minLength: 0)
             if allProjects.count > 1 { businessMenu }
@@ -345,14 +357,27 @@ struct FeedScreen: View {
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 13)
-            .mmGlass(in: Capsule())
-            if searchFocused {
-                Button("Annuler") { query = ""; searchFocused = false }
-                    .font(MMFont.system(15)).foregroundStyle(MMColor.ink)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            // En fond : changer la vue du champ elle-même lui ferait perdre le clavier.
+            .background {
+                if searching { Capsule().fill(.clear).mmGlass(in: Capsule()) }
+                else { Capsule().fill(MMColor.fg(0.09)) }
+            }
+            .contentShape(Capsule())
+            .onTapGesture { searchFocused = true }
+            if searching {
+                Button { query = ""; searchFocused = false; setSearching(false) } label: {
+                    Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(MMColor.ink)
+                        .frame(width: 46, height: 46).mmGlass(in: Circle(), interactive: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Annuler"))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .animation(.easeOut(duration: 0.2), value: searchFocused)
+    }
+
+    private func setSearching(_ on: Bool) {
+        withAnimation(.smooth(duration: 0.32)) { searching = on; searchActive = on }
     }
 
     private var chips: some View {
@@ -367,7 +392,7 @@ struct FeedScreen: View {
             }
             .padding(.horizontal, 16)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.hidden).scrollClipDisabled()
         .padding(.horizontal, -16)
     }
 
@@ -388,7 +413,8 @@ struct FeedScreen: View {
             }
             .foregroundStyle(on ? MMColor.bg : MMColor.ink2)
             .padding(.horizontal, 14).frame(height: 36)
-            .background(on ? MMColor.ink : MMColor.fg(0.07), in: Capsule())
+            .background { if on { Capsule().fill(MMColor.ink) } else { Capsule().fill(.clear).mmGlass(in: Capsule(), interactive: true) } }
+            .contentShape(Capsule())
         }
     }
 
