@@ -34,8 +34,19 @@ test("lifecycle events", () => {
   assert.deepEqual(diffEvents({ ...base, status: "billing_retry", billingIssue: true }, { ...base, latestPurchaseAt: now }), ["RENEWAL", "BILLING_RECOVERED"]);
 });
 
-test("metrics + MRR normalisation", () => {
-  assert.equal(mrrMicros({ ...base, priceMicros: 59_990_000, periodMonths: 12 }, "EUR"), Math.round(59_990_000 / 12));
+test("MRR = payé chaque mois : annuel et trimestriel exclus, mensuel et hebdomadaire comptés", () => {
+  const { computeMetrics: cm, mrrMovements } = require("../lib/engine");
+  const annual = { ...base, priceMicros: 59_990_000, periodMonths: 12 };
+  assert.equal(mrrMicros(annual, "EUR"), 0);
+  assert.equal(mrrMicros({ ...base, periodMonths: 3 }, "EUR"), 0);
+  assert.equal(mrrMicros({ ...base, priceMicros: 1_000_000, periodMonths: 0.25 }, "EUR"), 4_000_000);
+  const m = cm([annual], () => "u", "EUR");
+  assert.equal(m.mrrMicros, 0); assert.equal(m.arrMicros, 0); assert.equal(m.activeSubscriptions, 1); assert.equal(m.monthlySubscriptions, 0);
+  assert.equal(m.normalizedMonthlyMicros, Math.round(59_990_000 / 12));
+  assert.equal(mrrMovements([{ type: "INITIAL_PURCHASE", appUserId: "u", productId: "y", periodMonths: 12, at: 1 }]).starts.length, 0);
+});
+
+test("metrics + MRR", () => {
   assert.equal(mrrMicros({ ...base, isTrial: true }, "EUR"), 0);
   assert.equal(mrrMicros({ ...base, isSandbox: true }, "EUR"), 0);
   assert.equal(convertMicros(1_080_000, "USD", "EUR"), 1_000_000);
@@ -88,7 +99,7 @@ test("window summary: revenue split, refunds, countries, MRR movement", () => {
   ];
   const evs = [
     { type: "INITIAL_PURCHASE", appUserId: "a", productId: "m", store: "app_store", priceMicros: 10e6, currency: "EUR", periodMonths: 1, at: t0 },
-    { type: "EXPIRATION", appUserId: "b", productId: "y", store: "stripe", priceMicros: 60e6, currency: "EUR", periodMonths: 12, at: t0 },
+    { type: "EXPIRATION", appUserId: "b", productId: "y", store: "stripe", priceMicros: 5e6, currency: "EUR", periodMonths: 1, at: t0 },
     { type: "TRIAL_STARTED", appUserId: "d", productId: "m", store: "app_store", isTrial: true, at: t0 },
   ];
   const w = summarizeWindow(txs, evs, "EUR");

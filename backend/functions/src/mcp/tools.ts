@@ -47,7 +47,7 @@ export const TOOLS: Tool[] = [
   { name: "list_projects", title: "Lister les business", description: "Liste les business (projets) accessibles : id, nom, rôle, devise, mode. Point de départ pour obtenir les projectId.",
     run: async (_a, call) => (await call("GET", "/v1/projects")).projects.map((p: any) => ({ id: p.id, name: p.name, role: p.role,
       currency: p.config?.currency, mode: p.config?.mode ?? "subscriptions", category: p.config?.category ?? null, iconUrl: p.iconUrl ?? null })) },
-  { name: "get_overview", title: "Vue d'ensemble multi-business", description: "Tous business confondus : revenu, MRR, abonnés actifs, essais, clients payants, churn, téléchargements, revenu par pays et séries quotidiennes par business.",
+  { name: "get_overview", title: "Vue d'ensemble multi-business", description: "Tous business confondus : revenu, MRR (abonnements payés chaque mois seulement, annuels exclus), abonnés actifs, essais, clients payants, churn, téléchargements, revenu par pays et séries quotidiennes par business.",
     props: { days: days(30), currency: { type: "string", description: "Devise de conversion ISO (ex. EUR)" } },
     run: (a, call) => call("GET", "/v1/overview", { query: { days: a.days, currency: a.currency } }) },
   { name: "get_today", title: "Aujourd'hui", description: "Le jour en cours (fuseau donné) : revenu du jour, ventes, essais, comparaison à hier, par business.",
@@ -58,7 +58,7 @@ export const TOOLS: Tool[] = [
     run: (a, call) => call("GET", "/v1/feed", { query: { limit: a.limit, projectIds: ids(a.projectIds) } }) },
 
   // ── Métriques d'un business ──────────────────────────────────────────────
-  { name: "get_metrics", title: "Métriques d'un business", description: "MRR, ARR, revenu, abonnés, essais, clients payants, churn, conversion d'essai, LTV, ARPU, téléchargements, campagnes Apple Ads, revenu par pays (globe) et séries quotidiennes.",
+  { name: "get_metrics", title: "Métriques d'un business", description: "MRR (abonnements payés chaque mois seulement, annuels exclus), ARR (MRR × 12), revenu, abonnés, essais, clients payants, churn, conversion d'essai, LTV, ARPU, téléchargements, campagnes Apple Ads, revenu par pays (globe) et séries quotidiennes.",
     props: { projectId, days: days(30) }, required: ["projectId"],
     run: (a, call) => call("GET", `${P(a)}/metrics`, { query: { days: a.days } }) },
   { name: "get_chart", title: "Graphique", description: "Un graphique de croissance avec ses points et son résumé (parité RevenueCat Charts). Filtres store/pays/produit.",

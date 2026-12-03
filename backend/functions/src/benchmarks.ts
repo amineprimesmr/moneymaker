@@ -155,7 +155,7 @@ export async function projectSample(project: import("./store").Project): Promise
   return {
     projectId: project.id,
     category: await projectCategory(project, db),
-    tier: priceTier(m.activeSubscriptions ? (eur(m.mrrMicros)! / m.activeSubscriptions) / 1e6 : null),
+    tier: priceTier(m.activeSubscriptions ? (eur(m.normalizedMonthlyMicros)! / m.activeSubscriptions) / 1e6 : null),
     payingCustomers: m.payingCustomers ?? 0, sandboxOnly,
     kpis: {
       trial_conversion_rate: m.trialConversionRate, monthly_churn: m.monthlyChurnRate, refund_rate: m.refundRate,

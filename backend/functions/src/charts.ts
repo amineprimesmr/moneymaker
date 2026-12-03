@@ -1,5 +1,5 @@
 // Pure chart computation (RevenueCat "Charts" parity). No Firestore here: unit-tested against lib/.
-import { convertMicros, mrrMovements } from "./engine";
+import { convertMicros, isPaidEveryMonth, mrrMovements } from "./engine";
 
 const DAY = 86400000;
 
@@ -165,7 +165,7 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
   }
   const mrrActiveAt = (p: ChartPurchase, t: number) => paidActiveAt(p, t) &&
     (p.willRenew !== false || t < (cancelAt.get(`${p.appUserId}\u0000${p.productId}`) ?? o.now));
-  const mrrAt = (t: number) => Math.round(subs.reduce((n, p) => n + (mrrActiveAt(p, t) ? monthlyMicros(p.priceMicros, p.currency, p.periodMonths, cur) : 0), 0));
+  const mrrAt = (t: number) => Math.round(subs.reduce((n, p) => n + (isPaidEveryMonth(p.periodMonths) && mrrActiveAt(p, t) ? monthlyMicros(p.priceMicros, p.currency, p.periodMonths, cur) : 0), 0));
 
   switch (name as ChartName) {
     case "active_subscriptions": {
@@ -197,7 +197,7 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
       });
       const s = sumSummary(series, ["new", "reactivated", "churned", "value"]);
       return res(mrr ? "micros" : "count", series, { ...s, net: s.value },
-        mrr ? "MRR actif : une résiliation compte comme perdue le jour même ; un changement de produit compte comme perte + nouveau." : undefined);
+        mrr ? "MRR actif (abonnements payés chaque mois seulement) : une résiliation compte comme perdue le jour même ; un changement de produit compte comme perte + nouveau." : undefined);
     }
     case "active_trials_movement": {
       const rows = empty().map(r => ({ ...r, new: 0, converted: 0, expired: 0, cancelled: 0 }));

@@ -58,6 +58,10 @@ struct ProjectSummary: Codable, Identifiable, Hashable {
     var kind: String? = nil
     /// Clients qui ont payé pour la première fois sur la période (abonnement, essai converti, achat unique).
     var newPayingCustomers: Int? = nil
+    /// Abonnés payés chaque mois et pas résiliés : ceux qui portent le MRR (les annuels n'y sont pas).
+    var monthlySubscriptions: Int? = nil
+    /// MRR ÷ abonnés mensuels ; nil s'il n'y a que des annuels.
+    var revenuePerSubscriberMicros: Int? { let n = monthlySubscriptions ?? activeSubscriptions; return n > 0 ? mrrMicros / n : nil }
     /// Ventes brutes de la période (jamais négatives) ; absent d'un ancien serveur → revenu net.
     var revenueMicros: Int? = nil
     /// Remboursements de la période (positif).
@@ -122,6 +126,11 @@ struct Overview: Codable, Hashable {
     /// "apple", "live" ou "mixed" (voir ProjectSummary.downloadsSource).
     var downloadsSource: String? = nil
 
+    /// MRR ÷ abonnés mensuels, tous business confondus ; nil s'il n'y a que des annuels.
+    var revenuePerSubscriberMicros: Int? {
+        let n = projects.isEmpty ? activeSubscriptions : projects.reduce(0) { $0 + ($1.monthlySubscriptions ?? $1.activeSubscriptions) }
+        return n > 0 ? mrrMicros / n : nil
+    }
     /// Revenu affiché en titre : solde net (ventes − remboursements), peut être négatif.
     var shownRevenueMicros: Int { netRevenueMicros ?? (revenueMicros - (refundsMicros ?? 0)) }
     /// Téléchargements comptés en direct (au moins un business suit les installations par le SDK).

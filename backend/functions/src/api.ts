@@ -630,6 +630,7 @@ route("GET", "/v1/overview", async req => {
     adRevenueMicros: sum(p => p.adRevenueMicros ?? 0), revenueInclAdsMicros: sum(p => p.revenueMicros + (p.adRevenueMicros ?? 0)),
     activeSubscriptions: projects.reduce((a, p) => a + p.activeSubscriptions, 0),
     renewingSubscriptions: projects.reduce((a, p) => a + (p.renewingSubscriptions ?? 0), 0),
+    monthlySubscriptions: projects.reduce((a, p) => a + (p.monthlySubscriptions ?? 0), 0),
     activeTrials: projects.reduce((a, p) => a + p.activeTrials, 0),
     newCustomers: projects.reduce((a, p) => a + p.newCustomers, 0),
     payingCustomers: projects.reduce((a, p) => a + p.payingCustomers, 0),
@@ -649,7 +650,7 @@ route("GET", "/v1/overview", async req => {
       return {
       projectId: p.projectId, name: p.name, currency, sourceCurrency: p.currency, mrrMicros: cv(p.mrrMicros), netRevenueMicros: cv(p.netRevenueMicros),
       revenueMicros: cv(p.revenueMicros), refundsMicros: cv(p.refundsMicros),
-      activeSubscriptions: p.activeSubscriptions, activeTrials: p.activeTrials, newCustomers: p.newCustomers, trialConversionRate: p.trialConversionRate,
+      activeSubscriptions: p.activeSubscriptions, monthlySubscriptions: p.monthlySubscriptions, activeTrials: p.activeTrials, newCustomers: p.newCustomers, trialConversionRate: p.trialConversionRate,
       adRevenueMicros: p.adRevenueMicros == null ? p.adRevenueMicros : cv(p.adRevenueMicros), revenueInclAdsMicros: p.revenueInclAdsMicros == null ? p.revenueInclAdsMicros : cv(p.revenueInclAdsMicros),
       churnRate: p.churnRate, billingIssues: p.billingIssues, payingCustomers: p.payingCustomers, newPayingCustomers: p.newPayingCustomers, downloads: p.downloads,
       kind: p.kind, downloadsSource: p.downloadsSource, installs: p.installs, installsByPlatform: p.installsByPlatform,

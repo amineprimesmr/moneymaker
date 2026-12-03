@@ -30,8 +30,8 @@ test("active subscriptions + MRR reconstructed from purchases, snapshots win", (
   assert.equal(r.series[0].value, 3); // b, c, f
   assert.equal(r.series[9].value, 2); // a, c
   const mrr = computeChart("mrr", { ...empty, purchases }, opts());
-  assert.equal(mrr.series[9].value, 20_000_000);
-  assert.equal(computeChart("arr", { ...empty, purchases }, opts()).summary.value, 240_000_000);
+  assert.equal(mrr.series[9].value, 10_000_000) // l'annuel (c) n'entre pas dans le MRR;
+  assert.equal(computeChart("arr", { ...empty, purchases }, opts()).summary.value, 120_000_000);
   assert.equal(computeChart("active_trials", { ...empty, purchases }, opts()).summary.value, 1);
   const snap = computeChart("active_subscriptions", { ...empty, purchases, daily: [{ date: "2026-01-01", activeSubscriptions: 42 }] }, opts());
   assert.equal(snap.series[0].value, 42);

@@ -39,7 +39,7 @@ function scopeOverview(o, ids = viewIds()) {
   return {
     // revenueMicros = ventes brutes (jamais négatives) ; remboursements à part. Repli sur le net pour un serveur plus ancien.
     ...o, projects, mrrMicros: sum(projects, p => p.mrrMicros), revenueMicros: sum(projects, p => p.revenueMicros ?? p.netRevenueMicros), refundsMicros: sum(projects, p => p.refundsMicros ?? 0),
-    activeSubscriptions: sum(projects, p => p.activeSubscriptions), activeTrials: sum(projects, p => p.activeTrials), newCustomers: sum(projects, p => p.newCustomers),
+    activeSubscriptions: sum(projects, p => p.activeSubscriptions), monthlySubscriptions: sum(projects, p => p.monthlySubscriptions ?? p.activeSubscriptions), activeTrials: sum(projects, p => p.activeTrials), newCustomers: sum(projects, p => p.newCustomers),
     payingCustomers: sum(projects, p => p.payingCustomers ?? p.activeSubscriptions), downloads: anyDl ? sum(projects, p => p.downloads) : null, hasTrials: projects.some(p => p.hasTrials),
     // Téléchargements en direct : installations vues par le SDK, en attendant les chiffres Apple (J+1 à J+2).
     downloadsLive: projects.some(p => p.downloadsSource === "live" || p.downloadsSource === "mixed"),
@@ -197,7 +197,7 @@ function extraStats(o, t) {
   if (!(o.hasTrials ?? o.activeTrials > 0)) out.push(["hourglass", "Essais en cours", int(o.activeTrials), metricRatio("trials", o), "metric/trials"]);
   out.push(["people", "Abonnés actifs", int(o.activeSubscriptions), metricRatio("subscriptions", o), "metric/subscriptions"]);
   out.push(["calendar", "ARR", money(o.mrrMicros * 12, cur), .5]);
-  if (o.activeSubscriptions > 0) out.push(["person", "Revenu par abonné", money(o.mrrMicros / o.activeSubscriptions, cur), .5]);
+  if ((o.monthlySubscriptions ?? o.activeSubscriptions) > 0) out.push(["person", "Revenu par abonné", money(o.mrrMicros / (o.monthlySubscriptions ?? o.activeSubscriptions), cur), .5]);
   const churn = avg(o.projects.map(p => p.churnRate).filter(v => v != null));
   if (churn != null) out.push(["undodown", "Désabonnement", `${(churn * 100).toLocaleString(MM_LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`, churn]);
   const conv = avg(o.projects.map(p => p.trialConversionRate).filter(v => v != null));
@@ -442,7 +442,7 @@ function detailStats(k, o, t, pts, range) {
   const pct = v => `${Math.round(v * 100)} %`;
   switch (k) {
     case "today": return t ? [["Ventes", int(t.sales), "cart"], ["Renouvellements", int(t.renewals), "refresh"], ["Nouveaux abonnés", int(t.newSubscribers), "sparkles"], ["Essais démarrés", int(t.trials), "hourglass"], ["Remboursements", money(t.refundsMicros, t.currency), "undo"], ["Transactions", int(t.sales + t.renewals), "list"]] : [];
-    case "mrr": case "subscriptions": { const out = [["Abonnés actifs", int(o.activeSubscriptions), "people"], ["ARR", money(o.mrrMicros * 12, cur, true), "calendar"], ["Revenu par abonné", money(o.mrrMicros / Math.max(o.renewingSubscriptions ?? o.activeSubscriptions, 1), cur), "person"], ["Essais en cours", int(o.activeTrials), "hourglass"], ["Renouvellements", int(count("RENEWAL")), "refresh"], ["Annulations", int(count("CANCELLATION")), "xcircle"]]; if (churns.length) out.push(["Désabonnement", pct(avg(churns)), "undodown"]); if (rates.length) out.push(["Conversion essais", pct(avg(rates)), "seal"]); return out; }
+    case "mrr": case "subscriptions": { const out = [["Abonnés actifs", int(o.activeSubscriptions), "people"], ["ARR", money(o.mrrMicros * 12, cur, true), "calendar"], ["Revenu par abonné", money(o.mrrMicros / Math.max(o.monthlySubscriptions ?? o.activeSubscriptions, 1), cur), "person"], ["Essais en cours", int(o.activeTrials), "hourglass"], ["Renouvellements", int(count("RENEWAL")), "refresh"], ["Annulations", int(count("CANCELLATION")), "xcircle"]]; if (churns.length) out.push(["Désabonnement", pct(avg(churns)), "undodown"]); if (rates.length) out.push(["Conversion essais", pct(avg(rates)), "seal"]); return out; }
     case "revenue": return [["Total", money(s * 1e6, cur), "euro"], ["Moyenne / jour", money(s / Math.max(pts.length, 1) * 1e6, cur), "divide"], ["Meilleur jour", money(best * 1e6, cur), "trophy"], ["Jours avec vente", `${active}/${pts.length}`, "calendar"], ["Ventes", int(inRange.filter(isRevenueEvent).length), "cart"], ["Remboursements", int(inRange.filter(isRefundEvent).length), "undo"]];
     case "paying": return [["Utilisateurs payants", int(paying), "card"], ["Abonnés actifs", int(o.activeSubscriptions), "people"], ["Achats uniques", int(Math.max(paying - o.activeSubscriptions, 0)), "bag"], ["Nouveaux clients", int(o.newCustomers), "sparkles"], ["Problèmes de paiement", int(sum(o.projects, p => p.billingIssues)), "warning"], ["Revenu par client", money(s * 1e6 / Math.max(paying, 1), cur), "person"]];
     case "trials": { const out = [["Essais en cours", int(o.activeTrials), "hourglass"], ["Essais démarrés", int(count("TRIAL_STARTED")), "playc"], ["Essais convertis", int(count("TRIAL_CONVERTED")), "checkc"]]; if (rates.length) out.push(["Conversion", pct(avg(rates)), "seal"]); return out; }

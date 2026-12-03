@@ -50,7 +50,7 @@ struct ProHealthCard: View {
     let p: ProjectSummary
 
     private var revenuePerSubscriber: String {
-        p.activeSubscriptions > 0 ? (p.mrrMicros / p.activeSubscriptions).money(p.currency) : "—"
+        p.revenuePerSubscriberMicros?.money(p.currency) ?? "—"
     }
     private var revenuePerPayer: String {
         guard let n = p.payingCustomers, n > 0 else { return "—" }

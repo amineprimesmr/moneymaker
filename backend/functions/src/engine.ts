@@ -142,10 +142,20 @@ export function convertMicros(micros: number, from: string, to: string): number 
   return Math.round((micros / f) * t);
 }
 
+/** MRR = seulement ce qui est encaissé chaque mois (règle d'Amine, 3 déc. 2026) : abonnements mensuels, hebdomadaires
+ *  compris (débités plusieurs fois par mois). Un trimestriel ou un annuel compte dans le revenu le jour du paiement,
+ *  jamais étalé dans le MRR. */
+export const isPaidEveryMonth = (periodMonths: number | undefined | null): boolean => (periodMonths ?? 0) > 0 && (periodMonths as number) < 1.5;
+
 /** Monthly recurring revenue contributed by a purchase, in micro-units of `currency`. */
 /** MRR actif : un abonnement résilié (renouvellement coupé) sort du MRR dès la résiliation, même s'il reste
  *  payé jusqu'à la fin de sa période. Il revient s'il est réactivé. */
 export function mrrMicros(p: Purchase, currency: string, now = Date.now()): number {
+  return isPaidEveryMonth(p.periodMonths) ? normalizedMonthlyMicros(p, currency, now) : 0;
+}
+
+/** Valeur d'un abonnement ramenée au mois, toutes durées : jamais affichée comme MRR, sert à la LTV et au palier de prix. */
+export function normalizedMonthlyMicros(p: Purchase, currency: string, now = Date.now()): number {
   if (p.type !== "subscription" || p.isTrial || p.isSandbox || !p.willRenew || !isPurchaseActive(p, now) || !p.periodMonths) return 0;
   return Math.round(convertMicros(p.priceMicros, p.currency, currency) / p.periodMonths);
 }
@@ -154,9 +164,13 @@ export interface Metrics {
   currency: string;
   mrrMicros: number;
   arrMicros: number;
+  /** Toutes durées ramenées au mois (LTV, palier de prix) ; n'est pas le MRR. */
+  normalizedMonthlyMicros: number;
   activeSubscriptions: number;
   /** Abonnés payants qui vont renouveler : ceux qui portent le MRR actif. */
   renewingSubscriptions: number;
+  /** Abonnés qui portent le MRR : payés chaque mois et pas résiliés. */
+  monthlySubscriptions: number;
   activeTrials: number;
   activeCustomers: number;
   willNotRenew: number;
@@ -167,7 +181,7 @@ export interface Metrics {
 
 export function computeMetrics(purchases: Purchase[], customerOf: (p: Purchase) => string, currency: string, now = Date.now()): Metrics {
   const m: Metrics = {
-    currency, mrrMicros: 0, arrMicros: 0, activeSubscriptions: 0, renewingSubscriptions: 0, activeTrials: 0, activeCustomers: 0,
+    currency, mrrMicros: 0, arrMicros: 0, normalizedMonthlyMicros: 0, activeSubscriptions: 0, renewingSubscriptions: 0, monthlySubscriptions: 0, activeTrials: 0, activeCustomers: 0,
     willNotRenew: 0, billingIssues: 0, byStore: {}, byProduct: {},
   };
   const customers = new Set<string>();
@@ -176,10 +190,11 @@ export function computeMetrics(purchases: Purchase[], customerOf: (p: Purchase) 
     customers.add(customerOf(p));
     if (p.type !== "subscription") continue;
     const mrr = mrrMicros(p, currency, now);
-    if (p.isTrial) m.activeTrials++; else { m.activeSubscriptions++; if (p.willRenew) m.renewingSubscriptions++; }
+    if (p.isTrial) m.activeTrials++; else { m.activeSubscriptions++; if (p.willRenew) m.renewingSubscriptions++; if (p.willRenew && isPaidEveryMonth(p.periodMonths)) m.monthlySubscriptions++; }
     if (!p.willRenew) m.willNotRenew++;
     if (p.billingIssue) m.billingIssues++;
     m.mrrMicros += mrr;
+    m.normalizedMonthlyMicros += normalizedMonthlyMicros(p, currency, now);
     for (const [bucket, key] of [[m.byStore, p.store], [m.byProduct, p.productId]] as const) {
       bucket[key] ??= { mrrMicros: 0, active: 0 };
       bucket[key].mrrMicros += mrr;
@@ -199,7 +214,7 @@ export function mrrMovements<E extends MrrEv>(events: E[]): { starts: { e: E; re
   const cancelled = new Set<string>(), churnedBefore = new Set<string>();
   const starts: { e: E; reactivation: boolean }[] = [], churns: E[] = [];
   for (const e of [...events].sort((a, b) => a.at - b.at)) {
-    if (e.isTrial || !((e.periodMonths ?? 0) > 0)) continue;
+    if (e.isTrial || !isPaidEveryMonth(e.periodMonths)) continue;
     const k = `${e.appUserId}\u0000${e.productId}`;
     if (e.type === "INITIAL_PURCHASE" || e.type === "TRIAL_CONVERTED") { cancelled.delete(k); starts.push({ e, reactivation: churnedBefore.has(e.appUserId) }); }
     else if (e.type === "UNCANCELLATION") { if (cancelled.delete(k)) starts.push({ e, reactivation: true }); }

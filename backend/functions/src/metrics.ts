@@ -152,7 +152,7 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
   const base = current.activeSubscriptions + churned;
   const churnRate = ratio(churned, base);
   const monthlyChurn = churnRate === null ? null : 1 - Math.pow(1 - churnRate, 30 / days);
-  const arpsMonthly = current.renewingSubscriptions ? current.mrrMicros / current.renewingSubscriptions : 0; // MRR actif ÷ abonnés qui renouvellent
+  const arpsMonthly = current.renewingSubscriptions ? current.normalizedMonthlyMicros / current.renewingSubscriptions : 0; // valeur mensuelle (toutes durées) ÷ abonnés qui renouvellent
 
   return {
     projectId: pid,

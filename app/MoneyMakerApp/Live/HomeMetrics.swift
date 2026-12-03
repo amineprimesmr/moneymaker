@@ -434,7 +434,7 @@ struct HomeMetricDetail: View {
         case .mrr, .subscriptions:
             var out = [(String(localized: "Abonnés actifs"), o.activeSubscriptions.formatted(), "person.2.fill"),
                        ("ARR", (o.mrrMicros * 12).money(cur, compact: true), "calendar"),
-                       (String(localized: "Revenu par abonné"), (o.mrrMicros / max(o.activeSubscriptions, 1)).money(cur), "person.crop.circle.badge.checkmark"),
+                       (String(localized: "Revenu par abonné"), o.revenuePerSubscriberMicros?.money(cur) ?? "—", "person.crop.circle.badge.checkmark"),
                        (String(localized: "Essais en cours"), o.activeTrials.formatted(), "hourglass"),
                        (String(localized: "Renouvellements"), count(["RENEWAL"]).formatted(), "arrow.clockwise"),
                        (String(localized: "Annulations"), count(["CANCELLATION"]).formatted(), "xmark.circle")]
@@ -876,8 +876,8 @@ struct HomeTiles: View {
             ExtraStat(symbol: m.symbol, title: m.title(o), value: m.display(o, today: today), ratio: m.ratio(o), metric: m)
         }
         out.append(ExtraStat(symbol: "calendar", title: "ARR", value: (o.mrrMicros * 12).money(o.currency), ratio: 0.5))
-        if o.activeSubscriptions > 0 {
-            out.append(ExtraStat(symbol: "person.crop.circle.badge.checkmark", title: String(localized: "Revenu par abonné"), value: (o.mrrMicros / o.activeSubscriptions).money(o.currency), ratio: 0.5))
+        if let perSubscriber = o.revenuePerSubscriberMicros {
+            out.append(ExtraStat(symbol: "person.crop.circle.badge.checkmark", title: String(localized: "Revenu par abonné"), value: perSubscriber.money(o.currency), ratio: 0.5))
         }
         let churns = o.projects.compactMap(\.churnRate)
         if !churns.isEmpty {
