@@ -4730,18 +4730,18 @@
         }
       }
     },
-    "Connecter PostHog pour voir le paywall, l'onboarding et la rétention" : {
+    "Connecter PostHog pour l'onboarding et la rétention" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect PostHog to see your paywall, onboarding and retention"
+            "value" : "Connect PostHog for onboarding and retention"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connecter PostHog pour voir le paywall, l'onboarding et la rétention"
+            "value" : "Connecter PostHog pour l'onboarding et la rétention"
           }
         }
       }

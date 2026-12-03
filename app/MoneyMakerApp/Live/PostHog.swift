@@ -461,7 +461,7 @@ struct PosthogAppSection: View {
                 Text("Données PostHog des \(s.days) derniers jours").font(MMFont.system(11)).foregroundStyle(MMColor.ink3).frame(maxWidth: .infinity)
             } else {
                 Button { connecting = true } label: {
-                    Label("Connecter PostHog pour voir le paywall, l'onboarding et la rétention", systemImage: "chart.bar.xaxis")
+                    Label("Connecter PostHog pour l'onboarding et la rétention", systemImage: "chart.bar.xaxis")
                         .font(MMFont.system(14, .medium)).foregroundStyle(MMColor.ink)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                         .mmGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
