@@ -270,7 +270,8 @@ struct FeedScreen: View {
                         }
                         .padding(.horizontal, 6).padding(.top, 10)
                         FeedSurface {
-                            LazyVStack(spacing: 0) {
+                            // Pas de pile paresseuse dans la pile paresseuse : hauteurs estimées, jours mal placés.
+                            VStack(spacing: 0) {
                                 ForEach(Array(group.items.enumerated()), id: \.element.id) { i, e in
                                     VStack(spacing: 0) {
                                         if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 74) }
@@ -463,9 +464,11 @@ private struct FeedSurface<Content: View>: View {
             ZStack {
                 shape.fill(LinearGradient(colors: [RecoveryTileTheme.cardTop, RecoveryTileTheme.cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
                 shape.fill(RadialGradient(colors: [.white.opacity(light ? 0 : 0.09), .clear], center: .topLeading, startRadius: 0, endRadius: 140))
-                RecoveryDotMatrix(anchor: .topTrailing, reach: 0.7, animated: false)
-                    .frame(height: 200).drawingGroup()
-                    .frame(maxHeight: .infinity, alignment: .top)
+                // En calque : posés dans la pile, les 200 pt de points agrandissaient les cartes d'une ou deux lignes.
+                Color.clear
+                    .overlay(alignment: .top) {
+                        RecoveryDotMatrix(anchor: .topTrailing, reach: 0.7, animated: false).frame(height: 200).drawingGroup()
+                    }
                     .clipShape(shape)
                 shape.strokeBorder(LinearGradient(colors: [RecoveryTileTheme.bevelLight, RecoveryTileTheme.bevelDark], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 shape.strokeBorder(RadialGradient(stops: [.init(color: .white.opacity(light ? 0 : 0.6), location: 0), .init(color: .white.opacity(light ? 0 : 0.22), location: 0.45), .init(color: .clear, location: 1)],
