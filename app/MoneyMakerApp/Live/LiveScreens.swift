@@ -260,7 +260,7 @@ struct FeedScreen: View {
                             Text(group.total).font(MMFont.number(17, .regular)).foregroundStyle(MMColor.ink2)
                         }
                         .padding(.horizontal, 6).padding(.top, 10)
-                        MMCard(padding: 0) {
+                        FeedSurface {
                             LazyVStack(spacing: 0) {
                                 ForEach(Array(group.items.enumerated()), id: \.element.id) { i, e in
                                     VStack(spacing: 0) {
@@ -422,6 +422,31 @@ struct FeedScreen: View {
         guard asked == picked, !Task.isCancelled else { return }
         if let e, e != events { withAnimation(.snappy) { events = e } }
         loaded = true
+    }
+}
+
+/// Fond noir en relief du classement de l'Accueil, sans `drawingGroup` ni ombre interne :
+/// une journée chargée fait des milliers de points de haut, trop pour une texture.
+private struct FeedSurface<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: RecoveryTileTheme.cardRadius, style: .continuous)
+        let light = scheme == .light
+        content.background {
+            ZStack {
+                shape.fill(LinearGradient(colors: [RecoveryTileTheme.cardTop, RecoveryTileTheme.cardBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+                shape.fill(RadialGradient(colors: [.white.opacity(light ? 0 : 0.09), .clear], center: .topLeading, startRadius: 0, endRadius: 140))
+                RecoveryDotMatrix(anchor: .topTrailing, reach: 0.7, animated: false)
+                    .frame(height: 200).drawingGroup()
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .clipShape(shape)
+                shape.strokeBorder(LinearGradient(colors: [RecoveryTileTheme.bevelLight, RecoveryTileTheme.bevelDark], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                shape.strokeBorder(RadialGradient(stops: [.init(color: .white.opacity(light ? 0 : 0.6), location: 0), .init(color: .white.opacity(light ? 0 : 0.22), location: 0.45), .init(color: .clear, location: 1)],
+                                                  center: .topLeading, startRadius: 0, endRadius: 110), lineWidth: 1.5)
+            }
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -1133,9 +1158,9 @@ struct CustomerHistoryView: View {
                     Text(d.country.map(GlobeData.name) ?? String(localized: "Pays inconnu")).font(MMFont.system(12)).foregroundStyle(MMColor.ink3)
                 }
                 Spacer()
-                TransactionBadge(kind: active ? .init(label: String(localized: "ACTIF"), color: Color(red: 0.2, green: 0.85, blue: 0.5))
-                                 : trial ? .init(label: String(localized: "ESSAI"), color: Color(red: 0.3, green: 0.8, blue: 0.85))
-                                 : .init(label: String(localized: "INACTIF"), color: MMColor.fg(0.6)))
+                TransactionBadge(kind: active ? .init(label: String(localized: "ACTIF"), color: FeedEvent.Palette.green)
+                                 : trial ? .init(label: String(localized: "ESSAI"), color: FeedEvent.Palette.teal)
+                                 : .init(label: String(localized: "INACTIF"), color: FeedEvent.Palette.grey))
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                 stat("Total dépensé", (d.totalSpentMicros ?? 0).money(cur))
@@ -1191,12 +1216,12 @@ struct CustomerHistoryView: View {
     }
 
     private func purchaseBadge(_ p: CustomerDetail.Purchase) -> FeedEvent.Badge {
-        if p.billingIssue == true { return .init(label: String(localized: "BILLING ISSUE"), color: Color(red: 1, green: 0.62, blue: 0.25)) }
-        if p.status == "refunded" || p.status == "revoked" { return .init(label: String(localized: "REFUND"), color: Color(red: 1, green: 0.38, blue: 0.38)) }
-        if p.active == true && p.isTrial == true { return .init(label: String(localized: "TRIAL"), color: Color(red: 0.3, green: 0.8, blue: 0.85)) }
+        if p.billingIssue == true { return .init(label: String(localized: "BILLING ISSUE"), color: FeedEvent.Palette.orange) }
+        if p.status == "refunded" || p.status == "revoked" { return .init(label: String(localized: "REFUND"), color: FeedEvent.Palette.red) }
+        if p.active == true && p.isTrial == true { return .init(label: String(localized: "TRIAL"), color: FeedEvent.Palette.teal) }
         if p.active == true { return .init(label: p.willRenew == false && p.expiresAt != nil ? String(localized: "CANCELLED") : String(localized: "ACTIVE"),
-                                           color: p.willRenew == false && p.expiresAt != nil ? Color(red: 1, green: 0.62, blue: 0.25) : Color(red: 0.2, green: 0.85, blue: 0.5)) }
-        return .init(label: String(localized: "EXPIRED"), color: MMColor.fg(0.6))
+                                           color: p.willRenew == false && p.expiresAt != nil ? FeedEvent.Palette.orange : FeedEvent.Palette.green) }
+        return .init(label: String(localized: "EXPIRED"), color: FeedEvent.Palette.grey)
     }
 
     // MARK: Frise
