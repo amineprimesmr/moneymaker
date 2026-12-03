@@ -286,7 +286,7 @@ struct HomeMetricDetail: View {
     @Environment(\.dismiss) private var dismiss
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 18) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(MMColor.ink)
@@ -295,30 +295,9 @@ struct HomeMetricDetail: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Retour"))
-            if metric != .today { rangePicker.frame(maxWidth: 300) }
+            if metric != .today { rangePicker.frame(maxWidth: 310) }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .safeAreaInset(edge: .bottom, spacing: 10) { businessPicker }
-    }
-
-    /// L'éventail des logos, toucher met un business en avant.
-    private var businessPicker: some View {
-        HStack(spacing: 12) {
-            LogoFan(projects: store.selectedProjects, focusId: store.focusId) { store.focus($0) }
-            if let id = store.focusId, let p = store.selectedProjects.first(where: { $0.projectId == id }) {
-                HStack(spacing: 8) {
-                    PlatformMark(stores: p.stores ?? [], size: 26)
-                    Text(p.name).font(MMFont.system(15, .semibold)).lineLimit(1)
-                }
-                .padding(.leading, 5).padding(.trailing, 14).padding(.vertical, 5)
-                .mmGlass(in: Capsule())
-                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                .id(id)
-            }
-            Spacer(minLength: 0)
-        }
-        .animation(.snappy, value: store.focusId)
         .padding(.horizontal, 16)
     }
 
@@ -332,7 +311,7 @@ struct HomeMetricDetail: View {
                         .foregroundStyle(range == r ? MMColor.inkInverse : MMColor.ink)
                         .lineLimit(1).fixedSize()
                         .padding(.horizontal, 10)
-                        .frame(maxWidth: .infinity).frame(height: 30)
+                        .frame(maxWidth: .infinity).frame(height: 38)
                         .background { if range == r { Capsule().fill(MMColor.ink).matchedGeometryEffect(id: "range", in: ns) } }
                         .contentShape(Capsule())
                 }
@@ -393,21 +372,22 @@ struct HomeMetricDetail: View {
 
     private func stats(_ o: Overview, pts: [MMPoint]) -> some View {
         let items = detailStats(o, pts: pts)
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-            ForEach(items, id: \.0) { title, value, symbol in
-                RecoveryTileSurface(dotsAnchor: nil, light: true) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                            Text(title).font(MMFont.system(12, .medium)).lineLimit(1)
-                        }
-                        .foregroundStyle(MMColor.ink3)
-                        Text(value).font(V2Font.system(size: 20, weight: .semibold)).foregroundStyle(MMColor.ink).mmNumeric()
-                            .lineLimit(1).minimumScaleFactor(0.6)
+        // Une ligne pleine largeur par donnée, dans la même carte que sur l'Accueil.
+        return VStack(spacing: RecoveryTileTheme.gridSpacing) {
+            ForEach(Array(items.enumerated()), id: \.element.0) { i, item in
+                RecoveryTileSurface(dotsAnchor: .trailing, dotsReach: 0.7) {
+                    HStack(spacing: 12) {
+                        RecoveryTileHeader(symbol: item.2, title: item.0)
+                        Spacer(minLength: 8)
+                        Text(item.1).mmNumeric()
+                            .font(V2Font.system(size: 22, weight: .medium)).foregroundStyle(RecoveryTileTheme.value)
+                            .lineLimit(1).fixedSize()
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity).frame(height: 64)
+                    .accessibilityElement(children: .combine)
                 }
+                .environment(\.recoveryDotSeed, 60 + i)
             }
         }
     }

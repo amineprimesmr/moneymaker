@@ -382,8 +382,6 @@ struct OverviewView: View {
             }
             .environment(\.homeZoom, zoomNS)
             .igShrinksTabBar()
-            // Un business mis en avant dans une page ne l'est plus en revenant à l'Accueil (aucun logo ne l'y montre).
-            .onChange(of: path.count) { _, n in if n == 0 { store.clearFocus() } }
             .islandRefreshable(.home) { await store.refresh(); return store.error == nil }
             .navigationDestination(for: ProjectSummary.self) { ProjectView(p: $0) }
             .navigationDestination(for: HomeMetric.self) { HomeMetricDetail(metric: $0).modifier(ZoomDestination(id: $0, ns: zoomNS)) }

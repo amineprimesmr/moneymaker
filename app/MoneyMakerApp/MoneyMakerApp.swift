@@ -125,36 +125,9 @@ final class Store: ObservableObject {
 
     var allProjects: [ProjectSummary] { overview?.projects ?? [] }
 
-    /// Logo touché dans la page d'une carte : on ne regarde que ce business, sans changer la sélection.
-    @Published var focusId: String? { didSet { memoValid = false } }
-
-    /// Périmètre réellement affiché : le business mis en avant, sinon la sélection.
+    /// Périmètre réellement affiché : la sélection.
     var viewIds: Set<String> { memo.view }
     var viewProjects: [ProjectSummary] { memo.viewProjects }
-
-    /// Touche un logo : met ce business en avant ; re-toucher revient à toute la sélection.
-    func focus(_ projectId: String) {
-        lastFocusTap = Date()
-        withAnimation(.smooth(duration: 0.55)) { focusId = focusId == projectId ? nil : projectId }
-        Task { await refreshLive() }
-    }
-
-    private var lastFocusTap = Date.distantPast
-
-    /// Toucher ailleurs sur l'Accueil : retour à toute la sélection.
-    /// (Ignore le geste qui accompagne le toucher d'un logo.)
-    /// `opened` : vrai si le toucher a ouvert une page (carte, business) : on garde alors le business choisi.
-    func clearFocus(opened: @escaping @MainActor () -> Bool = { false }) {
-        guard focusId != nil else { return }
-        let asked = Date()
-        Task {
-            // Laisse passer l'action d'un logo touché en même temps : elle a la priorité.
-            try? await Task.sleep(for: .milliseconds(60))
-            guard focusId != nil, lastFocusTap < asked.addingTimeInterval(-0.3), !opened() else { return }
-            withAnimation(.smooth(duration: 0.55)) { focusId = nil }
-            await refreshLive()
-        }
-    }
 
     /// Sélection effective : ids encore existants ; si rien de valable, tous.
     var activeIds: Set<String> { memo.active }
@@ -192,7 +165,7 @@ final class Store: ObservableObject {
         let all = allProjects, allIds = Set(all.map(\.projectId))
         let valid = selectedIds.intersection(allIds)
         m.active = valid.isEmpty ? allIds : valid
-        if let f = focusId, m.active.contains(f) { m.view = [f] } else { m.view = m.active }
+        m.view = m.active
         m.selectedProjects = all.filter { m.active.contains($0.projectId) }
         m.viewProjects = all.filter { m.view.contains($0.projectId) }
         if let o = overview {
@@ -246,14 +219,14 @@ final class Store: ObservableObject {
         } else {
             next.insert(projectId)
         }
-        withAnimation(.smooth(duration: 0.55)) { selectedIds = next; focusId = nil }
+        withAnimation(.smooth(duration: 0.55)) { selectedIds = next }
         Task { await refreshLive() }
         return true
     }
 
     /// Un seul business (raccourcis : liste de l'Accueil, notifications).
     func only(_ projectId: String) {
-        withAnimation(.smooth(duration: 0.55)) { selectedIds = [projectId]; focusId = nil }
+        withAnimation(.smooth(duration: 0.55)) { selectedIds = [projectId] }
         Task { await refreshLive() }
     }
 
@@ -335,7 +308,7 @@ final class Store: ObservableObject {
         refreshGeneration += 1
         Store.wipeSharedAccountData()
         token = nil; overview = nil; today = nil; feed = []; alerts = []; error = nil
-        selectedIds = []; focusId = nil
+        selectedIds = []
         LongHistory.shared.reset()
         SetupCache.shared.reset()
         FinanceModel.shared.reset()
