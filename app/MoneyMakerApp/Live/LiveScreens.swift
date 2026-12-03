@@ -190,7 +190,7 @@ struct FeedItemRow: View {
             .frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.productLabel ?? e.projectName ?? e.title).font(MMFont.system(15, .medium)).lineLimit(1).truncationMode(.head)
-                Text([timeText, e.storeName].compactMap { $0 }.joined(separator: " · "))
+                Text([timeText, e.storeName, e.isSandbox == true ? String(localized: "Test (sandbox)") : nil].compactMap { $0 }.joined(separator: " · "))
                     .font(MMFont.system(12)).foregroundStyle(MMColor.ink3).lineLimit(1)
             }
             Spacer(minLength: 6)
@@ -375,22 +375,17 @@ struct FeedScreen: View {
 
     private var chips: some View {
         ScrollView(.horizontal) {
-            glassGroup { HStack(spacing: 8) {
+            HStack(spacing: 8) {
                 chip(String(localized: "Statut"), $filter.status, statusOptions)
                 chip(String(localized: "Date"), $filter.date, FeedFilter.dates)
                 chip(String(localized: "Pays"), $filter.country, countryOptions)
                 chip(String(localized: "Boutique"), $filter.store, storeOptions)
                 chip(String(localized: "Prix"), $filter.price, FeedFilter.prices)
-            } }
+            }
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden).scrollClipDisabled()
         .padding(.horizontal, -16)
-    }
-
-    /// Les filtres en verre sont rendus ensemble, en une seule passe.
-    @ViewBuilder private func glassGroup<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        if #available(iOS 26.0, *) { GlassEffectContainer(spacing: 0) { c() } } else { c() }
     }
 
     private func unique(_ v: [String]) -> [String] { Set(v).sorted() }
@@ -439,8 +434,10 @@ struct FeedScreen: View {
 
     private func regroup() {
         let words = FeedFilter.fold(query).split(separator: " ")
+        // Achats de test : masqués sauf si le réglage « Inclure les achats sandbox » est activé.
+        let tests = PushManager.shared.prefs.sandbox
         let shown = events.filter { e in
-            (picked == nil || e.projectId == picked) && filter.matches(e)
+            (tests || e.isSandbox != true) && (picked == nil || e.projectId == picked) && filter.matches(e)
                 && (words.isEmpty || { let t = searchTexts[e.id] ?? FeedFilter.searchText(e); return words.allSatisfy { t.contains($0) } }())
         }
         groups = FeedDayGroup.build(shown, currency: store.overview?.currency)
@@ -502,6 +499,7 @@ private struct FeedSlice: View {
                     ZStack(alignment: .topLeading) {
                         if !light {
                             RadialGradient(colors: [.white.opacity(0.09), .clear], center: UnitPoint(x: 0, y: -Double(index)), startRadius: 0, endRadius: 140)
+                                .frame(width: g.size.width, height: g.size.height)
                         }
                         if g.size.width > 1 {
                             Image(uiImage: RecoveryDotImage.image(width: g.size.width, height: 200, reach: 0.7))
@@ -653,7 +651,7 @@ struct FeedDayGroup: Identifiable {
     private static func dayTotal(_ items: [FeedEvent], currency: String?) -> String {
         let cur = currency ?? items.first?.shownCurrency ?? "EUR"
         let total = items.reduce(0) { acc, e in
-            guard let m = e.shownMicros, e.isTrial != true, e.shownCurrency == cur else { return acc }
+            guard let m = e.shownMicros, e.isTrial != true, e.isSandbox != true, e.shownCurrency == cur else { return acc }
             return e.isRevenue ? acc + m : acc
         }
         return total.money(cur)
