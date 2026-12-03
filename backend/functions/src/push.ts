@@ -12,7 +12,7 @@ import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, dailySummaryText } from "./i18n";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -27,7 +27,6 @@ export interface PushPrefs {
   refunds: boolean;     // REFUND, REVOKED
   rankings: boolean;    // App Store ranking alerts
   insights: boolean;    // alertes intelligentes (baisse, record, remboursements, nouveau pays)
-  dailySummary: boolean;
   sandbox: boolean;     // also notify for sandbox purchases (testing)
   sound: boolean;       // cha-ching vs default sound (legacy, = saleSound !== "none")
   saleSound: string;    // son des ventes : cash | coin | chime | levelup | pop | default | none
@@ -37,7 +36,7 @@ export interface PushPrefs {
 
 export const DEFAULT_PREFS: PushPrefs = {
   sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true, insights: true,
-  dailySummary: true, sandbox: false, sound: true, saleSound: "cash", liveActivityAuto: true, mutedProjects: [],
+  sandbox: false, sound: true, saleSound: "cash", liveActivityAuto: true, mutedProjects: [],
 };
 
 export interface Device {
@@ -437,24 +436,3 @@ export async function pushInsight(project: Project, i: { title: string; body: st
   return sent;
 }
 
-/** Daily recap at 21:00 local time for every device that wants it. Run hourly. */
-export async function sendDailySummaries(now = Date.now()): Promise<number> {
-  const snap = await db.collectionGroup("devices").where("prefs.dailySummary", "==", true).get();
-  let sent = 0;
-  await Promise.all(snap.docs.map(async doc => {
-    const d = doc.data() as Device;
-    const uid = doc.ref.parent.parent!.id;
-    const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: d.tz, hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
-    if (hour !== 21 || !d.apnsToken) return;
-    const t = await todayFor(uid, d.tz, d.currency);
-    const net = t.revenueMicros - t.refundsMicros; // solde net du jour (ventes − remboursements)
-    const { title, body } = dailySummaryText(normLang(d.lang), t, net, t.currency);
-    const r = await apnsSend(d.env, d.apnsToken, "alert", {
-      aps: { alert: { title, body }, "thread-id": "daily", "interruption-level": "passive", category: "SUMMARY" },
-      url: "moneymaker://today",
-    });
-    if (r.status === 200) sent++;
-    await prune({ ...d, uid }, "apnsToken", r);
-  }));
-  return sent;
-}

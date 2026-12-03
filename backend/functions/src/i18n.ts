@@ -153,26 +153,6 @@ export const CHART_NAMES: Record<Lang, Record<string, string>> = {
 export const categoryLabel = (lang: Lang) => lang === "fr" ? "catégorie" : "category";
 export const previousRank = (lang: Lang, r: number | string) => lang === "fr" ? `avant #${r}` : `was #${r}`;
 
-// ── Récap quotidien ─────────────────────────────────────────────────────────
-
-export function dailySummaryText(lang: Lang, t: { sales: number; renewals: number; trials: number }, net: number, currency: string) {
-  const title = lang === "fr" ? `Ta journée : ${money(lang, net, currency)}` : `Your day: ${money(lang, net, currency)}`;
-  let body: string;
-  if (net > 0) {
-    body = (lang === "fr"
-      ? [`${t.sales} ${plural(lang, t.sales, "vente", "ventes")}`, t.renewals ? `${t.renewals} ${plural(lang, t.renewals, "renouvellement", "renouvellements")}` : "", t.trials ? `${t.trials} ${plural(lang, t.trials, "essai", "essais")}` : ""]
-      : [`${t.sales} ${plural(lang, t.sales, "sale", "sales")}`, t.renewals ? `${t.renewals} ${plural(lang, t.renewals, "renewal", "renewals")}` : "", t.trials ? `${t.trials} ${plural(lang, t.trials, "trial", "trials")}` : ""])
-      .filter(Boolean).join(" · ");
-  } else if (t.trials) {
-    body = lang === "fr"
-      ? `${t.trials} ${plural(lang, t.trials, "essai démarré", "essais démarrés")}, pas encore de vente`
-      : `${t.trials} ${plural(lang, t.trials, "trial", "trials")} started, no sales yet`;
-  } else {
-    body = lang === "fr" ? "Pas de vente aujourd'hui — demain sera meilleur." : "No sales today — tomorrow will be better.";
-  }
-  return { title, body };
-}
-
 // ── Test push ───────────────────────────────────────────────────────────────
 
 export function testPush(lang: Lang) {

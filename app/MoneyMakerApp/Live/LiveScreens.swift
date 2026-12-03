@@ -722,9 +722,6 @@ struct NotificationSettingsPage: View {
                         divider
                         toggle("Classements et alertes intelligentes", "trophy.fill", .yellow,
                                get: { $0.rankings || $0.insights }, set: { $0.rankings = $1; $0.insights = $1 })
-                        divider
-                        toggle("Récap du soir · 21 h", "moon.stars.fill", .purple,
-                               get: { $0.dailySummary }, set: { $0.dailySummary = $1 })
                         if let projects = store.overview?.projects, projects.count > 1 {
                             divider
                             NavigationLink { MutedProjectsView(projects: projects) } label: {

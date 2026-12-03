@@ -11199,22 +11199,6 @@
         }
       }
     },
-    "Récap du soir · 21 h" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Evening recap · 9 PM"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Récap du soir · 21 h"
-          }
-        }
-      }
-    },
     "Récompenses" : {
       "localizations" : {
         "en" : {

@@ -11,7 +11,7 @@ import { sendToAppsFlyer } from "./appsflyer";
 import { toRevenueCatEvent } from "./rccompat";
 import { computeEntitlements } from "./engine";
 import { fanOut } from "./integrations";
-import { pushEvent, pushRanking, sendDailySummaries, pushInsight } from "./push";
+import { pushEvent, pushRanking, pushInsight } from "./push";
 import { insightsForProject } from "./plan";
 import { anomaliesForProject, weeklySummaryForProject } from "./anomalies";
 import { resyncProject } from "./resync";
@@ -112,12 +112,6 @@ export const deliverAlert = onDocumentCreated({ document: "projects/{pid}/alerts
     fetch(h.url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(10000),
       headers: { "Content-Type": "application/json", "MoneyMaker-Signature": `t=${t},v1=${signature}` } }).catch(() => null)));
   await event.data!.ref.update({ delivered: true, integrations });
-});
-
-/** 21:00 local recap — runs hourly, each device fires in its own timezone. */
-export const dailySummaryPush = onSchedule({ schedule: "0 * * * *", timeZone: "UTC" }, async () => {
-  await loadFx().catch(() => undefined);
-  console.log("daily summaries", await sendDailySummaries());
 });
 
 /** Apple publishes yesterday's Sales report around 08:00 PT; fill the gaps every morning. */
