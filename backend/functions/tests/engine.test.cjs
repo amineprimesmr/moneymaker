@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { computeEntitlements, diffEvents, computeMetrics, mrrMicros, isoPeriodToMonths, convertMicros } = require("../lib/engine");
+const { computeEntitlements, diffEvents, keepRenewal, computeMetrics, mrrMicros, isoPeriodToMonths, convertMicros } = require("../lib/engine");
 const { googleSubscriptionPurchase } = require("../lib/google");
 const { stripeSubscriptionPurchase } = require("../lib/stripe");
 const { applePurchase } = require("../lib/apple");
@@ -331,4 +331,17 @@ test("type de business : app, SaaS web, ou les deux", () => {
   assert.equal(projectKind(["stripe"], { web: 40 }), "web");   // visites du site : pas une app
   assert.equal(projectKind(["promotional"]), null);
   assert.equal(projectKind(["stripe"], {}, "app"), "app");     // réglage manuel
+});
+
+test("reçu Apple sans info de renouvellement : jamais une fausse résiliation", () => {
+  const now = Date.now();
+  const prev = { id: "1", store: "app_store", productId: "a", type: "subscription", status: "active", purchasedAt: now - 9000, latestPurchaseAt: now - 9000,
+    expiresAt: now + 864e5 * 365, willRenew: true, isTrial: false, isSandbox: false, priceMicros: 34990000, currency: "EUR", periodMonths: 12, billingIssue: false, updatedAt: now - 1000 };
+  const next = { ...prev, willRenew: false, updatedAt: now };
+  assert.deepEqual(diffEvents(prev, keepRenewal(prev, next, now)), []);
+  assert.equal(keepRenewal(undefined, next, now).willRenew, true);
+  // Vraie résiliation connue : conservée, pas de faux réabonnement.
+  assert.equal(keepRenewal({ ...prev, willRenew: false }, next, now).willRenew, false);
+  // Information fournie par Apple : la résiliation reste signalée.
+  assert.deepEqual(diffEvents(prev, next), ["CANCELLATION"]);
 });

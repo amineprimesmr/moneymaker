@@ -108,6 +108,15 @@ export function diffEvents(prev: Purchase | undefined, next: Purchase): EventTyp
   return [...new Set(ev)];
 }
 
+/** Reçu envoyé par l'app sans information de renouvellement (Apple ne la met pas dans la transaction) :
+ *  « inconnu » ne veut pas dire « résilié ». On garde l'état connu ; un achat récent ou une nouvelle période se renouvelle. */
+export function keepRenewal(prev: Purchase | undefined, next: Purchase, now = Date.now()): Purchase {
+  if (next.type !== "subscription" || !isPurchaseActive(next, now)) return next;
+  const willRenew = !prev ? now - next.latestPurchaseAt < 86400000
+    : next.latestPurchaseAt > prev.latestPurchaseAt || prev.willRenew;
+  return { ...next, willRenew };
+}
+
 /** Approximate FX table (units of currency per 1 EUR). Only used for dashboard aggregation. */
 export const FX_PER_EUR: Record<string, number> = {
   EUR: 1, USD: 1.08, GBP: 0.85, CHF: 0.95, CAD: 1.47, AUD: 1.63, JPY: 162, CNY: 7.8, INR: 90, BRL: 5.9,

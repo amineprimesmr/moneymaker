@@ -2,7 +2,7 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore, FieldValue, Firestore, Transaction } from "firebase-admin/firestore";
 import { createHash, randomBytes } from "crypto";
 import {
-  Purchase, EventType, computeEntitlements, diffEvents, convertMicros, HttpError, isPurchaseActive, StoreName, applyFxRates,
+  Purchase, EventType, computeEntitlements, diffEvents, keepRenewal, convertMicros, HttpError, isPurchaseActive, StoreName, applyFxRates,
 } from "./engine";
 import { walletOpsFor, readWalletOps, writeWalletOps } from "./wallet";
 
@@ -217,7 +217,7 @@ export async function installsSince(projectId: string, since: number): Promise<n
 const REVENUE_EVENTS: EventType[] = ["INITIAL_PURCHASE", "RENEWAL", "TRIAL_CONVERTED", "NON_RENEWING_PURCHASE"];
 
 export async function upsertPurchase(
-  project: Project, appUserId: string, purchase: Purchase, indexKeys: string[] = [], opts: { silent?: boolean } = {},
+  project: Project, appUserId: string, purchase: Purchase, indexKeys: string[] = [], opts: { silent?: boolean; renewalUnknown?: boolean } = {},
 ) {
   const pid = project.id;
   const customerRef = db.doc(`projects/${pid}/customers/${appUserId}`);
@@ -233,6 +233,7 @@ export async function upsertPurchase(
     if (prev && prev.updatedAt > purchase.updatedAt && prev.latestPurchaseAt >= purchase.latestPurchaseAt) {
       return { events: [] as EventType[], entitlements: customerSnap.get("entitlements") ?? {} };
     }
+    if (opts.renewalUnknown) purchase = keepRenewal(prev, purchase, now);
     const events = opts.silent ? [] : diffEvents(prev, purchase);
     // Monnaie virtuelle (wallet.ts) : lectures du journal avant toute écriture de la transaction.
     const walletOps = await readWalletOps(tx, customerRef, walletOpsFor((project.config as any).virtualCurrencies, purchase, events));

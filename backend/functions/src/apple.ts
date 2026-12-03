@@ -107,8 +107,10 @@ export async function ingestAppleTransaction(project: Project, appUserId: string
   let renewal: JWSRenewalInfoDecodedPayload | undefined;
   if (signedRenewal) renewal = (await tryAll(project, v => v.verifyAndDecodeRenewalInfo(signedRenewal)).catch(() => null))?.value;
   let purchase = applePurchase(tx, renewal);
+  let renewalUnknown = !renewal;
   if (purchase.type === "subscription") {
-    purchase = (await refreshFromServer(project, purchase.id, env).catch(() => null)) ?? purchase;
+    const fresh = await refreshFromServer(project, purchase.id, env).catch(() => null);
+    if (fresh) { purchase = fresh; renewalUnknown = false; }
   }
   // A transaction already bound to another user: see the transfer below.
   let owner = await lookupIndex(project.id, `apple:${purchase.id}`);
@@ -129,7 +131,7 @@ export async function ingestAppleTransaction(project: Project, appUserId: string
   }
   const target = owner ?? appUserId;
   await dropImportedDuplicates(project.id, target, purchase.productId, "app_store");
-  const result = await upsertPurchase(project, target, purchase, [`apple:${purchase.id}`]);
+  const result = await upsertPurchase(project, target, purchase, [`apple:${purchase.id}`], { renewalUnknown });
   return { appUserId: target, transferredFrom, purchase, ...result };
 }
 
