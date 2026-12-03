@@ -46,7 +46,7 @@ def home(lang):
 W,H=3840,2560
 def recherche(lang,l1,l2):
     bw=1500;bh=bw*H/W;a=fond(W,H,tuple(round(v*S) for v in(921-bw/2,60,921+bw/2,60+bh)))
-    xx=np.arange(W)[None,:];yy=np.arange(H)[:,None];a*=(np.clip(.62-.0*xx,0,1)*np.clip((H-yy)/900,.1,1))[...,None]
+    xx=np.arange(W)[None,:];yy=np.arange(H)[:,None];a*=0  # fond noir, comme la bannière
     im=Image.fromarray(a.astype(np.uint8))
     # téléphone
     s=home(lang);w=1010;s=s.resize((w,round(s.height*w/s.width)),Image.LANCZOS)

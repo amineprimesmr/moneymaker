@@ -8,22 +8,23 @@ def api(m,p,b=None):
     except urllib.error.HTTPError as e: sys.exit(f'{m} {p} {e.code} {e.read().decode()[:900]}')
 lib=api('GET','/apps/6821596839/assetLibrary')['data']['id'];print('bibliothèque',lib)
 def envoi(f):
+    X='Videos' if f.endswith('mp4') else 'Images';K='appAssetLibrary'+X
     p=f'{D}/{f}';n=os.path.getsize(p)
-    r=api('POST','/appAssetLibraryImages',{'data':{'type':'appAssetLibraryImages','attributes':{'category':'CREATIVE_ASSETS','fileName':f,'fileSize':n},'relationships':{'assetLibrary':{'data':{'type':'appAssetLibraries','id':lib}}}}})['data']
+    r=api('POST','/'+K,{'data':{'type':K,'attributes':{'category':'CREATIVE_ASSETS','fileName':f,'fileSize':n},'relationships':{'assetLibrary':{'data':{'type':'appAssetLibraries','id':lib}}}}})['data']
     raw=open(p,'rb').read()
     for o in r['attributes']['uploadOperations']:
         q=urllib.request.Request(o['url'],method=o['method'],data=raw[o['offset']:o['offset']+o['length']],headers={h['name']:h['value'] for h in o['requestHeaders']});urllib.request.urlopen(q)
-    api('PATCH','/appAssetLibraryImages/'+r['id'],{'data':{'type':'appAssetLibraryImages','id':r['id'],'attributes':{'uploaded':True}}})
-    for _ in range(40):
-        a=api('GET','/appAssetLibraryImages/'+r['id'])['data']['attributes']
+    api('PATCH','/'+K+'/'+r['id'],{'data':{'type':K,'id':r['id'],'attributes':{'uploaded':True}}})
+    for _ in range(150):
+        a=api('GET','/'+K+'/'+r['id'])['data']['attributes']
         if a['state'] not in('AWAITING_UPLOAD','UPLOAD_COMPLETE'): break
         time.sleep(4)
-    print(f,r['id'],a['state'],a.get('stateErrors') or a.get('errors') or '');return r['id']
-I={f:envoi(f) for f in('header.png','search-fr.png','search-en.png')}
+    print(f,r['id'],a);return r['id']
+I={f:envoi(f) for f in('banniere-fr.mp4','banniere-en.mp4','search-fr.png','search-en.png')}
 for l in api('GET',f'/appStoreVersions/{V}/appStoreVersionLocalizations')['data']:
     lang=l['attributes']['locale'];old=api('GET',f"/appStoreVersionLocalizations/{l['id']}/placements")['data']
-    for k,f in(('PRODUCT_PAGE_HEADER_ASSET','header.png'),('APP_STORE_SEARCH_RESULTS_ASSET','search-fr.png' if lang[:2]=='fr' else 'search-en.png')):
+    for k,f in(('PRODUCT_PAGE_HEADER_ASSET',f'banniere-{lang[:2]}.mp4'),('APP_STORE_SEARCH_RESULTS_ASSET','search-fr.png' if lang[:2]=='fr' else 'search-en.png')):
         for o in old:
             if o['attributes']['placementType']==k: api('DELETE','/appAssetLibraryPlacements/'+o['id'])
-        x=api('POST','/appAssetLibraryPlacements',{'data':{'type':'appAssetLibraryPlacements','attributes':{'placementType':k},'relationships':{'appStoreVersionLocalization':{'data':{'type':'appStoreVersionLocalizations','id':l['id']}},'image':{'data':{'type':'appAssetLibraryImages','id':I[f]}}}}})
+        x=api('POST','/appAssetLibraryPlacements',{'data':{'type':'appAssetLibraryPlacements','attributes':{'placementType':k},'relationships':{'appStoreVersionLocalization':{'data':{'type':'appStoreVersionLocalizations','id':l['id']}},('video' if f.endswith('mp4') else 'image'):{'data':{'type':'appAssetLibrary'+('Videos' if f.endswith('mp4') else 'Images'),'id':I[f]}}}}})
         print(lang,k,x['data']['id'])
