@@ -176,14 +176,16 @@ struct FeedItemRow: View {
     /// Résolu par le parent : la ligne n'observe pas tout le Store (sinon chaque publication
     /// du Store redessine les 100 lignes du flux).
     let project: ProjectSummary?
+    /// Page Transactions : « il y a 2 h » et flèche vers la fiche.
+    var detailed = false
     var body: some View {
         HStack(spacing: 12) {
-            ZStack(alignment: .bottomLeading) {
+            ZStack(alignment: .bottomTrailing) {
                 Group {
                     if let project { ProjectIcon(project: project, size: 42) }
                     else { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(MMColor.fg(0.08)).frame(width: 42, height: 42) }
                 }
-                if let cc = e.country { Text(flagEmoji(cc)).font(.system(size: 15)).offset(x: -5, y: 5) }
+                if let cc = e.country { FlagChip(country: cc, width: 18).offset(x: 1, y: 1) }
             }
             .frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 3) {
@@ -193,16 +195,26 @@ struct FeedItemRow: View {
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 5) {
-                Text(e.amountText ?? (e.badge.free ? String(localized: "Gratuit") : ""))
-                    .font(MMFont.number(15, .regular))
-                    .foregroundStyle(e.isNegative ? MMColor.red : e.amountText == nil ? MMColor.ink3 : MMColor.ink)
-                TransactionBadge(kind: e.badge)
+                HStack(spacing: 6) {
+                    Text(e.amountText ?? (e.badge.free ? String(localized: "Gratuit") : ""))
+                        .font(MMFont.number(15, .regular))
+                        .foregroundStyle(e.isNegative ? MMColor.red : e.amountText == nil ? MMColor.ink3 : MMColor.ink)
+                    if detailed { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(MMColor.ink3) }
+                }
+                TransactionBadge(kind: e.badge, symbol: detailed ? e.badgeSymbol : nil)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
     private var timeText: String {
+        if detailed, Date().timeIntervalSince(e.date) < 86_400 {
+            return min(e.date, Date()).formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+        }
+        return clockText
+    }
+
+    private var clockText: String {
         Calendar.current.isDateInToday(e.date) || Date().timeIntervalSince(e.date) < 86_400 * 2
             ? e.date.mmFormatted(.dateTime.hour().minute())
             : e.date.mmFormatted(.dateTime.day().month(.abbreviated).hour().minute())
@@ -220,69 +232,235 @@ extension FeedEvent {
 struct FeedScreen: View {
     @EnvironmentObject var store: Store
     @State private var events: [FeedEvent] = []
-    /// Groupes par jour précalculés (regroupement + tris + totaux) : recalculés seulement
-    /// quand le flux ou la devise change, pas à chaque publication du Store.
+    /// Groupes par jour précalculés (filtres + regroupement + totaux) : recalculés seulement
+    /// quand le flux, un filtre ou la devise change, pas à chaque publication du Store.
     @State private var groups: [FeedDayGroup] = []
+    @State private var loaded = false
+    @State private var picked: String?
+    @State private var query = ""
+    @State private var filter = FeedFilter()
+    @FocusState private var searchFocused: Bool
+
+    private var allProjects: [ProjectSummary] { store.overview?.projects ?? [] }
+    private var pickedProject: ProjectSummary? { picked.flatMap { id in allProjects.first { $0.projectId == id } } }
+
     var body: some View {
-        let projects = Dictionary((store.overview?.projects ?? []).map { ($0.projectId, $0) }, uniquingKeysWith: { a, _ in a })
+        let projects = Dictionary(allProjects.map { ($0.projectId, $0) }, uniquingKeysWith: { a, _ in a })
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Ventes en direct").font(MMFont.system(34, .bold)).tracking(-0.8)
-                    Text(store.scopeLabel).font(MMFont.system(13)).foregroundStyle(MMColor.ink3)
-                }
-                .padding(.top, 8).mmAppear(0)
+            LazyVStack(alignment: .leading, spacing: 14) {
+                header.padding(.top, 8).mmAppear(0)
+                searchBar.mmAppear(0)
+                chips.mmAppear(0)
+                if groups.isEmpty, loaded { empty }
                 ForEach(Array(groups.enumerated()), id: \.element.id) { gi, group in
-                    HStack {
-                        Text(group.title).font(MMFont.system(17, .semibold)).foregroundStyle(MMColor.ink2)
-                        Spacer()
-                        Text(group.total).font(MMFont.number(17, .regular)).foregroundStyle(MMColor.ink2)
-                    }
-                    .padding(.horizontal, 6).padding(.top, 10).mmAppear(1 + min(gi, 6))
-                    MMCard(padding: 0) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(group.items.enumerated()), id: \.element.id) { i, e in
-                                if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 74) }
-                                Group {
-                                    if AppPrefs.openAsCustomer, let user = e.appUserId {
-                                        NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) { FeedItemRow(e: e, project: projects[e.projectId]).contentShape(Rectangle()) }
-                                    } else {
-                                        NavigationLink(value: e) { FeedItemRow(e: e, project: projects[e.projectId]).contentShape(Rectangle()) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(group.title).font(MMFont.system(17, .semibold)).foregroundStyle(MMColor.ink)
+                            Spacer()
+                            Text(group.total).font(MMFont.number(17, .regular)).foregroundStyle(MMColor.ink2)
+                        }
+                        .padding(.horizontal, 6).padding(.top, 10)
+                        MMCard(padding: 0) {
+                            LazyVStack(spacing: 0) {
+                                ForEach(Array(group.items.enumerated()), id: \.element.id) { i, e in
+                                    VStack(spacing: 0) {
+                                        if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 74) }
+                                        Group {
+                                            if AppPrefs.openAsCustomer, let user = e.appUserId {
+                                                NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) { FeedItemRow(e: e, project: projects[e.projectId], detailed: true).contentShape(Rectangle()) }
+                                            } else {
+                                                NavigationLink(value: e) { FeedItemRow(e: e, project: projects[e.projectId], detailed: true).contentShape(Rectangle()) }
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
                                     }
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
+                        .homeTutorialTarget(gi == 0 ? .feedList : nil)
                     }
-                    .mmScrollReveal()
                     .mmAppear(1 + min(gi, 6))
-                    .homeTutorialTarget(gi == 0 ? .feedList : nil)
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden).igShrinksTabBar()
+        .scrollDismissesKeyboard(.immediately)
         .islandRefreshable(.home) { await load(); return true }
         .navigationDestination(for: FeedEvent.self) { TransactionDetailView(e: $0) }
         .navigationDestination(for: CustomerRoute.self) { CustomerHistoryView(route: $0) }
         .navigationBarTitleDisplayMode(.inline)
         .mmPage()
-        .task {
-            if events.isEmpty { events = store.feed; regroup() }
+        .task(id: picked) {
+            if events.isEmpty { events = store.feed }
+            regroup()
             await load()
         }
         .onChange(of: events) { _, _ in regroup() }
+        .onChange(of: query) { _, _ in regroup() }
+        .onChange(of: filter) { _, _ in withAnimation(.snappy) { regroup() } }
         .onChange(of: store.overview?.currency) { _, _ in regroup() }
         .onReceive(NotificationCenter.default.publisher(for: .mmLiveEvent)) { _ in Task { await load() } }
         .onChange(of: store.viewIds) { _, _ in Task { await load() } }
     }
 
+    // MARK: En-tête
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Text("Transactions").font(MMFont.system(32, .bold)).tracking(-0.8)
+                .lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
+            Spacer(minLength: 0)
+            if allProjects.count > 1 { businessMenu }
+        }
+    }
+
+    /// Même choix du business que sur la page Planète.
+    private var businessMenu: some View {
+        Menu {
+            Picker(selection: Binding(get: { picked }, set: { v in withAnimation(.snappy) { picked = v } })) {
+                Text("Tous les projets").tag(String?.none)
+                ForEach(allProjects) { p in Text(p.name).tag(String?.some(p.projectId)) }
+            } label: { EmptyView() }
+        } label: {
+            HStack(spacing: 6) {
+                if let p = pickedProject { ProjectIcon(project: p, size: 22) }
+                Text(pickedProject?.name ?? String(localized: "Tous")).font(MMFont.system(13, .medium)).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(MMColor.ink).padding(.horizontal, 12).frame(height: 44)
+            .mmGlass(in: Capsule(), interactive: true)
+        }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(MMColor.ink3)
+                TextField("", text: $query, prompt: Text("Chercher un client, un produit, un pays").foregroundStyle(MMColor.ink3))
+                    .font(MMFont.system(15)).focused($searchFocused).submitLabel(.search)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(MMColor.ink3) }
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 13)
+            .mmGlass(in: Capsule())
+            if searchFocused {
+                Button("Annuler") { query = ""; searchFocused = false }
+                    .font(MMFont.system(15)).foregroundStyle(MMColor.ink)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: searchFocused)
+    }
+
+    private var chips: some View {
+        let pool = events.filter { picked == nil || $0.projectId == picked }
+        return ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip(String(localized: "Statut"), $filter.status, unique(pool.map(\.badge.label)).map { ($0, $0) })
+                chip(String(localized: "Date"), $filter.date, FeedFilter.dates)
+                chip(String(localized: "Pays"), $filter.country, unique(pool.compactMap(\.country)).map { ($0, flagEmoji($0) + " " + FeedFilter.countryName($0)) })
+                chip(String(localized: "Boutique"), $filter.store, unique(pool.compactMap(\.storeName)).map { ($0, $0) })
+                chip(String(localized: "Prix"), $filter.price, FeedFilter.prices)
+            }
+            .padding(.horizontal, 16)
+        }
+        .scrollIndicators(.hidden)
+        .padding(.horizontal, -16)
+    }
+
+    private func unique(_ v: [String]) -> [String] { Set(v).sorted() }
+
+    private func chip(_ title: String, _ selection: Binding<String?>, _ options: [(id: String, label: String)]) -> some View {
+        let on = selection.wrappedValue != nil
+        return Menu {
+            Picker(selection: selection) {
+                Text("Tous").tag(String?.none)
+                ForEach(options, id: \.id) { o in Text(o.label).tag(String?.some(o.id)) }
+            } label: { EmptyView() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(options.first { $0.id == selection.wrappedValue }?.label ?? selection.wrappedValue ?? title)
+                    .font(MMFont.system(13, .medium)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(on ? MMColor.bg : MMColor.ink2)
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(on ? MMColor.ink : MMColor.fg(0.07), in: Capsule())
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.system(size: 22)).foregroundStyle(MMColor.ink3)
+            Text("Aucune transaction").font(MMFont.system(15, .medium)).foregroundStyle(MMColor.ink2)
+            if filter != FeedFilter() || !query.isEmpty {
+                Button("Tout effacer") { query = ""; filter = FeedFilter() }
+                    .font(MMFont.system(14, .medium)).foregroundStyle(MMColor.ink)
+            }
+        }
+        .frame(maxWidth: .infinity).padding(.top, 60)
+    }
+
+    // MARK: Données
+
     private func regroup() {
-        groups = FeedDayGroup.build(events, currency: store.overview?.currency)
+        let words = FeedFilter.fold(query).split(separator: " ")
+        let shown = events.filter { e in
+            (picked == nil || e.projectId == picked) && filter.matches(e)
+                && (words.isEmpty || { let t = FeedFilter.searchText(e); return words.allSatisfy { t.contains($0) } }())
+        }
+        groups = FeedDayGroup.build(shown, currency: store.overview?.currency)
     }
 
     private func load() async {
-        if let e = try? await store.client.feed(limit: 100, projectIds: store.scopeIds), e != events { withAnimation(.snappy) { events = e } }
+        let asked = picked
+        let e = try? await store.client.feed(limit: 300, projectIds: asked.map { [$0] } ?? store.scopeIds)
+        // Le business a changé pendant le chargement : sa propre demande est déjà partie.
+        guard asked == picked, !Task.isCancelled else { return }
+        if let e, e != events { withAnimation(.snappy) { events = e } }
+        loaded = true
+    }
+}
+
+/// Filtres de la page Transactions.
+struct FeedFilter: Equatable {
+    var status: String?
+    var date: String?
+    var country: String?
+    var store: String?
+    var price: String?
+
+    static var dates: [(id: String, label: String)] {
+        [("today", String(localized: "Aujourd'hui")), ("yesterday", String(localized: "Hier")),
+         ("7", String(localized: "7 derniers jours")), ("28", String(localized: "28 derniers jours"))]
+    }
+    static var prices: [(id: String, label: String)] { [("paid", String(localized: "Payant")), ("free", String(localized: "Gratuit"))] }
+
+    func matches(_ e: FeedEvent) -> Bool {
+        if let status, e.badge.label != status { return false }
+        if let country, e.country != country { return false }
+        if let store, e.storeName != store { return false }
+        if let price, (e.amountText != nil) != (price == "paid") { return false }
+        let cal = Calendar.current
+        switch date {
+        case "today": return cal.isDateInToday(e.date)
+        case "yesterday": return cal.isDateInYesterday(e.date)
+        case .some(let d):
+            let start = cal.date(byAdding: .day, value: 1 - (Int(d) ?? 7), to: cal.startOfDay(for: Date()))
+            return start.map { e.date >= $0 } ?? true
+        case .none: return true
+        }
+    }
+
+    static func countryName(_ code: String) -> String { Locale.current.localizedString(forRegionCode: code) ?? code }
+    /// Recherche sans tenir compte des accents ni des majuscules.
+    static func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+    static func searchText(_ e: FeedEvent) -> String {
+        fold([e.productLabel, e.productId, e.projectName, e.appUserId, e.purchaseId, e.storeName, e.title, e.badge.label,
+              e.amountText, e.country, e.country.map(countryName)].compactMap { $0 }.joined(separator: " "))
     }
 }
 
@@ -617,47 +795,21 @@ private struct MutedProjectsView: View {
 struct TransactionDetailView: View {
     let e: FeedEvent
     @EnvironmentObject var store: Store
+    @State private var showClient = false
+    @State private var copied = false
 
     var body: some View {
         let project = store.overview?.projects.first { $0.projectId == e.projectId }
         ScrollView {
             VStack(spacing: 16) {
                 header(project)
+                if let user = e.appUserId { client(user) }
                 section {
-                    row("square.dashed", "Produit", e.productLabel ?? "—", stacked: (e.productLabel ?? "").count > 22)
+                    row("calendar.badge.clock", "Date", dateText)
                     divider
-                    row("dollarsign.circle", "Revenu", e.amountText ?? (e.badge.free ? String(localized: "Gratuit") : "—"))
-                    if let user = e.appUserId {
-                        divider
-                        NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) {
-                            HStack(spacing: 14) {
-                                icon("person")
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text("Client").font(MMFont.system(16))
-                                    Text(masked(user)).font(MMFont.system(14)).foregroundStyle(MMColor.ink3).lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(MMColor.ink3)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 13).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                section {
-                    row("calendar", "Date", e.date.mmFormatted(.dateTime.day().month(.wide).year().hour().minute()) + (AppPrefs.utc ? " UTC" : ""))
-                    divider
-                    row("globe.europe.africa", "Pays", e.country.map { "\(flagEmoji($0)) \(GlobeData.name($0))" } ?? String(localized: "Inconnu"))
+                    row("globe.europe.africa.fill", "Pays", e.country.map { GlobeData.name($0) } ?? String(localized: "Inconnu"))
                     divider
                     row("storefront", "Boutique", e.storeName ?? "—")
-                    divider
-                    HStack(spacing: 14) {
-                        icon("tag")
-                        Text("Type").font(MMFont.system(16))
-                        Spacer()
-                        TransactionBadge(kind: e.badge)
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 13)
                     if let exp = e.expiresAt {
                         divider
                         row("clock.arrow.circlepath", exp > Date().timeIntervalSince1970 * 1000 ? "Expire le" : "Expiré le",
@@ -670,52 +822,214 @@ struct TransactionDetailView: View {
                     if e.isSandbox == true { divider; row("hammer", "Environnement", String(localized: "Test (sandbox)")) }
                 }
                 section {
-                    row("number", "Transaction", e.purchaseId ?? e.id, stacked: true, mono: true)
+                    row("number.circle", "Transaction", e.purchaseId ?? e.id, mono: true)
                     divider
                     row("square.grid.3x3", "Projet", e.projectName ?? project?.name ?? "—")
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 40)
+            .padding(.horizontal, 12).padding(.bottom, 110)
         }
         .scrollIndicators(.hidden)
-        .background(alignment: .top) { flagGlow.ignoresSafeArea() }
+        .background {
+            ZStack(alignment: .top) { MMColor.bg; FlagGlow(country: e.country ?? "").equatable() }.ignoresSafeArea()
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    UIPasteboard.general.string = e.purchaseId ?? e.id
+                    withAnimation(.snappy) { copied = true }
+                    Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation(.snappy) { copied = false } }
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace))
+                }
+                .tint(MMColor.ink)
+                .accessibilityLabel(Text("Copier le numéro de transaction"))
+                .sensoryFeedback(.success, trigger: copied) { _, now in now }
+            }
+        }
         .mmPage()
     }
 
     // MARK: En-tête
 
+    /// Sous le logo : abonnement, identifiant du produit, montant puis badge.
     private func header(_ project: ProjectSummary?) -> some View {
-        ZStack(alignment: .bottomTrailing) {
+        VStack(spacing: 8) {
             Group {
-                if let project { ProjectIcon(project: project, size: 110) }
-                else { RoundedRectangle(cornerRadius: 26, style: .continuous).fill(MMColor.fg(0.1)).frame(width: 110, height: 110) }
+                if let project { ProjectIcon(project: project, size: 96) }
+                else { RoundedRectangle(cornerRadius: 23, style: .continuous).fill(MMColor.fg(0.1)).frame(width: 96, height: 96) }
             }
-            Text(flagEmoji(e.country ?? "")).font(.system(size: 44)).offset(x: 14, y: 10)
+            .overlay(alignment: .bottomTrailing) {
+                if let cc = e.country { FlagChip(country: cc, width: 44).rotationEffect(.degrees(2)).offset(x: 5, y: 3) }
+            }
+            .padding(.bottom, 12)
+            Text(planName).font(MMFont.system(21, .semibold)).foregroundStyle(MMColor.ink)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+            if let id = productCaption {
+                Text(id).font(MMFont.system(15)).foregroundStyle(MMColor.ink3).lineLimit(1).truncationMode(.middle)
+            }
+            if let amount = e.amountText ?? (e.badge.free ? String(localized: "Gratuit") : nil) {
+                Text(amount).font(MMFont.system(23, .semibold))
+                    .foregroundStyle(e.isNegative ? MMColor.red : MMColor.ink2)
+            }
+            TransactionBadge(kind: e.badge, size: 14, symbol: e.badgeSymbol).padding(.top, 2)
         }
-        .padding(.top, 24).padding(.bottom, 12)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 14)
     }
 
-    /// Halo aux couleurs du drapeau : l'emoji agrandi et très flouté, comme RevenueCat.
-    private var flagGlow: some View { FlagGlow(country: e.country ?? "").equatable() }
+    /// Nom lisible de l'abonnement ; sans nom connu, sa durée.
+    private var planName: String {
+        if let n = e.productName, !n.isEmpty { return n }
+        if e.type == "NON_RENEWING_PURCHASE" { return String(localized: "Achat unique") }
+        if let m = e.periodMonths, m > 0 {
+            if m < 1 { return String(localized: "Hebdomadaire") }
+            if m == 1 { return String(localized: "Mensuel") }
+            if m == 12 { return String(localized: "Annuel") }
+        }
+        return e.productId ?? e.projectName ?? e.title
+    }
+
+    private var productCaption: String? {
+        guard let id = e.productId, id != planName, !id.hasPrefix("price_"), !id.hasPrefix("prod_") else { return nil }
+        return id
+    }
+
+    private var dateText: String {
+        let cal = Calendar.current
+        let hour = e.date.mmFormatted(.dateTime.hour().minute()) + (AppPrefs.utc ? " UTC" : "")
+        if !AppPrefs.utc {
+            if cal.isDateInToday(e.date) { return String(localized: "Aujourd'hui à \(hour)") }
+            if cal.isDateInYesterday(e.date) { return String(localized: "Hier à \(hour)") }
+        }
+        return e.date.mmFormatted(.dateTime.day().month(.abbreviated).year().hour().minute()) + (AppPrefs.utc ? " UTC" : "")
+    }
+
+    private func client(_ user: String) -> some View {
+        section {
+            HStack(spacing: 4) {
+                NavigationLink(value: CustomerRoute(projectId: e.projectId, appUserId: user)) {
+                    HStack(spacing: 14) {
+                        icon("person")
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Client").font(MMFont.system(16))
+                            Text(showClient ? user : masked(user)).font(MMFont.system(14)).foregroundStyle(MMColor.ink3)
+                                .lineLimit(1).truncationMode(.middle).contentTransition(.opacity)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(MMColor.ink3)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { withAnimation(.snappy) { showClient.toggle() } } label: {
+                    Image(systemName: showClient ? "eye.slash.fill" : "eye.fill").font(.system(size: 16)).foregroundStyle(MMColor.ink2)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Afficher le client"))
+            }
+            .padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 11)
+        }
+    }
 }
 
-/// Vue à part et Equatable : le gros flou n'est redessiné que si le pays change,
+/// Drapeau rectangulaire (l'emoji ondulé est rogné) cerclé de sombre.
+struct FlagChip: View {
+    let country: String
+    let width: CGFloat
+    var body: some View {
+        Text(flagEmoji(country)).font(.system(size: width * 1.25)).fixedSize()
+            .frame(width: width, height: width * 0.72)
+            .clipShape(RoundedRectangle(cornerRadius: width * 0.08, style: .continuous))
+            .padding(width * 0.07)
+            .background(MMColor.bg.opacity(0.85), in: RoundedRectangle(cornerRadius: width * 0.14, style: .continuous))
+    }
+}
+
+/// Fond aux couleurs du drapeau. Vue à part et Equatable : le gros flou n'est redessiné que si le pays change,
 /// pas à chaque publication du Store qui invalide la fiche.
 private struct FlagGlow: View, Equatable {
     let country: String
     var body: some View {
-        Text(flagEmoji(country))
-            .font(.system(size: 260))
-            .scaleEffect(x: 2.6, y: 1.4)
-            .blur(radius: 60)
-            .opacity(0.55)
-            .frame(height: 380)
-            .frame(maxWidth: .infinity)
-            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-            .drawingGroup()
-            .allowsHitTesting(false)
+        if let image = FlagPalette.image(country) {
+            Image(uiImage: image).resizable().interpolation(.high)
+                .frame(maxWidth: .infinity).frame(height: 440)
+                .scaleEffect(x: 1.25, y: 1.3)
+                .blur(radius: 40)
+                .frame(height: 430).clipped()
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.3),
+                                             .init(color: .black.opacity(0.35), location: 0.68), .init(color: .clear, location: 0.95)],
+                                     startPoint: .top, endPoint: .bottom))
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// Réduit un drapeau à une grille de ses couleurs franches. Flouter l'emoji entier mélange ses couleurs
+/// (le Royaume-Uni devenait mauve) : ici chaque case garde la couleur dominante de sa zone.
+@MainActor private enum FlagPalette {
+    private static var cache: [String: UIImage] = [:]
+    private static let cols = 5, rows = 3
+
+    static func image(_ country: String) -> UIImage? {
+        guard country.count == 2 else { return nil }
+        if let hit = cache[country] { return hit }
+        let side = 96
+        var px = [UInt8](repeating: 0, count: side * side * 4)
+        let space = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue
+        let drawn = px.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: space, bitmapInfo: info) else { return false }
+            ctx.translateBy(x: 0, y: CGFloat(side)); ctx.scaleBy(x: 1, y: -1)
+            UIGraphicsPushContext(ctx)
+            (flagEmoji(country) as NSString).draw(at: CGPoint(x: 8, y: 4), withAttributes: [.font: UIFont.systemFont(ofSize: 72)])
+            UIGraphicsPopContext()
+            return true
+        }
+        guard drawn else { return nil }
+        // Cadre opaque du drapeau.
+        var x0 = side, x1 = -1, y0 = side, y1 = -1
+        for y in 0..<side { for x in 0..<side where px[(y * side + x) * 4 + 3] > 240 {
+            x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+        } }
+        guard x1 > x0 + cols, y1 > y0 + rows else { return nil }
+        var out = [UInt8]()
+        for r in 0..<rows { for c in 0..<cols {
+            let ax = x0 + (x1 - x0) * c / cols, bx = x0 + (x1 - x0) * (c + 1) / cols
+            let ay = y0 + (y1 - y0) * r / rows, by = y0 + (y1 - y0) * (r + 1) / rows
+            // Cases de teinte (0…11), puis 12 = clair, 13 = noir.
+            var n = [Double](repeating: 0, count: 14), sum = [SIMD3<Double>](repeating: .zero, count: 14), count = 0.0
+            for y in ay..<max(by, ay + 1) { for x in ax..<max(bx, ax + 1) {
+                let k = (y * side + x) * 4
+                guard px[k + 3] > 240 else { continue }
+                let v = SIMD3(Double(px[k]), Double(px[k + 1]), Double(px[k + 2])) / 255
+                let hi = v.max(), lo = v.min(), d = hi - lo
+                var b = 12
+                if hi < 0.2 { b = 13 } else if d / hi > 0.4 {
+                    let h = hi == v.x ? (v.y - v.z) / d : hi == v.y ? 2 + (v.z - v.x) / d : 4 + (v.x - v.y) / d
+                    b = Int(((h + 6.25).truncatingRemainder(dividingBy: 6)) * 2) % 12
+                }
+                n[b] += 1; sum[b] += v; count += 1
+            } }
+            guard count > 0 else { out += [0, 0, 0, 0]; continue }
+            let hue = (0..<12).max { n[$0] < n[$1] }!
+            let pick = n[hue] > count * 0.25 ? hue : n[13] > n[12] ? 13 : 12
+            var v = sum[pick] / max(n[pick], 1)
+            // Couleur plus franche ; le blanc reste discret pour ne pas griser la page.
+            if pick < 12 { let m = v.max(), l = v.min(); v = (v - SIMD3(repeating: l * 0.8)) * (m / max(m - l * 0.8, 0.01)) }
+            let a = pick < 12 ? 0.58 : pick == 12 ? 0.3 : 0.5
+            out += [v.x, v.y, v.z].map { UInt8(max(0, min(1, $0)) * a * 255) } + [UInt8(a * 255)]
+        } }
+        let cg = out.withUnsafeMutableBytes { buf in
+            CGContext(data: buf.baseAddress, width: cols, height: rows, bitsPerComponent: 8, bytesPerRow: cols * 4, space: space, bitmapInfo: info)?.makeImage()
+        }
+        guard let cg else { return nil }
+        let image = UIImage(cgImage: cg)
+        cache[country] = image
+        return image
     }
 }
 
@@ -724,13 +1038,14 @@ extension TransactionDetailView {
 
     private func section<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         VStack(spacing: 0, content: c)
-            .background(MMColor.fg(0.07), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(MMColor.fg(0.11), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .background(MMColor.bg, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
-    private var divider: some View { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 56) }
+    private var divider: some View { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 58).padding(.trailing, 18) }
 
     private func icon(_ s: String) -> some View {
-        Image(systemName: s).font(.system(size: 18)).foregroundStyle(Color(red: 0.55, green: 0.6, blue: 1)).frame(width: 26)
+        Image(systemName: s).font(.system(size: 18)).foregroundStyle(Color(red: 0.48, green: 0.57, blue: 1)).frame(width: 26)
     }
 
     private func row(_ symbol: String, _ title: LocalizedStringResource, _ value: String, stacked: Bool = false, mono: Bool = false) -> some View {
@@ -746,10 +1061,10 @@ extension TransactionDetailView {
             } else {
                 Text(title).font(MMFont.system(16))
                 Spacer(minLength: 12)
-                Text(value).font(MMFont.system(15)).foregroundStyle(MMColor.ink2).lineLimit(1).truncationMode(.middle)
+                Text(value).font(mono ? .system(size: 15, design: .monospaced) : MMFont.system(16)).foregroundStyle(MMColor.ink2).lineLimit(1).truncationMode(.middle)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 13)
+        .padding(.horizontal, 18).padding(.vertical, 15)
     }
 
     private func masked(_ id: String) -> String {
@@ -995,6 +1310,8 @@ extension FeedEvent {
         }
     }
 
+    /// Symbole du badge plein : un simple « + » pour un nouvel achat.
+    var badgeSymbol: String { ["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE"].contains(type) && isTrial != true ? "plus.circle" : timelineSymbol }
     var timelineSymbol: String {
         switch type {
         case "INITIAL_PURCHASE", "NON_RENEWING_PURCHASE": return "cart.fill.badge.plus"

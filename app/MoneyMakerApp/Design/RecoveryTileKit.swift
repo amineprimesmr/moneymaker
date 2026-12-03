@@ -261,18 +261,24 @@ struct RecoveryTileHeader: View {
     let symbol: String
     let title: String
     var size: CGFloat = 15
+    /// Précision discrète après le titre, ex. « (28 jours) ».
+    var period: String? = nil
 
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: symbol)
                 .font(V2Font.system(size: size + 2, weight: .semibold))
                 .foregroundStyle(RecoveryTileTheme.icon)
-            Text(title)
-                .font(V2Font.system(size: size, weight: .regular))
-                .foregroundStyle(RecoveryTileTheme.title)
+            label
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(period == nil ? 0.8 : 0.65)
         }
+    }
+
+    private var label: Text {
+        let t = Text(title).font(V2Font.system(size: size, weight: .regular)).foregroundStyle(RecoveryTileTheme.title)
+        guard let period else { return t }
+        return t + Text(" \(period)").font(V2Font.system(size: size - 3, weight: .regular)).foregroundStyle(MMColor.ink3)
     }
 }
 
@@ -891,6 +897,7 @@ struct RecoveryBarsTile: View {
 struct RecoveryWideTile<Chart: View>: View {
     let symbol: String
     let title: String
+    var period: String? = nil
     let value: String
     let footerLead: String
     let footerStrong: String
@@ -903,7 +910,7 @@ struct RecoveryWideTile<Chart: View>: View {
         RecoveryTileSurface(dotsAnchor: dotsAnchor, dotsReach: 0.7) {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecoveryTileHeader(symbol: symbol, title: title)
+                    RecoveryTileHeader(symbol: symbol, title: title, period: period)
                     Text(value).mmNumeric()
                         .font(V2Font.system(size: 24, weight: .medium))
                         .foregroundStyle(RecoveryTileTheme.value)

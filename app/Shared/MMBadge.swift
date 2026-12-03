@@ -41,12 +41,17 @@ extension FeedEvent {
 struct TransactionBadge: View {
     let kind: FeedEvent.Badge
     var size: CGFloat = 10.5
+    /// Avec un symbole : badge plein, texte sombre (page Transactions).
+    var symbol: String? = nil
     var body: some View {
-        Text(kind.label)
-            .font(.system(size: size, weight: .bold)).tracking(size * 0.076)
-            .foregroundStyle(kind.color)
-            .padding(.horizontal, size * 0.86).padding(.vertical, size * 0.38)
-            .background(kind.color.opacity(0.16), in: Capsule())
-            .lineLimit(1).fixedSize()
+        HStack(spacing: size * 0.3) {
+            if let symbol { Image(systemName: symbol).font(.system(size: size, weight: .bold)) }
+            Text(kind.label)
+                .font(.system(size: size, weight: .bold)).tracking(size * (symbol == nil ? 0.076 : 0.03))
+        }
+        .foregroundStyle(symbol == nil ? kind.color : .black)
+        .padding(.horizontal, size * (symbol == nil ? 0.86 : 0.6)).padding(.vertical, size * 0.38)
+        .background(kind.color.opacity(symbol == nil ? 0.16 : 1), in: Capsule())
+        .lineLimit(1).fixedSize()
     }
 }

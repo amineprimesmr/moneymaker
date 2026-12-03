@@ -26,12 +26,21 @@ enum HomeMetric: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .today: String(localized: "Aujourd'hui")
         case .mrr: "MRR"
-        case .revenue: o.periodStart != nil ? String(localized: "Revenu de \(CalendarMonth.name)") : String(localized: "Revenu \(o.periodDays) j")
+        case .revenue: String(localized: "Revenu")
         case .subscriptions: String(localized: "Abonnés actifs")
         case .paying: String(localized: "Utilisateurs payants")
         case .trials: String(localized: "Essais en cours")
         case .downloads: String(localized: "Téléchargements")
         case .newCustomers: String(localized: "Nouveaux clients")
+        }
+    }
+
+    /// Période couverte par le chiffre de la carte d'Accueil : « (28 jours) » ou « (décembre) ».
+    func period(_ o: Overview) -> String? {
+        switch self {
+        case .revenue, .downloads:
+            o.periodStart != nil ? "(\(CalendarMonth.name))" : String(localized: "(\(o.periodDays) jours)")
+        default: nil
         }
     }
 
@@ -1039,36 +1048,36 @@ struct HomeTile: View, Equatable {
             let h = today?.hourly ?? []
             let perHour = h.enumerated().map { i, v in Double(v - (i > 0 ? h[i - 1] : 0)) }
             let buckets = stride(from: 0, to: perHour.count, by: 3).map { perHour[$0..<min($0 + 3, perHour.count)].reduce(0, +) }
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: value,
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: value,
                              footerLead: String(localized: "Ventes"), footerStrong: String(localized: "\(today?.transactions ?? 0) aujourd'hui")) {
                 RecoveryVioletLine(values: h.map(Double.init), money: true)
             }
         case .mrr:
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: o.mrrMicros.money(o.currency, compact: true),
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: o.mrrMicros.money(o.currency, compact: true),
                              footerLead: "ARR", footerStrong: (o.mrrMicros * 12).money(o.currency, compact: true), dotsAnchor: .bottomTrailing) {
                 RecoveryVioletLine(values: mrr ?? [], money: true).id(mrr == nil)
             }
         case .revenue:
             let daily = dailySeries(o.mergedRevenueByDay, days: 14).map(\.value)
             let yesterday = daily.dropLast().last ?? 0
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: o.shownRevenueMicros.money(o.currency, compact: true),
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: o.shownRevenueMicros.money(o.currency, compact: true),
                              footerLead: String(localized: "Hier"), footerStrong: Int(yesterday * 1e6).money(o.currency, compact: true), dotsAnchor: .topTrailing) {
                 RecoveryVioletLine(values: daily, money: true)
             }
         case .subscriptions:
             let paying = max(o.payingCustomers ?? o.activeSubscriptions, 1)
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: o.activeSubscriptions.formatted(),
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: o.activeSubscriptions.formatted(),
                              footerLead: String(localized: "Sur"), footerStrong: String(localized: "\(paying) clients payants"), dotsAnchor: .bottomTrailing) {
                 RecoverySliderTrack(fraction: min(Double(o.activeSubscriptions) / Double(paying), 1)).frame(height: 18)
             }
         case .paying:
             // Pas d'historique du nombre de payants : la courbe montre les paiements des 30 derniers jours.
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: value, footerLead: "", footerStrong: "") {
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: value, footerLead: "", footerStrong: "") {
                 RecoveryVioletLine(values: dailySeries(o.mergedRevenueByDay, days: 30).map(\.value))
             }
         default:
             // Même taille que les grandes cartes.
-            RecoveryWideTile(symbol: metric.symbol, title: title, value: value, footerLead: "", footerStrong: "",
+            RecoveryWideTile(symbol: metric.symbol, title: title, period: metric.period(o), value: value, footerLead: "", footerStrong: "",
                              note: metric == .downloads && o.downloads == nil ? HomeMetric.downloadsPending : nil) {
                 RecoverySliderTrack(fraction: metric.ratio(o)).frame(height: 18)
             }
