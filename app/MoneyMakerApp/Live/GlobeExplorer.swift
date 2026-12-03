@@ -58,6 +58,8 @@ final class GlobeExplorerCamera {
     var vSpin = 0.0, vTilt = 0.0, vScale = 0.0
     var targetSpin: Double?, targetTilt: Double?
     var targetScale = GlobeExplorerCamera.home
+    /// Centre de la planète dans la page : suit en douceur l'espace laissé libre par la fiche.
+    var offsetY: Double?, vOffset = 0.0, targetOffset = 0.0
     var dragging = false, pinching = false
     var cruise = true
     var lastTick = Date()
@@ -67,7 +69,7 @@ final class GlobeExplorerCamera {
     static let minScale = 0.65, maxScale = 4.0
     static let tiltLimit = 1.3
 
-    var camera: GlobeCamera { GlobeCamera(spin: spin, tilt: tilt, scale: scale) }
+    var camera: GlobeCamera { GlobeCamera(spin: spin, tilt: tilt, scale: scale, offsetY: offsetY ?? targetOffset) }
 
     /// Ressort critique (ω ≈ 8) : arrive vite, sans rebond ni à‑coup.
     private func spring(_ x: inout Double, _ v: inout Double, to t: Double, dt: Double, k: Double = 64) {
@@ -80,6 +82,7 @@ final class GlobeExplorerCamera {
         let dt = min(1.0 / 30, max(0, now.timeIntervalSince(lastTick)))
         lastTick = now
         guard dt > 0 else { return }
+        if var o = offsetY { spring(&o, &vOffset, to: targetOffset, dt: dt); offsetY = o } else { offsetY = targetOffset }
         if !pinching { spring(&scale, &vScale, to: targetScale, dt: dt, k: 90) }
         guard !dragging else { return }
         if let ts = targetSpin, let tt = targetTilt {
@@ -156,10 +159,17 @@ struct GlobeExplorer: View {
         let total = max(spots.reduce(0) { $0 + $1.value }, 0.0001)
 
         GeometryReader { geo in
-            globe(spots: spots)
-                .offset(y: selected == nil ? 0 : -geo.size.height * (expanded ? 0.24 : 0.1))
-                .animation(.spring(response: 0.55, dampingFraction: 0.86), value: selected)
-                .animation(.spring(response: 0.55, dampingFraction: 0.86), value: expanded)
+            // La Canvas couvre tout l'écran, sous les commandes : elle coupe tout ce qui dépasse de son cadre,
+            // donc une Canvas limitée à l'espace libre tranchait la planète dès qu'on zoomait.
+            // Seul le centre de la planète se cale sur l'espace libre.
+            let ins = geo.safeAreaInsets
+            let full = CGSize(width: geo.size.width, height: geo.size.height + ins.top + ins.bottom)
+            globe(spots: spots, offsetY: ins.top + geo.size.height / 2 - full.height / 2)
+                .overlay(alignment: .top) { scrim(.top, height: ins.top + 30) }
+                .overlay(alignment: .bottom) { scrim(.bottom, height: 120) }
+                .frame(width: full.width, height: full.height)
+                .offset(y: -ins.top)
+                .transaction { $0.animation = nil }
         }
         // Les commandes vivent dans les marges sûres : elles ne se chevauchent plus entre elles,
         // ni avec l'île dynamique, et la planète reste centrée dans l'espace libre entre les deux.
@@ -172,9 +182,8 @@ struct GlobeExplorer: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .trailing, spacing: 12) {
-                zoomControls
-                    .opacity(selected == nil ? 1 : 0)
-                    .allowsHitTesting(selected == nil)
+                // Retirés (pas seulement invisibles) : sinon ils gardent leur place au-dessus de la fiche.
+                if selected == nil { zoomControls.transition(.opacity) }
                 bottom(spots: spots, total: total, maxHeight: pageHeight * 0.6)
                     .frame(maxWidth: .infinity)
             }
@@ -207,10 +216,19 @@ struct GlobeExplorer: View {
 
     // MARK: Planète
 
-    private func globe(spots: [GlobeSpot]) -> some View {
+    /// Fondu sous les commandes, pour qu'elles restent lisibles quand la planète passe dessous.
+    private func scrim(_ edge: UnitPoint, height: CGFloat) -> some View {
+        LinearGradient(colors: [MMColor.bg.opacity(0.85), MMColor.bg.opacity(0)],
+                       startPoint: edge, endPoint: edge == .top ? .bottom : .top)
+            .frame(height: height)
+            .allowsHitTesting(false)
+    }
+
+    private func globe(spots: [GlobeSpot], offsetY: CGFloat) -> some View {
         let live = visible && scenePhase == .active
         return TimelineView(.animation(minimumInterval: fast ? nil : 1.0 / 60, paused: !live)) { tl in
             Canvas(rendersAsynchronously: true) { ctx, size in
+                cam.targetOffset = offsetY
                 draw(&ctx, size: size, now: tl.date, spots: spots)
             }
         }
@@ -229,7 +247,7 @@ struct GlobeExplorer: View {
         cam.advance(to: now, reduceMotion: reduceMotion)
         let c = cam.camera
         let r = GlobeRender.radius(size, c)
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let center = CGPoint(x: size.width / 2, y: size.height / 2 + c.offsetY)
 
         // Halo d'atmosphère dessiné dans la Canvas : il suit le zoom sans recalcul de vue.
         let halo = r * 1.28

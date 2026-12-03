@@ -171,7 +171,11 @@ struct GlobeView: View {
 // MARK: - Rendu partagé (Accueil et page Planète)
 
 /// Caméra de la planète : rotation autour des pôles, inclinaison, et zoom (1 = taille de base).
-struct GlobeCamera { var spin: Double; var tilt: Double; var scale: Double = 1 }
+struct GlobeCamera {
+    var spin: Double; var tilt: Double; var scale: Double = 1
+    /// Décalage vertical du centre de la planète par rapport au milieu de la Canvas.
+    var offsetY: Double = 0
+}
 struct GlobeProjected { let point: CGPoint; let z: Double }
 
 enum GlobeRender {
@@ -181,7 +185,7 @@ enum GlobeRender {
 
     static func project(cam: GlobeCamera, _ v: GeoPoint, size: CGSize, lift: Double = 1) -> GlobeProjected? {
         let r = radius(size, cam)
-        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let c = CGPoint(x: size.width / 2, y: size.height / 2 + cam.offsetY)
         // Rotation autour de Y (spin) puis de X (tilt).
         let cs = cos(cam.spin), sn = sin(cam.spin)
         let x1 = v.x * cs - v.z * sn, z1 = v.x * sn + v.z * cs
@@ -193,7 +197,7 @@ enum GlobeRender {
     static func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date, spots: [GlobeSpot], heat: [Double],
                      cam: GlobeCamera, highlight: String?) {
         let r = radius(size, cam)
-        let c = CGPoint(x: size.width / 2, y: size.height / 2)
+        let c = CGPoint(x: size.width / 2, y: size.height / 2 + cam.offsetY)
 
         // Disque sombre : la planète se détache de la lueur d'atmosphère posée derrière.
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
