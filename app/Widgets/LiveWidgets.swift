@@ -271,8 +271,6 @@ struct FeedWidgetView: View {
         if !entry.signedIn { SignedOutView() } else {
             let rows = Array(entry.events.prefix(family == .systemLarge ? 7 : 3))
             VStack(alignment: .leading, spacing: 0) {
-                WHeader(trailing: entry.today.map { $0.shownMicros.money($0.currency, compact: true) }, live: true)
-                    .padding(.bottom, 4)
                 if rows.isEmpty {
                     Spacer()
                     Text("Ta prochaine vente apparaîtra ici.").font(MMFont.system(13)).foregroundStyle(MMColor.ink3).frame(maxWidth: .infinity)
@@ -298,20 +296,17 @@ struct FeedRow: View {
             WBizIcon(data: icon, name: e.projectName, size: 26)
             VStack(alignment: .leading, spacing: 3) {
                 Text(e.title).font(MMFont.system(13, .medium)).foregroundStyle(negative ? MMColor.red : MMColor.ink).lineLimit(1)
-                HStack(spacing: 5) {
+                HStack(spacing: 7) {
                     TransactionBadge(kind: e.badge, size: 9)
-                    if let c = e.country { Text(flagEmoji(c)).font(.system(size: 11)) }
+                    if let a = e.amountText {
+                        Text((e.isRevenue ? "+" : "") + a).font(MMFont.number(15, .regular)).foregroundStyle(negative ? MMColor.red : MMColor.ink)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 }
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
-                if let a = e.amountText {
-                    Text((e.isRevenue ? "+" : "") + a).font(MMFont.number(15, .regular)).foregroundStyle(negative ? MMColor.red : MMColor.ink)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                }
-                WAgo(date: e.date).font(MMFont.system(11)).foregroundStyle(MMColor.ink3).monospacedDigit().lineLimit(1)
-                    .multilineTextAlignment(.trailing).frame(maxWidth: 90, alignment: .trailing)
-            }
+            WAgo(date: e.date).font(MMFont.system(11)).foregroundStyle(MMColor.ink3).monospacedDigit().lineLimit(1)
+                .multilineTextAlignment(.trailing).frame(maxWidth: 90, alignment: .trailing)
         }
     }
 }
@@ -322,7 +317,7 @@ struct MoneyMakerFeedWidget: Widget {
     static func configuration(kind: String, families: [WidgetFamily]) -> some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: FeedProvider()) { entry in
             FeedWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetBackdrop(date: entry.date) }
+                .containerBackground(for: .widget) { WidgetBackdrop(dots: .topLeading, date: entry.date, darker: true) }
                 .widgetURL(URL(string: "moneymaker://feed"))
         }
         .configurationDisplayName("Ventes en direct")

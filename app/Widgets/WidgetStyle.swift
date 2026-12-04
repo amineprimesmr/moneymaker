@@ -34,9 +34,11 @@ struct WidgetBackdrop: View {
     var dots: UnitPoint? = .topTrailing
     var reach: CGFloat = 0.62
     var date: Date? = nil
+    /// Noir pur en thème sombre.
+    var darker = false
     var body: some View {
         ZStack {
-            LinearGradient(colors: [MMColor.dynHex(light: 0xFFFFFF, dark: 0x0A0A0B), MMColor.dynHex(light: 0xEBEBF0, dark: 0x000000)],
+            LinearGradient(colors: [MMColor.dynHex(light: 0xFFFFFF, dark: darker ? 0x000000 : 0x0A0A0B), MMColor.dynHex(light: 0xEBEBF0, dark: 0x000000)],
                            startPoint: .top, endPoint: .bottom)
             if let dots {
                 let seed = date.map { Int($0.timeIntervalSince1970 / 300) } ?? 0
