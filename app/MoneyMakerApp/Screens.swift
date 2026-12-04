@@ -172,6 +172,13 @@ struct RootTabView: View {
         .init(tag: 3, title: String(localized: "Classement"), icon: "trophy.fill"),
     ]
     @State private var showSettings = false
+    @Environment(\.requestReview) private var requestReview
+
+    /// Demande de note après une vente vue, jamais par-dessus le tutoriel ou une autre fenêtre.
+    private func askReviewIfHappy(_ happy: Bool) {
+        guard phase == .active, !prompt.isPresented, !showSettings, tutorial.scene == nil, ReviewPrompt.shouldAsk(happy: happy) else { return }
+        Task { try? await Task.sleep(for: .seconds(2)); requestReview() }
+    }
 
     var body: some View {
         shell
@@ -180,7 +187,7 @@ struct RootTabView: View {
             tutorial.isAvailable = MMAdaptive.allowsTutorial(in: size)
             if size.width >= MMAdaptive.sidebarMinWidth { menuOpen = false }
         }
-        .task { LaunchSync.runOnce(store) }
+        .task { LaunchSync.runOnce(store); ReviewPrompt.noteActiveDay() }
         .fullScreenCover(isPresented: $showSettings) { LiveSettingsView().mmCoverColumn() }
         // Le tutoriel passe avant la demande de notifications : rien ne s'ouvre par-dessus.
         .task {
@@ -195,8 +202,9 @@ struct RootTabView: View {
         .sheet(isPresented: $prompt.isPresented) {
             NotificationPermissionView { prompt.enable() } secondaryAction: { prompt.later() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .mmLiveEvent)) { _ in Task { await store.refreshLive() } }
-        .onChange(of: phase) { _, p in if p == .active { Task { await store.refreshLive() } } }
+        .onReceive(NotificationCenter.default.publisher(for: .mmLiveEvent)) { _ in Task { await store.refreshLive(); askReviewIfHappy(true) } }
+        .onChange(of: phase) { _, p in if p == .active { ReviewPrompt.noteActiveDay(); Task { await store.refreshLive() } } }
+        .onChange(of: store.today?.sales) { _, n in askReviewIfHappy((n ?? 0) > 0) }
         .onChange(of: router.pending) { _, d in route(d) }
         .onAppear {
             route(router.pending)

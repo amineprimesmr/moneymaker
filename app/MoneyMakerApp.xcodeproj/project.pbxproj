@@ -46,6 +46,7 @@
 		5CA82626A3FF207ADDD843A5 /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085353DA18F77BB99F763AD1 /* OnboardingTests.swift */; };
 		5CEDC2CFC73F062E994B9B48 /* MMLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFAFE3D0A229F2840FBD4E6A /* MMLive.swift */; };
 		61170279A414431D3574F060 /* WidgetShotsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 396EF7084D644B385DD90578 /* WidgetShotsApp.swift */; };
+		61FE30E36DBA74243B70A1FE /* ReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80DF3196A70332F53B7E769 /* ReviewPrompt.swift */; };
 		6AEB914EAE0C6F91F7B661D2 /* levelup.caf in Resources */ = {isa = PBXBuildFile; fileRef = D388B48B0EC4821BE9AE43EB /* levelup.caf */; };
 		6C437D9CEE116445C4FB19A9 /* MoneyMakerWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7462A45DA2C0BCD45AD96986 /* MoneyMakerWidgets.swift */; };
 		6E04EFD6765C42E990CB5AAE /* MoneyMakerNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C994C58B2A71278ACA42FB43 /* MoneyMakerNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -194,6 +195,7 @@
 		B07F7A04E06DA4EA8BE3552E /* ProPaywall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywall.swift; sourceTree = "<group>"; };
 		B4D0A47CF847D152078B53C9 /* WidgetIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetIcons.swift; sourceTree = "<group>"; };
 		B57142CA682EBBA72099EEB2 /* HomeTutorial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTutorial.swift; sourceTree = "<group>"; };
+		B80DF3196A70332F53B7E769 /* ReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompt.swift; sourceTree = "<group>"; };
 		BBA09701125F0A0CDA5831EE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C21C1B609F5745CA0CD1EC26 /* Leaderboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Leaderboard.swift; sourceTree = "<group>"; };
 		C73C4CE142E8383DF54EED22 /* MoneyMaker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoneyMaker.entitlements; sourceTree = "<group>"; };
@@ -370,6 +372,7 @@
 				DDD82E7144DFCD2E9CEB2649 /* MMTabBar.swift */,
 				0F6E5914B597705EB1396EB8 /* PerfProbe.swift */,
 				16B16214FCB3A9318DAF972D /* RecoveryTileKit.swift */,
+				B80DF3196A70332F53B7E769 /* ReviewPrompt.swift */,
 				FCF86CF6F42EC4A1A4D15291 /* SettingsKit.swift */,
 				AD9FF9FB850F74B6132F8088 /* SideMenu.swift */,
 				0FEFF0FBF7420753D830CBF3 /* SyncBanner.swift */,
@@ -645,6 +648,7 @@
 				A23541712A449BDB19972C50 /* ProPaywall.swift in Sources */,
 				E41FCBB3965C52B9646B6A79 /* ProjectInsights.swift in Sources */,
 				BC140CFBA30DB38D7ACB9B4C /* RecoveryTileKit.swift in Sources */,
+				61FE30E36DBA74243B70A1FE /* ReviewPrompt.swift in Sources */,
 				0EFF26F53F425A37EC4BB766 /* Rewards.swift in Sources */,
 				C15F68906BCC0285C1E981AD /* Screens.swift in Sources */,
 				4F2756CDDF256A51460EEF0F /* SettingsKit.swift in Sources */,
@@ -763,7 +767,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = F2CJGJ69XU;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -1042,7 +1046,7 @@
 				CODE_SIGN_STYLE = Manual;
 				COMPILER_INDEX_STORE_ENABLE = NO;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = F2CJGJ69XU;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
