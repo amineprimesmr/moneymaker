@@ -176,9 +176,12 @@ export const insightText = {
   BILLING_FAILURES: (lang: Lang, name: string, n: number) => lang === "fr"
     ? { title: `Paiements en échec · ${name}`, body: `${n} problèmes de paiement hier : vérifie ta relance et le délai de grâce.` }
     : { title: `Failed payments · ${name}`, body: `${n} billing issues yesterday: check your dunning and grace period.` },
-  FIRST_SALE_COUNTRY: (lang: Lang, name: string, cc: string) => lang === "fr"
-    ? { title: `Première vente en ${cc} · ${name}`, body: `Nouveau pays : ${cc}. Pense à localiser ta fiche App Store.` }
-    : { title: `First sale in ${cc} · ${name}`, body: `New country: ${cc}. Consider localizing your App Store listing.` },
+  FIRST_SALE_COUNTRY: (lang: Lang, name: string, cc: string) => {
+    const country = countryName(lang, cc), f = flagOf(cc);
+    return lang === "fr"
+      ? { title: `Nouveau pays : ${country} ${f} · ${name}`, body: `Hier, un client de ce pays a payé pour la première fois. La vente elle-même t'a déjà été notifiée.` }
+      : { title: `New country: ${country} ${f} · ${name}`, body: `Yesterday a customer from this country paid for the first time. You were already notified of the sale itself.` };
+  },
 };
 
 // ── Anomalies et résumé hebdo (anomalies.ts) ────────────────────────────────
@@ -345,3 +348,9 @@ export function errorMessage(message: string, acceptLanguage?: string): string {
   return message;
 }
 
+
+/** Nom du pays en toutes lettres (« AE » → « Émirats arabes unis »). */
+export function countryName(lang: Lang, cc: string) {
+  try { return new Intl.DisplayNames([lang === "fr" ? "fr-FR" : "en-US"], { type: "region" }).of(cc.toUpperCase()) ?? cc; } catch { return cc; }
+}
+const flagOf = (cc: string) => /^[A-Z]{2}$/i.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1f1a5 + c.charCodeAt(0))) : "";

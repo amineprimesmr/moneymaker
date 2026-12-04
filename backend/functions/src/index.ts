@@ -124,10 +124,11 @@ export const downloadsSync = onSchedule({ schedule: "30 */6 * * *", timeZone: "U
   }
 });
 
-/** Baisses de ventes : gardées dans le fil du dashboard, jamais notifiées (une notification chaque matin pour une
+/** Baisses de ventes et nouveaux pays : gardés dans le fil du dashboard, jamais notifiées (une notification chaque matin pour une
  *  journée creuse, c'est du bruit). Les hausses, records et alertes de remboursement restent notifiés. */
 const quietInsight = (i: { type: string; metric?: string; direction?: string }) =>
-  i.type === "SALES_DROP" || (i.metric === "revenue" && i.direction === "down");
+  i.type === "SALES_DROP" || i.type === "FIRST_SALE_COUNTRY" || // nouveau pays : la vente a déjà été notifiée en direct, rappel du lendemain incompréhensible
+  (i.metric === "revenue" && i.direction === "down");
 
 /** Alertes intelligentes : chaque matin, la veille (jour de Paris) comparée aux jours précédents. */
 export const insightsDaily = onSchedule({ schedule: "0 7 * * *", timeZone: "Europe/Paris", timeoutSeconds: 300 }, async () => {
