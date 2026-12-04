@@ -300,8 +300,33 @@ struct HomeMetricDetail: View {
             .accessibilityLabel(Text("Retour"))
             if metric != .today { rangePicker.frame(maxWidth: 310) }
             Spacer(minLength: 0)
+            if store.allProjects.count > 1 { businessMenu }
         }
         .padding(.horizontal, 16)
+    }
+
+    /// Choix du business, comme sur les pages Planète et Transactions. Il change la sélection de l'Accueil :
+    /// toute la page (courbe, jours, chiffres, détail par business) lit ce même périmètre.
+    private var businessMenu: some View {
+        let single = store.isAll ? nil : store.selectedProject
+        return Menu {
+            Picker(selection: Binding(get: { store.isAll ? String?.none : single?.projectId },
+                                      set: { v in withAnimation(.snappy) { selected = nil; store.selectedIds = v.map { [$0] } ?? [] } })) {
+                Text("Tous les projets").tag(String?.none)
+                ForEach(store.allProjects) { p in Text(p.name).tag(String?.some(p.projectId)) }
+            } label: { EmptyView() }
+        } label: {
+            HStack(spacing: 6) {
+                if let p = single { ProjectIcon(project: p, size: 22) }
+                else if !store.isAll { Text(verbatim: "\(store.viewProjects.count)").font(MMFont.system(13, .semibold)).monospacedDigit() }
+                else { Text("Tous").font(MMFont.system(13, .medium)) }
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(MMColor.ink).padding(.horizontal, 12).frame(height: 44)
+            .mmGlass(in: Capsule(), interactive: true)
+        }
+        .accessibilityLabel(Text("Business affiché"))
+        .accessibilityValue(Text(single?.name ?? String(localized: "Tous les projets")))
     }
 
     // MARK: Période
