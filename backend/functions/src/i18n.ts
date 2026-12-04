@@ -354,3 +354,7 @@ export function countryName(lang: Lang, cc: string) {
   try { return new Intl.DisplayNames([lang === "fr" ? "fr-FR" : "en-US"], { type: "region" }).of(cc.toUpperCase()) ?? cc; } catch { return cc; }
 }
 const flagOf = (cc: string) => /^[A-Z]{2}$/i.test(cc) ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1f1a5 + c.charCodeAt(0))) : "";
+
+/** Ligne ajoutée à la notification de vente quand le client vient d'un pays jamais vu. */
+export const firstCountryLine = (lang: Lang, country: string) => lang === "fr"
+  ? `🌍 Premier client de ce pays : ${country} !` : `🌍 First customer from ${country}!`;

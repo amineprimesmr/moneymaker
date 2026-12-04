@@ -12,7 +12,7 @@ import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank } from "./i18n";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -142,7 +142,7 @@ export const isLateEvent = (e: Record<string, any>) =>
   typeof e.purchasedAt === "number" && e.type !== "REFUND" && Number(e.at ?? Date.now()) - e.purchasedAt > 2 * 3600000;
 
 /** APNs alert payload for a subscription event, au format des notifications RevenueCat. Pure — unit-tested. */
-export function eventNotification(project: Project, e: Record<string, any>, prefs: PushPrefs, todayMicros?: number, currency = "EUR", lang: Lang = "fr", tz = "Europe/Paris") {
+export function eventNotification(project: Project, e: Record<string, any>, prefs: PushPrefs, todayMicros?: number, currency = "EUR", lang: Lang = "fr", tz = "Europe/Paris", newCountry = false) {
   const isRevenue = REVENUE.has(e.type) && !e.isTrial && e.priceMicros > 0;
   const late = isRevenue && isLateEvent(e);
   const amount = e.priceMicros > 0 && !e.isTrial ? formatMoney(e.priceMicros, e.currency, lang) : "";
@@ -156,6 +156,7 @@ export function eventNotification(project: Project, e: Record<string, any>, pref
   const title = [flag(e.country), t?.title ?? EVENT_TITLES[lang][key] ?? e.type, rc?.emoji].filter(Boolean).join(" ");
   let body = t ? t.body(product, amount) : product;
   if (late) body += ` ${lateSaleLine(lang, new Date(e.purchasedAt).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US", { timeZone: tz, day: "numeric", month: "short" }))}.`;
+  if (newCountry && e.country) body += ` ${firstCountryLine(lang, countryName(lang, e.country))}`;
   const subtitle = e.isSandbox ? `${project.name} · Sandbox` : project.name;
   const loud = !late && (isRevenue || e.type === "BILLING_ISSUE" || e.type === "REFUND" || e.type === "REFUND_REQUESTED");
   return {
@@ -170,6 +171,16 @@ export function eventNotification(project: Project, e: Record<string, any>, pref
     },
     projectId: project.id, eventType: e.type, url: `moneymaker://project/${project.id}`,
   };
+}
+
+/** Première vente payée venant de ce pays pour ce business (ventes de plus d'une minute avant celle-ci). */
+async function firstSaleFromCountry(projectId: string, e: Record<string, any>): Promise<boolean> {
+  const cc = typeof e.country === "string" ? e.country.toUpperCase() : "";
+  if (!/^[A-Z]{2}$/.test(cc)) return false;
+  const at = Number(e.purchasedAt ?? e.at ?? Date.now()) - 60000;
+  const snap = await db.collection(`projects/${projectId}/transactions`).where("country", "==", cc).select("at", "isSandbox", "kind").limit(100).get().catch(() => null);
+  if (!snap) return false;
+  return !snap.docs.some(d => !d.get("isSandbox") && d.get("kind") !== "refund" && Number(d.get("at")) < at);
 }
 
 /** Adresse du logo hébergé d'un business (null s'il n'en a pas). */
@@ -381,6 +392,7 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
   const stats = { alerts: 0, widgets: 0, live: 0, failed: 0 };
   const isRevenue = REVENUE.has(e.type) || e.type === "REFUND";
   const icon = devices.length ? await projectIcon(project.id) : null;
+  const newCountry = isRevenue && e.type !== "REFUND" && !e.isSandbox && !isLateEvent(e) ? await firstSaleFromCountry(project.id, e) : false;
   const todayCache = new Map<string, Promise<Today>>();
   const today = (d: Device & { uid: string }) => {
     const k = `${d.uid}|${d.tz}|${d.currency}`;
@@ -391,7 +403,7 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
     const prefs = { ...DEFAULT_PREFS, ...d.prefs };
     const t = isRevenue && !e.isSandbox ? await today(d).catch(() => undefined) : undefined;
     const jobs: Promise<void>[] = [];
-    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, e, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris"), icon))
+    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, e, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris", newCountry), icon))
       .then(async r => { r.status === 200 ? stats.alerts++ : stats.failed++; await prune(d, "apnsToken", r); }));
     if (isRevenue && !e.isSandbox) {
       if (d.widgetPushToken) jobs.push(apnsSend(d.env, d.widgetPushToken, "widgets", { aps: { "content-changed": true } })
