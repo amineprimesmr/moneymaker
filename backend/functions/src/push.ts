@@ -12,7 +12,7 @@ import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine } from "./i18n";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, storedText } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -453,14 +453,14 @@ export async function pushRanking(project: Project, a: Record<string, any>): Pro
 }
 
 /** Alerte intelligente (plan.ts) → notification à chaque membre qui l'accepte. */
-export async function pushInsight(project: Project, i: { title: string; body: string; titleEn?: string; bodyEn?: string; type: string; good?: boolean }): Promise<number> {
+export async function pushInsight(project: Project, i: { title: string; body: string; titleEn?: string; bodyEn?: string; i18n?: Partial<Record<Lang, { title: string; body: string }>>; type: string; good?: boolean }): Promise<number> {
   const devices = await devicesFor(project.members);
   const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
   await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.insights && !(d.prefs?.mutedProjects ?? []).includes(project.id)).map(async d => {
-    const en = normLang(d.lang) === "en" && i.titleEn && i.bodyEn;
+    const t = storedText(i, normLang(d.lang));
     const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon({
-      aps: { alert: en ? { title: i.titleEn, body: i.bodyEn } : { title: i.title, body: i.body }, "thread-id": `insights-${project.id}`, "interruption-level": i.type === "WEEKLY_SUMMARY" ? "passive" : i.type === "SALES_SPIKE" || i.type === "FIRST_SALE_COUNTRY" || i.good ? "active" : "time-sensitive", category: "EVENT", sound: "default" },
+      aps: { alert: { title: t.title, body: t.body }, "thread-id": `insights-${project.id}`, "interruption-level": i.type === "WEEKLY_SUMMARY" ? "passive" : i.type === "SALES_SPIKE" || i.type === "FIRST_SALE_COUNTRY" || i.good ? "active" : "time-sensitive", category: "EVENT", sound: "default" },
       projectId: project.id, url: `moneymaker://project/${project.id}`,
     }, icon));
     if (r.status === 200) sent++;

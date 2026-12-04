@@ -409,7 +409,8 @@ struct AppIconPickerView: View {
 /// Langue de l'app : celle de l'iPhone (Auto) ou forcée. iOS lit `AppleLanguages` au lancement,
 /// le changement s'applique donc à la prochaine ouverture.
 enum AppLanguage {
-    static let options: [(String, String, String?)] = [("auto", String(localized: "Automatique"), nil), ("fr", "Français", nil), ("en", "English", nil)]
+    static let options: [(String, String, String?)] = [("auto", String(localized: "Automatique"), nil), ("fr", "Français", nil), ("en", "English", nil),
+                                                                ("es", "Español", nil), ("de", "Deutsch", nil), ("pt-BR", "Português (Brasil)", nil), ("ja", "日本語", nil)]
     static var current: String { (UserDefaults.standard.object(forKey: "mm.lang") as? String) ?? "auto" }
     static func set(_ v: String) {
         UserDefaults.standard.set(v, forKey: "mm.lang")

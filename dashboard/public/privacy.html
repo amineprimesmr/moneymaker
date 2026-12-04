@@ -12,10 +12,10 @@
 
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png"><link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="theme-color" content="#000000">
 <script>(function(){var q=new URLSearchParams(location.search).get('lang'),k='mmLang',v=null;if(q!=='fr'&&q!=='en')q=null;try{if(q)localStorage.setItem(k,q);v=localStorage.getItem(k)}catch(e){}var l=q||v||((navigator.language||'en').toLowerCase().indexOf('fr')===0?'fr':'en');document.documentElement.lang=l;document.documentElement.classList.add('l-'+l);if(l==='fr')document.title='Confidentialité · MoneyMaker'})()</script>
-<style>.i18n-fr{display:none}html.l-fr .i18n-fr{display:block}html.l-fr .i18n-en{display:none}</style>
+<style>[class^="i18n-"]{display:none}.i18n-en{display:block}html.l-fr .i18n-en,html.l-es .i18n-en,html.l-de .i18n-en,html.l-pt .i18n-en,html.l-ja .i18n-en{display:none}html.l-fr .i18n-fr,html.l-es .i18n-es,html.l-de .i18n-de,html.l-pt .i18n-pt,html.l-ja .i18n-ja{display:block}</style>
 <link rel="stylesheet" href="/app.css"></head>
 <body class="doc"><main>
-<div class="i18n-en"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=en">Privacy</a><a href="/terms?lang=en">Terms</a><a href="/support?lang=en">Help</a><a href="/legal?lang=en">Legal notice</a><a href="?lang=fr">Français</a></nav>
+<div class="i18n-en"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=en">Privacy</a><a href="/terms?lang=en">Terms</a><a href="/support?lang=en">Help</a><a href="/legal?lang=en">Legal notice</a><a href="?lang=fr">Français</a><a href="?lang=es">Español</a><a href="?lang=de">Deutsch</a><a href="?lang=pt">Português</a><a href="?lang=ja">日本語</a></nav>
 
 <h1>Privacy policy</h1>
 <p>MoneyMaker is a revenue dashboard for publishers of apps and digital products, available on the web (usemoneymaker.com) and on iPhone and iPad. This page explains what data is processed, why, and how to delete it.</p>
@@ -146,4 +146,268 @@
 <p>Accès, rectification, effacement, portabilité (export CSV dans le dashboard), opposition, et coordonnées de l'éditeur (<a href="/legal?lang=fr">mentions légales</a>) : <a href="mailto:contact@usemoneymaker.com">contact@usemoneymaker.com</a>. Tu peux aussi saisir la CNIL (cnil.fr).</p>
 
 <p class="muted" style="margin-top:48px">Dernière mise à jour : 21 novembre 2026.</p>
+</div>
+<div class="i18n-es" lang="es"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=es">Privacidad</a><a href="/terms?lang=es">Condiciones</a><a href="/support?lang=es">Ayuda</a><a href="/legal?lang=es">Aviso legal</a><a href="?lang=fr">Français</a><a href="?lang=es">Español</a><a href="?lang=de">Deutsch</a><a href="?lang=pt">Português</a><a href="?lang=ja">日本語</a></nav>
+
+<h1>Política de privacidad</h1>
+<p>MoneyMaker es un panel de ingresos para editores de apps y productos digitales, disponible en la web (usemoneymaker.com) y en iPhone y iPad. Esta página explica qué datos se tratan, por qué y cómo eliminarlos.</p>
+
+<h2>Datos que tratamos</h2>
+<ul>
+<li><b>Tu cuenta</b>: dirección de correo electrónico e identificador de inicio de sesión (Apple, Google o correo y contraseña, gestionados por Firebase Authentication). MoneyMaker nunca ve tu contraseña.</li>
+<li><b>Tus negocios</b>: nombre, configuración (productos, acceso premium, moneda) y las claves que decides conectar (cuentas de tiendas y de Stripe). Estas claves se almacenan únicamente en el servidor, la API nunca las devuelve y solo se usan para leer tus ventas.</li>
+<li><b>Las compras de tus clientes</b>: el identificador de usuario que tu app nos envía (un seudónimo), producto, precio, moneda, país de la tienda, fechas y estado de la suscripción. Para estos datos, MoneyMaker actúa como <b>encargado del tratamiento</b>: tú sigues siendo el responsable del tratamiento de tus propios usuarios.</li>
+<li><b>Ajustes financieros opcionales</b>: forma jurídica, tipos, gastos, razón social, solo si activas "Neto en el bolsillo".</li>
+<li><b>App móvil</b>: token de notificaciones (para enviarte las notificaciones de ventas que activaste), preferencias de notificaciones, zona horaria. Sin ubicación, sin contactos, sin fotos.</li>
+<li><b>Comentarios enviados desde la app</b> (menú → Enviar comentarios): tu mensaje, su tipo (idea, error, otro), el correo y el identificador de tu cuenta, la versión de la app, el modelo del dispositivo y el idioma. Se usan solo para leer y responder tus comentarios.</li>
+<li><b>Denuncias en la clasificación, códigos de regalo</b>: si denuncias una ficha o canjeas un código de regalo, registramos tu identificador, el elemento afectado y la fecha.</li>
+</ul>
+
+<h2>Lo que no hacemos</h2>
+<ul>
+<li>Sin publicidad, sin seguimiento publicitario, sin rastreadores de terceros, sin venta ni alquiler de datos.</li>
+<li>La app no contiene ningún SDK publicitario. La medición de uso se describe más abajo.</li>
+</ul>
+
+<h2>Por qué</h2>
+<p>Solo para prestar el servicio: calcular tus ingresos y métricas, enviar las notificaciones que solicitaste, validar las compras de tus clientes y concederles su acceso premium. Base jurídica: ejecución de un contrato (RGPD, art. 6.1.b).</p>
+
+<h2>Medición de uso</h2>
+<p>Medimos el uso del sitio y de la app con PostHog (servidores en la Unión Europea, Fráncfort): páginas y pantallas vistas, aperturas de la app, pasos de la bienvenida, toques en las funciones principales. En la app, estos eventos están vinculados a un <b>identificador seudónimo estable asociado a tu cuenta</b> (tu identificador de usuario de MoneyMaker, no tu correo), para que podamos entender cómo se usa el producto entre sesiones; en los términos de Apple, datos de "Interacción con el producto" vinculados a ti, usados solo para análisis. En el sitio web, el identificador es aleatorio, se guarda solo en memoria y se restablece al cerrar la página: sin cookies, sin almacenamiento local. Sin correo, sin cifras de ingresos, sin grabación de sesiones, sin uso publicitario.</p>
+
+<h2>Clasificación pública</h2>
+<p>Tu negocio solo aparece en la clasificación si lo publicas. Su nombre, logotipo, descripción, sitio web, ingresos y número de suscriptores pasan entonces a ser públicos (puedes ocultar los importes exactos). Puedes retirarlo en cualquier momento. Una denuncia registra tu identificador, el negocio afectado y tu mensaje.</p>
+
+<h2>Dónde están los datos</h2>
+<p>En Google Cloud / Firebase, <b>región europe-west1 (Bélgica)</b>. El tráfico está cifrado (HTTPS) y Google cifra los datos en reposo.</p>
+
+<h2>Encargados del tratamiento y destinatarios</h2>
+<ul>
+<li><b>Google Cloud / Firebase</b> (Google Ireland Limited): alojamiento, base de datos, autenticación, funciones de servidor, registros.</li>
+<li><b>Google Cloud Translation</b>: solo cuando tocas "Traducir" en una reseña del App Store (se envía el texto de la reseña, nada más).</li>
+<li><b>Apple</b>: notificaciones push (APNs) a tus dispositivos, Iniciar sesión con Apple y compras dentro de la app de iPhone.</li>
+<li><b>Stripe</b>: pago de MoneyMaker Pro en la web, cuando se ofrece (no es el caso durante el lanzamiento gratuito), y lectura de tus propias ventas de Stripe si conectas tu cuenta.</li>
+<li><b>PostHog</b> (servidores en la UE): medición de uso descrita más arriba.</li>
+<li><b>Redes de distribución de contenido</b>: el sitio web carga sus scripts y fuentes desde jsDelivr, cdnjs y gstatic.com (Google), que reciben tu dirección IP y la información de tu navegador como en cualquier solicitud web.</li>
+<li><b>Servicios que activas tú mismo</b> para un negocio: tus eventos de ventas se les envían entonces siguiendo tus instrucciones. Notificaciones y análisis: Slack, Discord, Mixpanel, Amplitude, Segment, PostHog, AppsFlyer. Conectores de servidor: Meta Conversions API, Adjust, Branch, Singular, Kochava, Tenjin, Braze, OneSignal, Iterable, Customer.io, CleverTap, Airship, Airbridge, Intercom, Firebase / Google Analytics 4, mParticle, Statsig, TelemetryDeck. También las tiendas y los proveedores de pago que conectas (App Store Connect, Google Play, Stripe, Paddle, Amazon Appstore, Samsung Galaxy Store, Roku), tus propios webhooks y las exportaciones programadas (S3, Google Cloud Storage, webhook).</li>
+</ul>
+
+<h2>Transferencias fuera de la Unión Europea</h2>
+<p>Nuestros datos principales permanecen en la UE. Algunos encargados del tratamiento (Google, Apple, Stripe, CDN) y los servicios que activas pueden tratar datos fuera de la UE, principalmente en Estados Unidos. Estas transferencias se basan en el Marco de Privacidad de Datos UE-EE. UU. cuando el destinatario está certificado y, en caso contrario, en las cláusulas contractuales tipo de la Comisión Europea.</p>
+
+<h2>Asistente de IA (Claude): conector MCP</h2>
+<p>Si conectas MoneyMaker a un asistente (Claude de Anthropic u otro cliente MCP) desde <a href="/connect">/connect</a>, el asistente recibe, a petición tuya y solo durante la conversación, los datos de los negocios a los que tienes acceso: métricas de ingresos y suscripciones, clientes (identificadores de la app, países, compras), transacciones, clasificaciones y reseñas del App Store, finanzas, configuración y miembros del equipo. Las claves de las tiendas nunca se envían al asistente. Si pides al asistente que conecte una tienda (Stripe, App Store Connect, Google Play, PostHog), la clave que le das pasa por la conversación, se almacena en nuestro servidor y nunca se vuelve a leer ni se devuelve después.</p>
+<p>Tú eliges solo lectura o lectura y escritura. Cada cambio se realiza con tus permisos y se registra en el registro de auditoría del negocio; las eliminaciones requieren una confirmación explícita. Solo almacenamos hashes (SHA-256) de los tokens, válidos durante 1 hora (acceso) y 90 días como máximo (autorización). Puedes revocar un asistente en cualquier momento en <a href="/connect">/connect</a>. Lo que el asistente haga después con los datos se rige por la política de privacidad de su editor.</p>
+<h2>Conservación y eliminación</h2>
+<ul>
+<li>Cuenta, negocios, ventas y ajustes: mientras exista tu cuenta.</li>
+<li>Comentarios, denuncias en la clasificación y códigos de regalo: mientras exista tu cuenta, salvo que nos pidas eliminarlos antes.</li>
+<li>Tokens de asistentes: 1 hora (acceso) y 90 días como máximo (autorización), o hasta que los revoques.</li>
+<li>Registros técnicos del servidor (Google Cloud Logging): 30 días.</li>
+<li>Medición de uso (PostHog): 12 meses como máximo.</li>
+</ul>
+<p>Puedes <b>eliminar tu cuenta en cualquier momento</b>, en la app o en el panel web (Ajustes → Eliminar mi cuenta): tu cuenta, tokens, dispositivos, los comentarios que enviaste, tus denuncias en la clasificación, tus códigos de regalo y los negocios de los que eres el único miembro (ventas, claves, ajustes) se borran de forma inmediata y definitiva. Las copias de seguridad que conserva nuestro proveedor de alojamiento se sobrescriben en su ciclo normal.</p>
+
+<h2>Tus derechos</h2>
+<p>Acceso, rectificación, supresión, portabilidad (exportación CSV en el panel), oposición, y los datos del editor (<a href="/legal?lang=es">aviso legal</a>): <a href="mailto:contact@usemoneymaker.com">contact@usemoneymaker.com</a>. También puedes dirigirte a la CNIL, la autoridad francesa de protección de datos (cnil.fr).</p>
+
+<p class="muted" style="margin-top:48px">Última actualización: 21 de noviembre de 2026.</p>
+</div>
+<div class="i18n-de" lang="de"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=de">Datenschutz</a><a href="/terms?lang=de">Nutzungsbedingungen</a><a href="/support?lang=de">Hilfe</a><a href="/legal?lang=de">Impressum</a><a href="?lang=fr">Français</a><a href="?lang=es">Español</a><a href="?lang=de">Deutsch</a><a href="?lang=pt">Português</a><a href="?lang=ja">日本語</a></nav>
+
+<h1>Datenschutzerklärung</h1>
+<p>MoneyMaker ist ein Umsatz-Dashboard für Anbieter von Apps und digitalen Produkten, verfügbar im Web (usemoneymaker.com) sowie auf iPhone und iPad. Diese Seite erklärt, welche Daten verarbeitet werden, warum, und wie du sie löschen kannst.</p>
+
+<h2>Daten, die wir verarbeiten</h2>
+<ul>
+<li><b>Dein Konto</b>: E-Mail-Adresse und Anmeldekennung (Apple, Google oder E-Mail und Passwort, verwaltet von Firebase Authentication). MoneyMaker sieht dein Passwort nie.</li>
+<li><b>Deine Businesses</b>: Name, Konfiguration (Produkte, Premium-Zugang, Währung) und die Schlüssel, die du verbindest (Store- und Stripe-Konten). Diese Schlüssel werden nur auf dem Server gespeichert, nie von der API zurückgegeben und ausschließlich zum Auslesen deiner Verkäufe verwendet.</li>
+<li><b>Die Käufe deiner Kunden</b>: die Nutzerkennung, die deine App uns sendet (ein Pseudonym), Produkt, Preis, Währung, Store-Land, Abo-Daten und -Status. Für diese Daten handelt MoneyMaker als <b>Auftragsverarbeiter</b>: Du bleibst der Verantwortliche für deine eigenen Nutzer.</li>
+<li><b>Optionale Finanzeinstellungen</b>: Rechtsform, Sätze, Ausgaben, Firmenname – nur wenn du „Netto in der Tasche“ aktivierst.</li>
+<li><b>Mobile App</b>: Benachrichtigungs-Token (um dir die von dir aktivierten Verkaufsbenachrichtigungen zu senden), Benachrichtigungseinstellungen, Zeitzone. Kein Standort, keine Kontakte, keine Fotos.</li>
+<li><b>Aus der App gesendetes Feedback</b> (Menü → Feedback senden): deine Nachricht, ihre Art (Idee, Fehler, Sonstiges), die E-Mail-Adresse und Kennung deines Kontos, die App-Version, das Gerätemodell und die Sprache. Wird ausschließlich verwendet, um dein Feedback zu lesen und zu beantworten.</li>
+<li><b>Meldungen in der Rangliste, Geschenkcodes</b>: Wenn du einen Eintrag meldest oder einen Geschenkcode einlöst, speichern wir deine Kennung, den betreffenden Eintrag und das Datum.</li>
+</ul>
+
+<h2>Was wir nicht tun</h2>
+<ul>
+<li>Keine Werbung, kein Werbe-Tracking, keine Tracker von Drittanbietern, kein Verkauf und keine Vermietung von Daten.</li>
+<li>Die App enthält kein Werbe-SDK. Die Nutzungsmessung wird weiter unten beschrieben.</li>
+</ul>
+
+<h2>Warum</h2>
+<p>Ausschließlich zur Erbringung des Dienstes: deine Umsätze und Kennzahlen berechnen, die von dir gewünschten Benachrichtigungen senden, die Käufe deiner Kunden validieren und ihnen Premium-Zugang gewähren. Rechtsgrundlage: Vertragserfüllung (DSGVO, Art. 6 Abs. 1 lit. b).</p>
+
+<h2>Nutzungsmessung</h2>
+<p>Wir messen die Nutzung der Website und der App mit PostHog (Server in der Europäischen Union, Frankfurt): aufgerufene Seiten und Bildschirme, App-Starts, Onboarding-Schritte, Tippen auf die Hauptfunktionen. In der App werden diese Ereignisse mit einer <b>stabilen pseudonymen Kennung verknüpft, die an dein Konto gebunden ist</b> (deine MoneyMaker-Nutzerkennung, nicht deine E-Mail-Adresse), damit wir verstehen können, wie das Produkt über mehrere Sitzungen hinweg genutzt wird; in Apples Terminologie sind das mit dir verknüpfte Daten zur „Produktinteraktion“, die nur für Analysen verwendet werden. Auf der Website ist die Kennung zufällig, wird nur im Arbeitsspeicher gehalten und beim Schließen der Seite zurückgesetzt: kein Cookie, kein lokaler Speicher. Keine E-Mail-Adresse, keine Umsatzzahlen, keine Sitzungsaufzeichnung, keine Werbenutzung.</p>
+
+<h2>Öffentliche Rangliste</h2>
+<p>Dein Business erscheint nur dann in der Rangliste, wenn du es einträgst. Name, Logo, Beschreibung, Website, Umsatz und Anzahl der Abonnenten werden dann öffentlich (du kannst die genauen Beträge ausblenden). Du kannst es jederzeit entfernen. Eine Meldung speichert deine Kennung, das betreffende Business und deine Nachricht.</p>
+
+<h2>Wo die Daten liegen</h2>
+<p>Bei Google Cloud / Firebase, <b>Region europe-west1 (Belgien)</b>. Die Übertragung ist verschlüsselt (HTTPS), und die Daten werden von Google im Ruhezustand verschlüsselt.</p>
+
+<h2>Auftragsverarbeiter und Empfänger</h2>
+<ul>
+<li><b>Google Cloud / Firebase</b> (Google Ireland Limited): Hosting, Datenbank, Authentifizierung, Serverfunktionen, Logs.</li>
+<li><b>Google Cloud Translation</b>: nur wenn du bei einer App-Store-Bewertung auf „Übersetzen“ tippst (es wird der Text der Bewertung gesendet, sonst nichts).</li>
+<li><b>Apple</b>: Push-Benachrichtigungen (APNs) an deine Geräte, „Mit Apple anmelden“ und In-App-Käufe in der iPhone-App.</li>
+<li><b>Stripe</b>: Bezahlung von MoneyMaker Pro im Web, sofern angeboten (während des kostenlosen Starts ist das nicht der Fall), und Auslesen deiner eigenen Stripe-Verkäufe, wenn du dein Konto verbindest.</li>
+<li><b>PostHog</b> (EU-Server): oben beschriebene Nutzungsmessung.</li>
+<li><b>Content Delivery Networks</b>: Die Website lädt ihre Skripte und Schriften von jsDelivr, cdnjs und gstatic.com (Google), die wie bei jeder Webanfrage deine IP-Adresse und Browserinformationen erhalten.</li>
+<li><b>Dienste, die du selbst aktivierst</b>, für ein Business: Deine Verkaufsereignisse werden dann auf deine Anweisung an sie gesendet. Benachrichtigungen und Analysen: Slack, Discord, Mixpanel, Amplitude, Segment, PostHog, AppsFlyer. Server-Konnektoren: Meta Conversions API, Adjust, Branch, Singular, Kochava, Tenjin, Braze, OneSignal, Iterable, Customer.io, CleverTap, Airship, Airbridge, Intercom, Firebase / Google Analytics 4, mParticle, Statsig, TelemetryDeck. Außerdem die Stores und Zahlungsanbieter, die du verbindest (App Store Connect, Google Play, Stripe, Paddle, Amazon Appstore, Samsung Galaxy Store, Roku), deine eigenen Webhooks und geplanten Exporte (S3, Google Cloud Storage, Webhook).</li>
+</ul>
+
+<h2>Übermittlungen außerhalb der Europäischen Union</h2>
+<p>Unsere Hauptdaten bleiben in der EU. Einige Auftragsverarbeiter (Google, Apple, Stripe, CDNs) und die von dir aktivierten Dienste können Daten außerhalb der EU verarbeiten, hauptsächlich in den Vereinigten Staaten. Diese Übermittlungen stützen sich auf das EU-US Data Privacy Framework, wenn der Empfänger zertifiziert ist, andernfalls auf die Standardvertragsklauseln der Europäischen Kommission.</p>
+
+<h2>KI-Assistent (Claude): MCP-Konnektor</h2>
+<p>Wenn du MoneyMaker über <a href="/connect">/connect</a> mit einem Assistenten verbindest (Claude von Anthropic oder einem anderen MCP-Client), erhält der Assistent auf deine Anfrage und nur während der Unterhaltung die Daten der Businesses, auf die du Zugriff hast: Umsatz- und Abo-Kennzahlen, Kunden (App-Kennungen, Länder, Käufe), Transaktionen, App-Store-Rankings und -Bewertungen, Finanzen, Konfiguration und Teammitglieder. Store-Schlüssel werden nie an den Assistenten gesendet. Wenn du den Assistenten bittest, einen Store zu verbinden (Stripe, App Store Connect, Google Play, PostHog), läuft der Schlüssel, den du ihm gibst, durch die Unterhaltung, wird auf unserem Server gespeichert und danach nie wieder ausgelesen oder zurückgegeben.</p>
+<p>Du wählst zwischen nur Lesen oder Lesen und Schreiben. Jede Änderung erfolgt mit deinen Rechten und wird im Audit-Log des Business protokolliert; Löschungen erfordern eine ausdrückliche Bestätigung. Wir speichern nur Hashes (SHA-256) der Tokens, gültig für 1 Stunde (Zugriff) und höchstens 90 Tage (Autorisierung). Du kannst einen Assistenten jederzeit unter <a href="/connect">/connect</a> widerrufen. Was der Assistent anschließend mit den Daten macht, unterliegt der Datenschutzerklärung seines Anbieters.</p>
+<h2>Speicherdauer und Löschung</h2>
+<ul>
+<li>Konto, Businesses, Verkäufe und Einstellungen: solange dein Konto besteht.</li>
+<li>Feedback, Meldungen in der Rangliste und Geschenkcodes: solange dein Konto besteht, sofern du uns nicht bittest, sie früher zu löschen.</li>
+<li>Assistenten-Tokens: 1 Stunde (Zugriff) und höchstens 90 Tage (Autorisierung) oder bis du sie widerrufst.</li>
+<li>Technische Server-Logs (Google Cloud Logging): 30 Tage.</li>
+<li>Nutzungsmessung (PostHog): höchstens 12 Monate.</li>
+</ul>
+<p>Du kannst <b>dein Konto jederzeit löschen</b>, in der App oder im Web-Dashboard (Einstellungen → Mein Konto löschen): Dein Konto, deine Tokens, Geräte, das von dir gesendete Feedback, deine Meldungen in der Rangliste, deine Geschenkcodes und die Businesses, deren einziges Mitglied du bist (Verkäufe, Schlüssel, Einstellungen), werden sofort und endgültig gelöscht. Von unserem Hoster aufbewahrte Backups werden im normalen Zyklus überschrieben.</p>
+
+<h2>Deine Rechte</h2>
+<p>Auskunft, Berichtigung, Löschung, Datenübertragbarkeit (CSV-Export im Dashboard), Widerspruch sowie die Angaben zum Anbieter (<a href="/legal?lang=de">Impressum</a>): <a href="mailto:contact@usemoneymaker.com">contact@usemoneymaker.com</a>. Du kannst dich auch an die CNIL wenden, die französische Datenschutzbehörde (cnil.fr).</p>
+
+<p class="muted" style="margin-top:48px">Zuletzt aktualisiert: 21. November 2026.</p>
+</div>
+<div class="i18n-pt" lang="pt-BR"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=pt">Privacidade</a><a href="/terms?lang=pt">Termos</a><a href="/support?lang=pt">Ajuda</a><a href="/legal?lang=pt">Aviso legal</a><a href="?lang=fr">Français</a><a href="?lang=es">Español</a><a href="?lang=de">Deutsch</a><a href="?lang=pt">Português</a><a href="?lang=ja">日本語</a></nav>
+
+<h1>Política de privacidade</h1>
+<p>O MoneyMaker é um painel de receita para editores de apps e produtos digitais, disponível na web (usemoneymaker.com) e no iPhone e iPad. Esta página explica quais dados são tratados, por quê e como excluí-los.</p>
+
+<h2>Dados que tratamos</h2>
+<ul>
+<li><b>Sua conta</b>: endereço de e-mail e identificador de login (Apple, Google ou e-mail e senha, gerenciados pelo Firebase Authentication). O MoneyMaker nunca vê a sua senha.</li>
+<li><b>Seus negócios</b>: nome, configuração (produtos, acesso premium, moeda) e as chaves que você decide conectar (contas de lojas e da Stripe). Essas chaves são armazenadas apenas no servidor, nunca são devolvidas pela API e são usadas somente para ler suas vendas.</li>
+<li><b>As compras dos seus clientes</b>: o identificador de usuário que o seu app nos envia (um pseudônimo), produto, preço, moeda, país da loja, datas e status da assinatura. Para esses dados, o MoneyMaker atua como <b>operador</b>: você continua sendo o controlador em relação aos seus próprios usuários.</li>
+<li><b>Configurações financeiras opcionais</b>: natureza jurídica, alíquotas, despesas, razão social, somente se você ativar "Líquido no bolso".</li>
+<li><b>App móvel</b>: token de notificação (para enviar as notificações de vendas que você ativou), preferências de notificação, fuso horário. Sem localização, sem contatos, sem fotos.</li>
+<li><b>Feedback enviado pelo app</b> (menu → Enviar feedback): sua mensagem, o tipo (ideia, bug, outro), o e-mail e o identificador da sua conta, a versão do app, o modelo do dispositivo e o idioma. Usado somente para ler e responder ao seu feedback.</li>
+<li><b>Denúncias no ranking, códigos de presente</b>: se você denunciar uma listagem ou resgatar um código de presente, registramos seu identificador, o item em questão e a data.</li>
+</ul>
+
+<h2>O que não fazemos</h2>
+<ul>
+<li>Sem publicidade, sem rastreamento publicitário, sem rastreadores de terceiros, sem venda ou aluguel de dados.</li>
+<li>O app não contém nenhum SDK de publicidade. A medição de uso está descrita abaixo.</li>
+</ul>
+
+<h2>Por quê</h2>
+<p>Somente para prestar o serviço: calcular sua receita e métricas, enviar as notificações que você pediu, validar as compras dos seus clientes e conceder o acesso premium deles. Base legal: execução de contrato (RGPD, art. 6.1.b).</p>
+
+<h2>Medição de uso</h2>
+<p>Medimos o uso do site e do app com o PostHog (servidores na União Europeia, Frankfurt): páginas e telas visualizadas, aberturas do app, etapas do onboarding, toques nas principais funções. No app, esses eventos são vinculados a um <b>identificador pseudônimo estável ligado à sua conta</b> (seu identificador de usuário do MoneyMaker, não o seu e-mail), para que possamos entender como o produto é usado ao longo das sessões; nos termos da Apple, dados de "Interação com o produto" vinculados a você, usados somente para análise. No site, o identificador é aleatório, mantido apenas na memória e redefinido quando a página é fechada: sem cookie, sem armazenamento local. Sem e-mail, sem valores de receita, sem gravação de sessão, sem uso publicitário.</p>
+
+<h2>Ranking público</h2>
+<p>Seu negócio só aparece no ranking se você o listar. O nome, logotipo, descrição, site, receita e número de assinantes passam então a ser públicos (você pode ocultar os valores exatos). Você pode removê-lo a qualquer momento. Uma denúncia registra seu identificador, o negócio em questão e sua mensagem.</p>
+
+<h2>Onde ficam os dados</h2>
+<p>No Google Cloud / Firebase, <b>região europe-west1 (Bélgica)</b>. O tráfego é criptografado (HTTPS) e os dados são criptografados em repouso pelo Google.</p>
+
+<h2>Operadores e destinatários</h2>
+<ul>
+<li><b>Google Cloud / Firebase</b> (Google Ireland Limited): hospedagem, banco de dados, autenticação, funções de servidor, logs.</li>
+<li><b>Google Cloud Translation</b>: somente quando você toca em "Traduzir" em uma avaliação da App Store (o texto da avaliação é enviado, nada mais).</li>
+<li><b>Apple</b>: notificações push (APNs) para os seus dispositivos, Iniciar sessão com a Apple e compras dentro do app para iPhone.</li>
+<li><b>Stripe</b>: pagamento do MoneyMaker Pro na web, quando oferecido (não é o caso durante o lançamento gratuito), e leitura das suas próprias vendas na Stripe se você conectar a sua conta.</li>
+<li><b>PostHog</b> (servidores na UE): medição de uso descrita acima.</li>
+<li><b>Redes de distribuição de conteúdo</b>: o site carrega seus scripts e fontes do jsDelivr, cdnjs e gstatic.com (Google), que recebem o seu endereço IP e as informações do seu navegador como em qualquer requisição web.</li>
+<li><b>Serviços que você mesmo ativa</b> para um negócio: seus eventos de vendas são então enviados a eles por sua instrução. Notificações e análise: Slack, Discord, Mixpanel, Amplitude, Segment, PostHog, AppsFlyer. Conectores de servidor: Meta Conversions API, Adjust, Branch, Singular, Kochava, Tenjin, Braze, OneSignal, Iterable, Customer.io, CleverTap, Airship, Airbridge, Intercom, Firebase / Google Analytics 4, mParticle, Statsig, TelemetryDeck. Também as lojas e os provedores de pagamento que você conecta (App Store Connect, Google Play, Stripe, Paddle, Amazon Appstore, Samsung Galaxy Store, Roku), seus próprios webhooks e as exportações programadas (S3, Google Cloud Storage, webhook).</li>
+</ul>
+
+<h2>Transferências para fora da União Europeia</h2>
+<p>Nossos dados principais permanecem na UE. Alguns operadores (Google, Apple, Stripe, CDNs) e os serviços que você ativa podem tratar dados fora da UE, principalmente nos Estados Unidos. Essas transferências se baseiam no Quadro de Privacidade de Dados UE-EUA quando o destinatário é certificado e, caso contrário, nas cláusulas contratuais-padrão da Comissão Europeia.</p>
+
+<h2>Assistente de IA (Claude): conector MCP</h2>
+<p>Se você conectar o MoneyMaker a um assistente (Claude, da Anthropic, ou outro cliente MCP) a partir de <a href="/connect">/connect</a>, o assistente recebe, a seu pedido e somente durante a conversa, os dados dos negócios aos quais você tem acesso: métricas de receita e assinaturas, clientes (identificadores do app, países, compras), transações, rankings e avaliações da App Store, finanças, configuração e membros da equipe. As chaves das lojas nunca são enviadas ao assistente. Se você pedir ao assistente para conectar uma loja (Stripe, App Store Connect, Google Play, PostHog), a chave que você fornecer passa pela conversa, é armazenada no nosso servidor e nunca é lida novamente nem devolvida depois.</p>
+<p>Você escolhe somente leitura ou leitura e escrita. Cada alteração é feita com as suas permissões e registrada no log de auditoria do negócio; exclusões exigem confirmação explícita. Armazenamos apenas hashes (SHA-256) dos tokens, válidos por 1 hora (acesso) e por no máximo 90 dias (autorização). Você pode revogar um assistente a qualquer momento em <a href="/connect">/connect</a>. O que o assistente fizer depois com os dados é regido pela política de privacidade do seu editor.</p>
+<h2>Retenção e exclusão</h2>
+<ul>
+<li>Conta, negócios, vendas e configurações: enquanto a sua conta existir.</li>
+<li>Feedback, denúncias no ranking e códigos de presente: enquanto a sua conta existir, a menos que você nos peça para excluí-los antes.</li>
+<li>Tokens de assistentes: 1 hora (acesso) e no máximo 90 dias (autorização), ou até que você os revogue.</li>
+<li>Logs técnicos do servidor (Google Cloud Logging): 30 dias.</li>
+<li>Medição de uso (PostHog): no máximo 12 meses.</li>
+</ul>
+<p>Você pode <b>excluir sua conta a qualquer momento</b>, no app ou no painel web (Ajustes → Excluir minha conta): sua conta, tokens, dispositivos, o feedback que você enviou, suas denúncias no ranking, seus códigos de presente e os negócios dos quais você é o único membro (vendas, chaves, configurações) são apagados de forma imediata e definitiva. Os backups mantidos pelo nosso provedor de hospedagem são sobrescritos em seu ciclo normal.</p>
+
+<h2>Seus direitos</h2>
+<p>Acesso, retificação, eliminação, portabilidade (exportação CSV no painel), oposição e os dados do editor (<a href="/legal?lang=pt">aviso legal</a>): <a href="mailto:contact@usemoneymaker.com">contact@usemoneymaker.com</a>. Você também pode recorrer à CNIL, a autoridade francesa de proteção de dados (cnil.fr).</p>
+
+<p class="muted" style="margin-top:48px">Última atualização: 21 de novembro de 2026.</p>
+</div>
+<div class="i18n-ja" lang="ja"><nav class="crumbs"><a href="/">MoneyMaker</a><a href="/privacy?lang=ja">プライバシー</a><a href="/terms?lang=ja">利用規約</a><a href="/support?lang=ja">ヘルプ</a><a href="/legal?lang=ja">法的表示</a><a href="?lang=fr">Français</a><a href="?lang=es">Español</a><a href="?lang=de">Deutsch</a><a href="?lang=pt">Português</a><a href="?lang=ja">日本語</a></nav>
+
+<h1>プライバシーポリシー</h1>
+<p>MoneyMaker は、アプリやデジタル製品の提供者向けの収益ダッシュボードで、Web（usemoneymaker.com）および iPhone・iPad でご利用いただけます。このページでは、どのようなデータを、なぜ処理するのか、またその削除方法をご説明します。</p>
+
+<h2>処理するデータ</h2>
+<ul>
+<li><b>お客様のアカウント</b>：メールアドレスとサインイン識別子（Apple、Google、またはメールアドレスとパスワード。Firebase Authentication が管理します）。MoneyMaker がお客様のパスワードを目にすることはありません。</li>
+<li><b>お客様のビジネス</b>：名称、設定（製品、プレミアムアクセス、通貨）、およびお客様が接続を選択したキー（ストアおよび Stripe のアカウント）。これらのキーはサーバー上にのみ保存され、API から返されることはなく、お客様の売上を読み取るためにのみ使用されます。</li>
+<li><b>お客様の顧客の購入</b>：お客様のアプリから送信されるユーザー識別子（仮名）、製品、価格、通貨、ストアの国、サブスクリプションの日付と状態。これらのデータについて、MoneyMaker は<b>処理者</b>として行動します。お客様ご自身のユーザーに関しては、お客様が引き続き管理者となります。</li>
+<li><b>任意の財務設定</b>：法的形態、税率・料率、経費、会社名。「手取り額」をオンにした場合のみ。</li>
+<li><b>モバイルアプリ</b>：通知トークン（お客様がオンにした売上通知を送信するため）、通知設定、タイムゾーン。位置情報、連絡先、写真は取得しません。</li>
+<li><b>アプリから送信されたフィードバック</b>（メニュー → フィードバックを送る）：メッセージ、その種類（アイデア、不具合、その他）、アカウントのメールアドレスと識別子、アプリのバージョン、端末の機種、言語。フィードバックを読み、回答するためにのみ使用します。</li>
+<li><b>ランキングへの報告、ギフトコード</b>：掲載内容を報告した場合やギフトコードを利用した場合、お客様の識別子、対象となる項目、日付を記録します。</li>
+</ul>
+
+<h2>私たちが行わないこと</h2>
+<ul>
+<li>広告、広告トラッキング、第三者のトラッカー、データの販売や貸与は一切ありません。</li>
+<li>アプリには広告 SDK は含まれていません。利用状況の計測については以下で説明します。</li>
+</ul>
+
+<h2>目的</h2>
+<p>サービスの提供のためだけに使用します：収益と指標の算出、お客様が希望した通知の送信、お客様の顧客の購入の検証とプレミアムアクセスの付与。法的根拠：契約の履行（GDPR 第6条1項(b)）。</p>
+
+<h2>利用状況の計測</h2>
+<p>サイトとアプリの利用状況を PostHog（欧州連合内のサーバー、フランクフルト）で計測しています：閲覧したページと画面、アプリの起動、オンボーディングの各ステップ、主な機能のタップ。アプリでは、セッションをまたいで製品がどのように使われているかを把握するため、これらのイベントは<b>お客様のアカウントに紐づいた固定の仮名識別子</b>（メールアドレスではなく、MoneyMaker のユーザー識別子）に関連付けられます。Apple の用語では、お客様に関連付けられた「製品の操作」データで、分析目的にのみ使用されます。Web サイトでは、識別子はランダムで、メモリ上にのみ保持され、ページを閉じるとリセットされます：Cookie もローカルストレージも使用しません。メールアドレス、収益の数値、セッションの録画は収集せず、広告目的にも使用しません。</p>
+
+<h2>公開ランキング</h2>
+<p>お客様のビジネスは、お客様が掲載した場合にのみランキングに表示されます。その場合、名称、ロゴ、説明、Web サイト、収益、サブスクライバー数が公開されます（正確な金額は非表示にできます）。掲載はいつでも取り消せます。報告の際には、お客様の識別子、対象のビジネス、メッセージが記録されます。</p>
+
+<h2>データの保管場所</h2>
+<p>Google Cloud / Firebase の<b>europe-west1 リージョン（ベルギー）</b>に保管されます。通信は暗号化され（HTTPS）、保存データは Google によって暗号化されます。</p>
+
+<h2>処理者および受領者</h2>
+<ul>
+<li><b>Google Cloud / Firebase</b>（Google Ireland Limited）：ホスティング、データベース、認証、サーバー関数、ログ。</li>
+<li><b>Google Cloud Translation</b>：App Store のレビューで「翻訳」をタップした場合のみ（レビューの本文のみが送信されます）。</li>
+<li><b>Apple</b>：お客様の端末へのプッシュ通知（APNs）、Apple でサインイン、iPhone アプリ内での購入。</li>
+<li><b>Stripe</b>：Web での MoneyMaker Pro のお支払い（提供されている場合。無料ローンチ期間中は提供していません）、およびお客様がアカウントを接続した場合のご自身の Stripe 売上の読み取り。</li>
+<li><b>PostHog</b>（EU のサーバー）：上記の利用状況の計測。</li>
+<li><b>コンテンツ配信ネットワーク</b>：Web サイトはスクリプトとフォントを jsDelivr、cdnjs、gstatic.com（Google）から読み込みます。これらは通常の Web リクエストと同様に、お客様の IP アドレスとブラウザ情報を受け取ります。</li>
+<li><b>お客様ご自身がビジネスに対して有効にしたサービス</b>：お客様の指示により、売上イベントがこれらに送信されます。通知と分析：Slack、Discord、Mixpanel、Amplitude、Segment、PostHog、AppsFlyer。サーバーコネクタ：Meta Conversions API、Adjust、Branch、Singular、Kochava、Tenjin、Braze、OneSignal、Iterable、Customer.io、CleverTap、Airship、Airbridge、Intercom、Firebase / Google Analytics 4、mParticle、Statsig、TelemetryDeck。さらに、お客様が接続したストアと決済事業者（App Store Connect、Google Play、Stripe、Paddle、Amazon Appstore、Samsung Galaxy Store、Roku）、お客様ご自身の Webhook と定期エクスポート（S3、Google Cloud Storage、Webhook）。</li>
+</ul>
+
+<h2>欧州連合域外への移転</h2>
+<p>主要なデータは EU 域内にとどまります。一部の処理者（Google、Apple、Stripe、CDN）およびお客様が有効にしたサービスは、主に米国など EU 域外でデータを処理する場合があります。これらの移転は、受領者が認証を受けている場合は EU-US データプライバシーフレームワークに、それ以外の場合は欧州委員会の標準契約条項に基づいて行われます。</p>
+
+<h2>AI アシスタント（Claude）：MCP コネクタ</h2>
+<p><a href="/connect">/connect</a> から MoneyMaker をアシスタント（Anthropic の Claude またはその他の MCP クライアント）に接続した場合、アシスタントはお客様の求めに応じて、会話の間のみ、お客様がアクセス権を持つビジネスのデータを受け取ります：収益とサブスクリプションの指標、顧客（アプリの識別子、国、購入）、取引、App Store のランキングとレビュー、財務、設定、チームメンバー。ストアのキーがアシスタントに送信されることはありません。アシスタントにストア（Stripe、App Store Connect、Google Play、PostHog）の接続を依頼した場合、お客様が渡したキーは会話を経由し、当社のサーバーに保存され、その後読み出されたり返されたりすることはありません。</p>
+<p>読み取り専用か、読み取りと書き込みかを選択できます。各変更はお客様の権限で行われ、ビジネスの監査ログに記録されます。削除には明示的な確認が必要です。当社はトークンのハッシュ（SHA-256）のみを保存し、その有効期間は 1 時間（アクセス）、最長 90 日（認可）です。アシスタントの接続は <a href="/connect">/connect</a> でいつでも取り消せます。その後アシスタントがデータをどのように扱うかは、その提供者のプライバシーポリシーに従います。</p>
+<h2>保存期間と削除</h2>
+<ul>
+<li>アカウント、ビジネス、売上、設定：アカウントが存在する限り。</li>
+<li>フィードバック、ランキングへの報告、ギフトコード：アカウントが存在する限り（それより前に削除をご依頼いただいた場合を除く）。</li>
+<li>アシスタントのトークン：1 時間（アクセス）、最長 90 日（認可）、または取り消すまで。</li>
+<li>サーバーの技術ログ（Google Cloud Logging）：30 日。</li>
+<li>利用状況の計測（PostHog）：最長 12 か月。</li>
+</ul>
+<p>アプリまたは Web ダッシュボード（設定 → アカウントを削除）から、<b>いつでもアカウントを削除できます</b>：アカウント、トークン、端末、送信したフィードバック、ランキングへの報告、ギフトコード、およびお客様が唯一のメンバーであるビジネス（売上、キー、設定）が、即時かつ完全に消去されます。ホスティング事業者が保持するバックアップは、通常のサイクルで上書きされます。</p>
+
+<h2>お客様の権利</h2>
+<p>アクセス、訂正、消去、データポータビリティ（ダッシュボードからの CSV エクスポート）、異議申し立て、および運営者の情報（<a href="/legal?lang=ja">法的表示</a>）：<a href="mailto:contact@usemoneymaker.com">contact@usemoneymaker.com</a>。フランスのデータ保護機関である CNIL（cnil.fr）に申し立てることもできます。</p>
+
+<p class="muted" style="margin-top:48px">最終更新日：2026年11月21日</p>
 </div></main></body></html>

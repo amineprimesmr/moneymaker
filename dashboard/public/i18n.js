@@ -1,14 +1,19 @@
-// Langue du site : français ou anglais. Le français reste la langue des textes dans le code ;
-// en anglais, ce script charge le dictionnaire (i18n-en.js) et remplace les textes dès qu'ils arrivent
+// Langue du site : français, anglais, espagnol, allemand, portugais (Brésil) ou japonais. Le français reste la langue des textes dans le code ;
+// dans une autre langue, ce script charge son dictionnaire (i18n-<langue>.js, construit depuis dashboard/tools/i18n-<langue>.json) et remplace les textes dès qu'ils arrivent
 // dans la page. Nouveau texte : l'ajouter à dashboard/tools/i18n-en.json puis lancer `python3 dashboard/tools/i18n-build.py`
 // (`node dashboard/tools/i18n-extract.cjs` liste les textes du code). `window.__mmMisses` montre ce qui manque sur une page.
 (function () {
-  var KEY = "mmLang", q = new URLSearchParams(location.search).get("lang"), stored = null;
-  if (q !== "fr" && q !== "en") q = null;
+  var KEY = "mmLang", LANGS = ["fr", "en", "es", "de", "pt", "ja"], q = new URLSearchParams(location.search).get("lang"), stored = null;
+  var LOCALES = { fr: "fr-FR", en: "en-US", es: "es-ES", de: "de-DE", pt: "pt-BR", ja: "ja-JP" };
+  if (LANGS.indexOf(q) < 0) q = null;
   try { if (q) localStorage.setItem(KEY, q); stored = localStorage.getItem(KEY); } catch (e) {}
-  var lang = q || (stored === "fr" || stored === "en" ? stored : (navigator.language || "en").toLowerCase().indexOf("fr") === 0 ? "fr" : "en");
+  var nav = (navigator.language || "en").toLowerCase().slice(0, 2);
+  var lang = q || (LANGS.indexOf(stored) >= 0 ? stored : LANGS.indexOf(nav) >= 0 ? nav : "en");
   window.MM_LANG = lang;
-  window.MM_LOCALE = lang === "fr" ? "fr-FR" : "en-US";
+  window.MM_LANGS = LANGS;
+  window.MM_LOCALE = LOCALES[lang];
+  /** Boutique App Store du pays de la langue (recherche d'apps). */
+  window.MM_STORE = { fr: "fr", en: "us", es: "es", de: "de", pt: "br", ja: "jp" }[lang];
   window.mmSetLang = function (l) { try { localStorage.setItem(KEY, l); } catch (e) {} var u = new URL(location.href); u.searchParams.delete("lang"); location.href = u.href; };
   window.mmT = function (s) { return s; };
   var html = document.documentElement;
@@ -61,7 +66,7 @@
     if (exact.has(n)) { produced.add(norm(exact.get(n))); return exact.get(n); }
     // Durées courtes : « 30 j » → « 30d ».
     var dur = /^(\d+) j$/.exec(n);
-    if (dur) return dur[1] + "d";
+    if (dur) return dur[1] + ({ en: "d", es: " d", de: " T", pt: " d", ja: "日" })[lang];
     if (!hasLetter.test(n)) return null;
     if (cache.has(n)) return cache.get(n);
     var out = exact.has(n) ? exact.get(n) : null;
@@ -99,7 +104,7 @@
       next = lead + t + trail;
     }
     // « 12 % » s'écrit « 12% » en anglais.
-    if (next.indexOf("%") >= 0) next = next.replace(/(\d)[\s\u00a0\u202f]+%/g, "$1%");
+    if (next.indexOf("%") >= 0 && (lang === "en" || lang === "pt" || lang === "ja")) next = next.replace(/(\d)[\s\u00a0\u202f]+%/g, "$1%");
     if (next !== v) node.nodeValue = next;
   }
   function attr(el, name) {
@@ -120,5 +125,5 @@
     });
     root.querySelectorAll('meta[name="description"]').forEach(function (m) { var t = translate(m.content); if (t) m.content = t; });
   }
-  document.write('<script src="/i18n-en.js"><\/script>');
+  document.write('<script src="/i18n-' + lang + '.js"><\/script>');
 })();

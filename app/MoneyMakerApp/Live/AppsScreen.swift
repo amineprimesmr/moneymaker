@@ -20,7 +20,7 @@ private struct StoreInfo: Codable, Hashable {
 
     static func fetch(_ appId: String) async -> StoreInfo? {
         struct R: Decodable { let results: [StoreInfo] }
-        for country in MMLang.isFrench ? ["fr", "us"] : ["us", "fr"] {
+        for country in MMLang.store == "us" ? ["us", "fr"] : [MMLang.store, "us"] {
             guard let url = URL(string: "https://itunes.apple.com/lookup?id=\(appId)&country=\(country)"),
                   let (data, _) = try? await URLSession.shared.data(from: url),
                   let info = try? JSONDecoder().decode(R.self, from: data).results.first else { continue }
@@ -33,7 +33,7 @@ private struct StoreInfo: Codable, Hashable {
         struct R: Decodable { let results: [StoreInfo] }
         var q = URLComponents(string: "https://itunes.apple.com/search")!
         q.queryItems = [.init(name: "term", value: term), .init(name: "entity", value: "software"),
-                        .init(name: "country", value: MMLang.isFrench ? "fr" : "us"), .init(name: "limit", value: "25")]
+                        .init(name: "country", value: MMLang.store), .init(name: "limit", value: "25")]
         guard let url = q.url, let (data, _) = try? await URLSession.shared.data(from: url) else { return [] }
         return (try? JSONDecoder().decode(R.self, from: data).results) ?? []
     }

@@ -4,7 +4,7 @@
 // et pousse via pushInsight + fanOut (Slack/Discord). Parties pures testées : tests/anomalies.test.cjs.
 
 import { db, Project } from "./store";
-import { anomalyText, weeklyText, money as fmtMoney } from "./i18n";
+import { anomalyText, weeklyText, allLangs, money as fmtMoney, LOCALE, type Lang, type Txt, type ExtraLang } from "./i18n";
 import { startOfDay } from "./push";
 
 const DAY = 86400000;
@@ -56,7 +56,7 @@ export interface DayRow { revenue: number; newSubscriptions: number; trials: num
 export interface Anomaly {
   metric: AnomalyMetric; date: string; value: number; mean: number; std: number; zScore: number;
   direction: "up" | "down"; severity: "warning" | "critical"; good: boolean; projectId: string; projectName: string;
-  type: string; title: string; body: string; titleEn: string; bodyEn: string; at: number;
+  type: string; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt>; at: number;
 }
 
 export function meanStd(xs: number[]) {
@@ -83,14 +83,13 @@ export function detectAnomalies(project: { id: string; name: string }, history: 
     if (Math.abs(z) < threshold) continue;
     const direction = z > 0 ? "up" : "down";
     const good = (direction === "up") !== UP_IS_BAD[metric];
-    const fmt = (lang: "fr" | "en", v: number) => metric === "revenue" ? fmtMoney(lang, v, currency, 0) : (Math.round(v * 10) / 10).toLocaleString(lang === "fr" ? "fr-FR" : "en-US");
-    const fr = anomalyText("fr", metric, direction === "up", project.name, fmt("fr", value), fmt("fr", mean), z);
-    const en = anomalyText("en", metric, direction === "up", project.name, fmt("en", value), fmt("en", mean), z);
+    const fmt = (lang: Lang, v: number) => metric === "revenue" ? fmtMoney(lang, v, currency, 0) : (Math.round(v * 10) / 10).toLocaleString(LOCALE[lang]);
+    const texts = allLangs(l => anomalyText(l, metric, direction === "up", project.name, fmt(l, value), fmt(l, mean), z));
     out.push({
       metric, date, value, mean: Math.round(mean * 100) / 100, std: Math.round(std * 100) / 100, zScore: Math.round(z * 100) / 100,
       direction, severity: Math.abs(z) >= threshold + 2 ? "critical" : "warning", good, projectId: project.id, projectName: project.name,
       type: `ANOMALY_${metric.toUpperCase()}_${direction.toUpperCase()}`,
-      title: fr.title, body: fr.body, titleEn: en.title, bodyEn: en.body, at: now,
+      ...texts, at: now,
     });
   }
   return out;
@@ -119,7 +118,7 @@ export function dailyRows(txs: TxLite[], events: EvLite[], start: number, days: 
 }
 
 export interface WeeklySummary { projectId: string; projectName: string; currency: string; weekStart: string; revenueMicros: number; previousRevenueMicros: number;
-  revenueChange: number | null; mrrMicros: number; newSubscriptions: number; topCountry: string | null; title: string; body: string; titleEn: string; bodyEn: string }
+  revenueChange: number | null; mrrMicros: number; newSubscriptions: number; topCountry: string | null; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt> }
 
 /** Pure : semaine écoulée (7 jours civils dans `tz`) vs semaine d'avant. */
 export function weeklySummary(project: { id: string; name: string }, txs: TxLite[], events: EvLite[], mrrMicros: number, currency: string, now = Date.now(), tz = "UTC"): WeeklySummary {
@@ -133,13 +132,12 @@ export function weeklySummary(project: { id: string; name: string }, txs: TxLite
     byCountry.set(t.country ?? "??", (byCountry.get(t.country ?? "??") ?? 0) + Number(t.amountMicrosProject));
   const top = [...byCountry.entries()].filter(([c]) => c !== "??").sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const change = previous > 0 ? (revenue - previous) / previous : null;
-  const fr = weeklyText("fr", project.name, fmtMoney("fr", revenue, currency, 0), fmtMoney("fr", mrrMicros, currency, 0), change, newSubs, top);
-  const en = weeklyText("en", project.name, fmtMoney("en", revenue, currency, 0), fmtMoney("en", mrrMicros, currency, 0), change, newSubs, top);
+  const texts = allLangs(l => weeklyText(l, project.name, fmtMoney(l, revenue, currency, 0), fmtMoney(l, mrrMicros, currency, 0), change, newSubs, top));
   return {
     projectId: project.id, projectName: project.name, currency, weekStart: civilDate(today - 7),
     revenueMicros: Math.round(revenue), previousRevenueMicros: Math.round(previous), revenueChange: change === null ? null : Math.round(change * 1000) / 1000,
     mrrMicros: Math.round(mrrMicros), newSubscriptions: newSubs, topCountry: top,
-    title: fr.title, body: fr.body, titleEn: en.title, bodyEn: en.body,
+    ...texts,
   };
 }
 

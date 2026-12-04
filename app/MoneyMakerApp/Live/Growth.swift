@@ -79,6 +79,8 @@ struct AnomalyItem: Decodable, Hashable, Identifiable {
     var body: String? = nil
     var titleEn: String? = nil
     var bodyEn: String? = nil
+    /// Textes es/de/pt/ja générés par le serveur : `i18n[langue] = {title, body}`.
+    var i18n: [String: [String: String]]? = nil
     var direction: String? = nil
     var severity: String? = nil
     var good: Bool? = nil
@@ -568,8 +570,8 @@ struct GrowthSections: View {
                             .font(.system(size: 11, weight: .bold)).foregroundStyle(color)
                             .frame(width: 26, height: 26).background(color.opacity(0.12), in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(MMLang.pick(a.title, a.titleEn) ?? a.metric ?? String(localized: "Anomalie")).font(MMFont.system(13, .medium))
-                            if let b = MMLang.pick(a.body, a.bodyEn) { Text(b).font(MMFont.system(11)).foregroundStyle(MMColor.ink2).lineLimit(2) }
+                            Text(MMLang.pick(a.title, a.titleEn, a.i18n?[MMLang.code]?["title"]) ?? a.metric ?? String(localized: "Anomalie")).font(MMFont.system(13, .medium))
+                            if let b = MMLang.pick(a.body, a.bodyEn, a.i18n?[MMLang.code]?["body"]) { Text(b).font(MMFont.system(11)).foregroundStyle(MMColor.ink2).lineLimit(2) }
                         }
                         Spacer(minLength: 4)
                         if let d = a.date.flatMap({ ChartRow.parser.date(from: $0) }) {

@@ -365,7 +365,7 @@ async function tabAppStore(el) {
   const tracked = apps.map(a => ({ appId: a.appId, own: a.own !== false }));
   $("#search").onclick = async () => {
     const term = $("#q").value.trim(); if (!term) return;
-    const results = /^\d{6,}$/.test(term) ? [{ appId: term, name: `App ${term}` }] : (await api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_LANG === "fr" ? "fr" : "us"}`)).results;
+    const results = /^\d{6,}$/.test(term) ? [{ appId: term, name: `App ${term}` }] : (await api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_STORE}`)).results;
     $("#results").innerHTML = `<div class="card section"><table>${results.map(r => `<tr><td style="width:44px">${r.icon ? `<img src="${esc(r.icon)}" class="appicon sm" alt="">` : ""}</td><td><b><bdi>${esc(r.name)}</bdi></b><div class="muted"><bdi>${esc(r.developer ?? "")}</bdi> · ${esc(r.genreName ?? "")}</div></td>
       <td style="text-align:right;white-space:nowrap"><button class="small primary" data-add="${esc(r.appId)}" data-own="1">C'est mon app</button> <button class="small" data-add="${esc(r.appId)}" data-own="0">Concurrent</button></td></tr>`).join("") || `<tr><td class="muted">Aucun résultat</td></tr>`}</table></div>`;
     document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => save([...tracked.filter(t => t.appId !== b.dataset.add), { appId: b.dataset.add, own: b.dataset.own === "1" }]));
@@ -918,7 +918,7 @@ async function renderSettings(main) {
     <div id="proCard"></div>
     <div><p class="set-title">Date et région</p><div class="set-card">
       ${setRow("euro", "Devise d'affichage", `<select id="setCur" aria-label="Devise d'affichage"><option value="">Automatique</option>${CURRENCIES.map(c => `<option ${pref("mmCurrency") === c ? "selected" : ""}>${c}</option>`).join("")}</select>`)}
-      ${setRow("globe", "Langue", `<select id="setLang" aria-label="Langue"><option value="en" ${MM_LANG === "en" ? "selected" : ""}>English</option><option value="fr" ${MM_LANG === "fr" ? "selected" : ""}>Français</option></select>`)}
+      ${setRow("globe", "Langue", `<select id="setLang" aria-label="Langue">${[["en","English"],["fr","Français"],["es","Español"],["de","Deutsch"],["pt","Português"],["ja","日本語"]].map(([v, n]) => `<option value="${v}" ${MM_LANG === v ? "selected" : ""}>${n}</option>`).join("")}</select>`)}
       ${setRow("clock", "Heures", `<select id="setTz" aria-label="Fuseau des heures"><option value="">Locales</option><option value="1" ${pref("mmUTC") ? "selected" : ""}>UTC</option></select>`)}</div></div>
     <div><p class="set-title">Transactions</p><div class="set-card">
       ${setRow("bolt", "Ouvrir une vente", `<select id="setOpen" aria-label="Ouvrir une vente"><option value="transaction">Transaction</option><option value="customer" ${openAs === "customer" ? "selected" : ""}>Client</option></select>`)}</div></div>
@@ -1007,7 +1007,7 @@ async function newProjectDialog() {
   let appId = null;
   $("#pFind").onclick = async () => {
     const term = $("#pSearch").value.trim(); if (!term) return;
-    const { results } = await api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_LANG === "fr" ? "fr" : "us"}`);
+    const { results } = await api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_STORE}`);
     $("#pResults").innerHTML = results.slice(0, 5).map(r => `<div class="row pick" data-app="${esc(r.appId)}" data-name="${esc(r.name)}" style="gap:10px;padding:8px;border-radius:10px;cursor:pointer;margin-top:6px">
       <img src="${esc(r.icon)}" class="appicon sm" alt="" style="flex:0 0 40px"><div><b><bdi>${esc(r.name)}</bdi></b><div class="muted"><bdi>${esc(r.developer)}</bdi></div></div></div>`).join("") || `<p class="muted">Aucun résultat — tu peux créer sans.</p>`;
     document.querySelectorAll(".pick").forEach(el => el.onclick = () => {

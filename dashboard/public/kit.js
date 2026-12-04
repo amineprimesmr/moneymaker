@@ -76,8 +76,8 @@ const SYMBOLS = { EUR: "€", USD: "$", GBP: "£", JPY: "¥", CHF: "CHF", CAD: "
 const num = (v, d) => new Intl.NumberFormat(MM_LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 export function money(micros, cur = "EUR", compact = false) {
   const v = (micros ?? 0) / 1e6, sym = SYMBOLS[cur] ?? `${cur} `, abs = Math.abs(v);
-  // Anglais : symbole devant, signe moins avant le symbole (-€12.3k). Français : symbole collé après.
-  const fmt = (n, d, unit = "") => MM_LANG === "fr"
+  // Anglais, portugais, japonais : symbole devant (-€12.3k). Français, allemand, espagnol : symbole après.
+  const fmt = (n, d, unit = "") => MM_LANG === "fr" || MM_LANG === "de" || MM_LANG === "es"
     ? `${num(n, d)}${unit ? `\u00a0${unit}` : ""}${sym}`
     : `${n < 0 ? "-" : ""}${sym}${num(Math.abs(n), d)}${unit}`;
   if (compact && abs >= 1e6) return fmt(v / 1e6, abs >= 1e7 ? 0 : 1, "M");

@@ -640,7 +640,7 @@ export async function renderApps(main) {
     if (!term) { results = []; return paintHome(); }
     timer = setTimeout(async () => {
       if (!results.length) body.innerHTML = `<div class="skeleton" style="height:88px"></div>`;
-      const r = await h.api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_LANG === "fr" ? "fr" : "us"}`).catch(() => ({ results: [] }));
+      const r = await h.api(`/v1/appstore/search?term=${encodeURIComponent(term)}&country=${MM_STORE}`).catch(() => ({ results: [] }));
       if (q.value.trim() !== term) return;
       results = (r.results ?? []).map(a => ({ ...a, appId: String(a.appId) }));
       body.innerHTML = results.map(appRow).join("") || `<div class="card"><p class="muted" style="margin:0">Aucune app trouvée.</p></div>`;

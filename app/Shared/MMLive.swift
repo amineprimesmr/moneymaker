@@ -318,7 +318,7 @@ extension MoneyMakerClient {
         var body = fields
         body["tz"] = TimeZone.current.identifier
         body["env"] = MMShared.apnsEnvironment
-        body["lang"] = MMLang.isFrench ? "fr" : "en"
+        body["lang"] = MMLang.code
         let _: Ack = try await send("PUT", "devices/\(MMShared.deviceId)", body: body)
     }
 
@@ -421,8 +421,16 @@ struct CustomerDetail: Decodable {
     let events: [FeedEvent]
 }
 
-/// Texte serveur bilingue : la variante anglaise quand l'app tourne en anglais.
+/// Langue de l'app et choix du texte serveur dans cette langue.
 enum MMLang {
     static let isFrench = Bundle.main.preferredLocalizations.first?.hasPrefix("fr") ?? true
-    static func pick(_ fr: String?, _ en: String?) -> String? { isFrench ? fr : (en ?? fr) }
+    /// Langue de l'app parmi celles traduites (fr, en, es, de, pt, ja), envoyée au serveur pour les notifications.
+    static let code: String = {
+        let l = String((Bundle.main.preferredLocalizations.first ?? "en").prefix(2))
+        return ["fr", "en", "es", "de", "pt", "ja"].contains(l) ? l : "en"
+    }()
+    /// Boutique App Store du pays de la langue (recherche d'apps).
+    static var store: String { ["fr": "fr", "es": "es", "de": "de", "pt": "br", "ja": "jp"][code] ?? "us" }
+    /// Texte serveur : français, sinon la langue de l'app (`other`, quand le serveur la fournit), sinon l'anglais.
+    static func pick(_ fr: String?, _ en: String?, _ other: String? = nil) -> String? { isFrench ? fr : (other ?? en ?? fr) }
 }

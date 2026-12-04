@@ -10,7 +10,7 @@
 
 import { db } from "./store";
 import { convertMicros } from "./engine";
-import { insightText, money as fmtMoney, payoutLabel, DEADLINE_LABEL } from "./i18n";
+import { insightText, money as fmtMoney, payoutLabel, DEADLINE_LABEL, allLangs, type Lang, type Txt, type ExtraLang } from "./i18n";
 import { computeWaterfall, financeSettings, FinanceSettings, Tx, VAT } from "./finance";
 import { civilDay, civilDayStart, firstSaleAt, projectTz } from "./anomalies";
 
@@ -199,20 +199,16 @@ export async function accountingCsv(uid: string, month: string, projectIds?: str
 
 // ── Alertes intelligentes ───────────────────────────────────────────────────
 
-export interface Insight { type: "SALES_DROP" | "SALES_SPIKE" | "REFUND_SPIKE" | "BILLING_FAILURES" | "FIRST_SALE_COUNTRY"; projectId: string; projectName: string; title: string; body: string; titleEn: string; bodyEn: string; at: number }
+export interface Insight { type: "SALES_DROP" | "SALES_SPIKE" | "REFUND_SPIKE" | "BILLING_FAILURES" | "FIRST_SALE_COUNTRY"; projectId: string; projectName: string; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt>; at: number }
 
 /** Pure : compare la veille à la moyenne quotidienne des `baseline.days` jours précédents (28 au plus) — unit-tested. */
 export function detectInsights(project: { id: string; name: string }, yesterday: { revenue: number; refunds: number; billing: number; countries: string[] },
   baseline: { revenuePerDay: number; refundsPerDay: number; billingPerDay: number; knownCountries: Set<string>; days?: number }, currency: string, now = Date.now()): Insight[] {
   const days = baseline.days ?? 28;
   const out: Insight[] = [];
-  const fr = (v: number) => fmtMoney("fr", v, currency, 0), en = (v: number) => fmtMoney("en", v, currency, 0);
   const base = { projectId: project.id, projectName: project.name, at: now };
-  const both = (type: Insight["type"], f: (lang: "fr" | "en") => { title: string; body: string }) => {
-    const a = f("fr"), b = f("en");
-    out.push({ ...base, type, title: a.title, body: a.body, titleEn: b.title, bodyEn: b.body });
-  };
-  const m = (lang: "fr" | "en") => lang === "fr" ? fr : en;
+  const both = (type: Insight["type"], f: (lang: Lang) => Txt) => out.push({ ...base, type, ...allLangs(f) });
+  const m = (lang: Lang) => (v: number) => fmtMoney(lang, v, currency, 0);
   // Moins de 7 jours d'historique : une moyenne n'a pas de sens, pas d'alerte de ventes.
   if (days >= 7 && baseline.revenuePerDay >= 20e6 && yesterday.revenue < baseline.revenuePerDay * 0.4)
     both("SALES_DROP", l => insightText.SALES_DROP(l, project.name, m(l)(yesterday.revenue), m(l)(baseline.revenuePerDay), days));
