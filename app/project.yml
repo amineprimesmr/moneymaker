@@ -71,6 +71,7 @@ targets:
     dependencies:
       - package: PostHog
       - target: MoneyMakerWidgets
+      - target: MoneyMakerNotifications
   MoneyMakerWidgets:
     type: app-extension
     platform: iOS
@@ -97,6 +98,30 @@ targets:
       properties:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # Ajoute le logo du business dans les notifications.
+  MoneyMakerNotifications:
+    type: app-extension
+    platform: iOS
+    sources: [Notifications]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.moneymaker.app.notifications
+        TARGETED_DEVICE_FAMILY: "1,2"
+        PRODUCT_NAME: MoneyMakerNotifications
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: MoneyMaker
+      configs:
+        Debug:
+          PROVISIONING_PROFILE_SPECIFIER: MoneyMaker Notifications Dev 20261204
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: MoneyMaker Notifications AppStore 20261204
+          CODE_SIGN_IDENTITY: Apple Distribution
+    info:
+      path: Notifications/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
   # Outil de captures App Store : rend les vrais widgets en PNG (simulateur uniquement).
   WidgetShots:
     type: application

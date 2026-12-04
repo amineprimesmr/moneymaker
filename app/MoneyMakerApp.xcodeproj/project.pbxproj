@@ -48,6 +48,7 @@
 		61170279A414431D3574F060 /* WidgetShotsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 396EF7084D644B385DD90578 /* WidgetShotsApp.swift */; };
 		6AEB914EAE0C6F91F7B661D2 /* levelup.caf in Resources */ = {isa = PBXBuildFile; fileRef = D388B48B0EC4821BE9AE43EB /* levelup.caf */; };
 		6C437D9CEE116445C4FB19A9 /* MoneyMakerWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7462A45DA2C0BCD45AD96986 /* MoneyMakerWidgets.swift */; };
+		6E04EFD6765C42E990CB5AAE /* MoneyMakerNotifications.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C994C58B2A71278ACA42FB43 /* MoneyMakerNotifications.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7373A56139635C616E4FEEB0 /* land.json in Resources */ = {isa = PBXBuildFile; fileRef = A925D692B3BCE98ECBB2187E /* land.json */; };
 		7418A8547EE764B7E40C6A98 /* MMInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451D713AE517F26284C13278 /* MMInsights.swift */; };
 		761153704D711A83EFB3C6D7 /* PostHog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953420FF7BA3D03EBFF399BC /* PostHog.swift */; };
@@ -83,6 +84,7 @@
 		CA68DE642D5D62C2073F7CB3 /* MoneyMakerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8346FDA0BD79B0D1B72220BE /* MoneyMakerClient.swift */; };
 		CEDDC69A385E8CAB9876B54A /* MMBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEDC7A287FA4B2CDD2F6A5FD /* MMBadge.swift */; };
 		CFF1C47E4F810548E456301E /* IGShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FEDDB5B290C751F9B01CBDA /* IGShell.swift */; };
+		D154D036FC1C05818187575B /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F49E5757EF5C294FC06FF3C0 /* NotificationService.swift */; };
 		D395D7F7DCDBB20354E1772B /* RCWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336E7C5A2396FA2E832FA819 /* RCWidgets.swift */; };
 		D59B1CD2A847B77BFAFE0632 /* MMBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEDC7A287FA4B2CDD2F6A5FD /* MMBadge.swift */; };
 		DD055D734B50B18D7BDBA8A8 /* CachedImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98A641DEF15038E8304BEEE0 /* CachedImage.swift */; };
@@ -100,6 +102,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4CBF1CC50C912444E5E45F9A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 961FBAF6F790968A4F52CC3B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 51A8A19AC5E0A02FBD740AD3;
+			remoteInfo = MoneyMakerNotifications;
+		};
 		7DD04A6ED59469FEA76E887D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 961FBAF6F790968A4F52CC3B /* Project object */;
@@ -124,6 +133,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				3D6DAEE438D7AD2116843369 /* MoneyMakerWidgets.appex in Embed Foundation Extensions */,
+				6E04EFD6765C42E990CB5AAE /* MoneyMakerNotifications.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -188,6 +198,8 @@
 		C21C1B609F5745CA0CD1EC26 /* Leaderboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Leaderboard.swift; sourceTree = "<group>"; };
 		C73C4CE142E8383DF54EED22 /* MoneyMaker.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MoneyMaker.entitlements; sourceTree = "<group>"; };
 		C7D2D93D296848814FDB457A /* MoneyMakerUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoneyMakerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C994C58B2A71278ACA42FB43 /* MoneyMakerNotifications.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MoneyMakerNotifications.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC470F604B81D27E79953B5B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		CEF2C55340E1A6229E1A78CE /* AutoTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoTour.swift; sourceTree = "<group>"; };
 		CF4DA20AAFA948BD458F8224 /* AgentSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSetup.swift; sourceTree = "<group>"; };
 		D388B48B0EC4821BE9AE43EB /* levelup.caf */ = {isa = PBXFileReference; path = levelup.caf; sourceTree = "<group>"; };
@@ -200,6 +212,7 @@
 		F31884D50702504A2657805C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		F3B41418F536B2A74FBF8D7D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		F4144027ADBE57BF8FB2AC8F /* LaunchSplash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchSplash.swift; sourceTree = "<group>"; };
+		F49E5757EF5C294FC06FF3C0 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		F4C830002B2BC4B3D96025D8 /* MoneyMakerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyMakerApp.swift; sourceTree = "<group>"; };
 		F8609E850E6E511A47AC0F87 /* countries.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = countries.json; sourceTree = "<group>"; };
 		F88B72061DA7660BF3CEB1FD /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
@@ -253,6 +266,7 @@
 			isa = PBXGroup;
 			children = (
 				944EE90DD1E20BC8E42C0E3A /* MoneyMakerApp */,
+				AE5E6AA6595303D6035461FC /* Notifications */,
 				9F995471F5DECAA4B24AC8F3 /* Shared */,
 				DF2C4CEA183922AAA0D3B92E /* UITests */,
 				1C20AD602793523327E33839 /* Widgets */,
@@ -265,6 +279,7 @@
 			isa = PBXGroup;
 			children = (
 				45EBE436171160AF8EA3DF70 /* MoneyMaker.app */,
+				C994C58B2A71278ACA42FB43 /* MoneyMakerNotifications.appex */,
 				C7D2D93D296848814FDB457A /* MoneyMakerUITests.xctest */,
 				5A389B5ED64940A8BC40C6A3 /* MoneyMakerWidgets.appex */,
 				07F6EC84619636688C1DCB35 /* WidgetShots.app */,
@@ -298,6 +313,15 @@
 				8346FDA0BD79B0D1B72220BE /* MoneyMakerClient.swift */,
 			);
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		AE5E6AA6595303D6035461FC /* Notifications */ = {
+			isa = PBXGroup;
+			children = (
+				CC470F604B81D27E79953B5B /* Info.plist */,
+				F49E5757EF5C294FC06FF3C0 /* NotificationService.swift */,
+			);
+			path = Notifications;
 			sourceTree = "<group>";
 		};
 		D49CB7361FCEEE546FC310AC /* Live */ = {
@@ -393,6 +417,7 @@
 			);
 			dependencies = (
 				80BB988BE82F95B82AC8AC4A /* PBXTargetDependency */,
+				92C1DF3F3008D21300990406 /* PBXTargetDependency */,
 			);
 			name = MoneyMaker;
 			packageProductDependencies = (
@@ -438,6 +463,23 @@
 			productReference = C7D2D93D296848814FDB457A /* MoneyMakerUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		51A8A19AC5E0A02FBD740AD3 /* MoneyMakerNotifications */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E65A3324C9E8AC929154DF18 /* Build configuration list for PBXNativeTarget "MoneyMakerNotifications" */;
+			buildPhases = (
+				0B41B3AF9B0987904B8A4275 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MoneyMakerNotifications;
+			packageProductDependencies = (
+			);
+			productName = MoneyMakerNotifications;
+			productReference = C994C58B2A71278ACA42FB43 /* MoneyMakerNotifications.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		6098FF2C800EADD7638A9B42 /* MoneyMakerWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F5C653C41A00ABA9110CC1B8 /* Build configuration list for PBXNativeTarget "MoneyMakerWidgets" */;
@@ -478,6 +520,10 @@
 						ProvisioningStyle = Automatic;
 						TestTargetID = 0789D875C7C756186C42961A;
 					};
+					51A8A19AC5E0A02FBD740AD3 = {
+						DevelopmentTeam = F2CJGJ69XU;
+						ProvisioningStyle = Manual;
+					};
 					6098FF2C800EADD7638A9B42 = {
 						DevelopmentTeam = F2CJGJ69XU;
 						ProvisioningStyle = Manual;
@@ -504,6 +550,7 @@
 			targets = (
 				0789D875C7C756186C42961A /* MoneyMaker */,
 				6098FF2C800EADD7638A9B42 /* MoneyMakerWidgets */,
+				51A8A19AC5E0A02FBD740AD3 /* MoneyMakerNotifications */,
 				1FCCA274F0CEF6E01563C673 /* WidgetShots */,
 				33AF70CF0274E844D0640F9D /* MoneyMakerUITests */,
 			);
@@ -545,6 +592,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0B41B3AF9B0987904B8A4275 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D154D036FC1C05818187575B /* NotificationService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4016D77808574C2829EDFEC2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -664,6 +719,11 @@
 			target = 6098FF2C800EADD7638A9B42 /* MoneyMakerWidgets */;
 			targetProxy = 7DD04A6ED59469FEA76E887D /* PBXContainerItemProxy */;
 		};
+		92C1DF3F3008D21300990406 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 51A8A19AC5E0A02FBD740AD3 /* MoneyMakerNotifications */;
+			targetProxy = 4CBF1CC50C912444E5E45F9A /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -729,6 +789,26 @@
 			};
 			name = Release;
 		};
+		10FBEBFA1604B632D3E718CF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Notifications/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MoneyMaker;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.moneymaker.app.notifications;
+				PRODUCT_NAME = MoneyMakerNotifications;
+				PROVISIONING_PROFILE_SPECIFIER = "MoneyMaker Notifications AppStore 20261204";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		27F6D7DD600B6F5C87EA6CC1 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -751,6 +831,25 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		57B38C76310CFA8F828A0F58 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Notifications/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = MoneyMaker;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.moneymaker.app.notifications;
+				PRODUCT_NAME = MoneyMakerNotifications;
+				PROVISIONING_PROFILE_SPECIFIER = "MoneyMaker Notifications Dev 20261204";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		8770B4CDFE4E875B59BDF996 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -994,6 +1093,15 @@
 			buildConfigurations = (
 				F886F8250D139942BCCA9457 /* Debug */,
 				AA75CE3184F49A8AF68EC520 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E65A3324C9E8AC929154DF18 /* Build configuration list for PBXNativeTarget "MoneyMakerNotifications" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57B38C76310CFA8F828A0F58 /* Debug */,
+				10FBEBFA1604B632D3E718CF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

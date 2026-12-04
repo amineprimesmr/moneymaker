@@ -172,6 +172,24 @@ export function eventNotification(project: Project, e: Record<string, any>, pref
   };
 }
 
+/** Adresse du logo hébergé d'un business (null s'il n'en a pas). */
+export async function projectIcon(id: string): Promise<string | null> {
+  const v = (await db.doc(`projects/${id}`).get().catch(() => null))?.get("iconVersion");
+  return v ? `${process.env.MONEYMAKER_PUBLIC_BASE ?? "https://usemoneymaker.com"}/v1/icons/${id}?v=${v}` : null;
+}
+
+/** Logo d'un des business du compte, pour la notification de test. */
+export async function anyProjectIcon(uid: string): Promise<string | null> {
+  const snap = await db.collection("projects").where("members", "array-contains", uid).select("iconVersion").get();
+  const d = snap.docs.find(p => p.get("iconVersion"));
+  return d ? projectIcon(d.id) : null;
+}
+
+/** Logo du business à droite de la notification : l'extension iOS MoneyMakerNotifications le télécharge et l'attache. */
+export function withIcon<T extends { aps: object }>(payload: T, icon: string | null) {
+  return icon ? { ...payload, aps: { ...payload.aps, "mutable-content": 1 }, icon } : payload;
+}
+
 export function rankingNotification(project: Project, a: Record<string, any>, lang: Lang = "fr") {
   const titles = RANK_TITLES[lang], charts = CHART_NAMES[lang];
   return {
@@ -362,6 +380,7 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
   if (!devices.length) return {};
   const stats = { alerts: 0, widgets: 0, live: 0, failed: 0 };
   const isRevenue = REVENUE.has(e.type) || e.type === "REFUND";
+  const icon = devices.length ? await projectIcon(project.id) : null;
   const todayCache = new Map<string, Promise<Today>>();
   const today = (d: Device & { uid: string }) => {
     const k = `${d.uid}|${d.tz}|${d.currency}`;
@@ -372,7 +391,7 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
     const prefs = { ...DEFAULT_PREFS, ...d.prefs };
     const t = isRevenue && !e.isSandbox ? await today(d).catch(() => undefined) : undefined;
     const jobs: Promise<void>[] = [];
-    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", eventNotification(project, e, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris"))
+    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, e, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris"), icon))
       .then(async r => { r.status === 200 ? stats.alerts++ : stats.failed++; await prune(d, "apnsToken", r); }));
     if (isRevenue && !e.isSandbox) {
       if (d.widgetPushToken) jobs.push(apnsSend(d.env, d.widgetPushToken, "widgets", { aps: { "content-changed": true } })
@@ -414,22 +433,24 @@ async function updateLiveActivity(d: Device & { uid: string }, t: Today, prefs: 
 
 export async function pushRanking(project: Project, a: Record<string, any>): Promise<number> {
   const devices = await devicesFor(project.members);
+  const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
   await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.rankings && !(d.prefs?.mutedProjects ?? []).includes(project.id) && (a.own !== false))
-    .map(async d => { const r = await apnsSend(d.env, d.apnsToken!, "alert", rankingNotification(project, a, normLang(d.lang))); if (r.status === 200) sent++; await prune(d, "apnsToken", r); }));
+    .map(async d => { const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon(rankingNotification(project, a, normLang(d.lang)), icon)); if (r.status === 200) sent++; await prune(d, "apnsToken", r); }));
   return sent;
 }
 
 /** Alerte intelligente (plan.ts) → notification à chaque membre qui l'accepte. */
 export async function pushInsight(project: Project, i: { title: string; body: string; titleEn?: string; bodyEn?: string; type: string; good?: boolean }): Promise<number> {
   const devices = await devicesFor(project.members);
+  const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
   await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.insights && !(d.prefs?.mutedProjects ?? []).includes(project.id)).map(async d => {
     const en = normLang(d.lang) === "en" && i.titleEn && i.bodyEn;
-    const r = await apnsSend(d.env, d.apnsToken!, "alert", {
+    const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon({
       aps: { alert: en ? { title: i.titleEn, body: i.bodyEn } : { title: i.title, body: i.body }, "thread-id": `insights-${project.id}`, "interruption-level": i.type === "WEEKLY_SUMMARY" ? "passive" : i.type === "SALES_SPIKE" || i.type === "FIRST_SALE_COUNTRY" || i.good ? "active" : "time-sensitive", category: "EVENT", sound: "default" },
       projectId: project.id, url: `moneymaker://project/${project.id}`,
-    });
+    }, icon));
     if (r.status === 200) sent++;
     await prune(d, "apnsToken", r);
   }));

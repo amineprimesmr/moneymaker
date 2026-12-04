@@ -17,7 +17,7 @@ FREE=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 # Projet Xcode regénéré seulement si la liste des fichiers ou project.yml a changé
 # (le regénérer à chaque fois relance une planification complète).
 SIG="$DD/moneymaker-sources.sig"
-NOW=$( { cat project.yml; /usr/bin/find MoneyMakerApp Shared Widgets WidgetShots UITests -type f ! -path '*.xcassets/*' ! -name .DS_Store | sort; } | shasum | cut -d' ' -f1)
+NOW=$( { cat project.yml; /usr/bin/find MoneyMakerApp Shared Widgets Notifications WidgetShots UITests -type f ! -path '*.xcassets/*' ! -name .DS_Store | sort; } | shasum | cut -d' ' -f1)
 if [[ ! -f "$SIG" || "$(cat "$SIG")" != "$NOW" ]]; then
   echo "Liste des fichiers changée : projet Xcode regénéré."
   xcodegen generate --quiet || exit 4
