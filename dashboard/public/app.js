@@ -102,6 +102,8 @@ $("#forgot").onclick = async () => {
 };
 
 onAuthStateChanged(auth, async user => {
+  // Indice pour la page d'accueil (landing/src/main.tsx) : sans compte connecté, elle s'affiche sans attendre Firebase.
+  try { user ? localStorage.setItem("mmAuth", "1") : localStorage.removeItem("mmAuth"); } catch {}
   $("#login").classList.toggle("hidden", Boolean(user));
   $("#app").classList.toggle("hidden", !user);
   if (user) { await ready; await acceptPendingInvite(); await loadProjects(); readHash(); route(); proReturn(); }
