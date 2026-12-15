@@ -1,6 +1,6 @@
 import {
   SignedDataVerifier, Environment, AppStoreServerAPIClient, JWSTransactionDecodedPayload,
-  JWSRenewalInfoDecodedPayload, ResponseBodyV2DecodedPayload,
+  JWSRenewalInfoDecodedPayload, ResponseBodyV2DecodedPayload, APIException, ExtendReasonCode, ExtendRenewalDateRequest, ExtendRenewalDateResponse,
 } from "@apple/app-store-server-library";
 import { APPLE_ROOT_CERTIFICATES } from "./appleRootCertificates";
 import { handleConsumptionRequest, recordRefundOutcome } from "./refund";
@@ -177,4 +177,46 @@ export async function ingestAppleNotification(project: Project, signedPayload: s
       .catch(e => console.error("refund_declined", e));
   }
   return { notificationType: n.notificationType, subtype: n.subtype, appUserId, ...result };
+}
+
+/** Jours offerts sur un abonnement Apple actif : Apple repousse le prochain paiement (parrainage, geste commercial).
+ *  Limites d'Apple : 90 jours par appel, 2 appels par client et par an. `refused` = Apple a dit non, rien n'a changé ;
+ *  toute autre erreur est incertaine (l'appel a pu aboutir). */
+type ExtendClient = { extendSubscriptionRenewalDate(id: string, r: ExtendRenewalDateRequest): Promise<ExtendRenewalDateResponse> };
+export function parseExtendDays(v: unknown): number {
+  const n = typeof v === "number" ? v : NaN;
+  if (!Number.isInteger(n) || n < 1 || n > 90) throw new HttpError(400, "invalid_days", "days: 1 to 90");
+  return n;
+}
+/** L'abonnement Apple en cours qui se renouvelle ; l'essai gratuit est exclu (Apple refuse). */
+export function extendablePurchase(list: Purchase[], now = Date.now()): Purchase | null {
+  return list.filter(p => p.store === "app_store" && p.type === "subscription" && p.status === "active" && p.willRenew && !p.isTrial
+    && (p.expiresAt ?? 0) > now).sort((a, b) => Number(a.isSandbox) - Number(b.isSandbox) || (b.expiresAt ?? 0) - (a.expiresAt ?? 0))[0] ?? null;
+}
+export async function callExtend(client: ExtendClient, purchaseId: string, days: number, requestId: string): Promise<number | null> {
+  let r: ExtendRenewalDateResponse;
+  try {
+    r = await client.extendSubscriptionRenewalDate(purchaseId, { extendByDays: days, extendReasonCode: ExtendReasonCode.OTHER, requestIdentifier: requestId });
+  } catch (e) {
+    if (e instanceof APIException && e.httpStatusCode >= 400 && e.httpStatusCode < 500) {
+      const code = Number(e.apiError);
+      throw new HttpError(409, code === 4030005 ? "extension_limit" : "extension_refused", `Apple ${e.httpStatusCode} ${e.apiError ?? ""}`.trim());
+    }
+    throw new HttpError(502, "apple_uncertain", "Apple did not confirm the extension");
+  }
+  if (r.success === false) throw new HttpError(409, "extension_refused");
+  return r.effectiveDate ?? null;
+}
+export async function extendAppleSubscription(project: Project, appUserId: string, list: Purchase[], days: number, requestId: string) {
+  const purchase = extendablePurchase(list);
+  if (!purchase) throw new HttpError(409, "no_renewing_subscription");
+  const creds = await getCredentials(project.id), bundleId = project.config.apple?.bundleId;
+  if (!creds.apple?.privateKey || !bundleId) throw new HttpError(409, "apple_not_configured");
+  const env = purchase.isSandbox ? Environment.SANDBOX : Environment.PRODUCTION;
+  const client = new AppStoreServerAPIClient(creds.apple.privateKey, creds.apple.keyId, creds.apple.issuerId, bundleId, env);
+  const effective = await callExtend(client, purchase.id, days, requestId);
+  // Même période, nouvelle échéance : pas d'événement de renouvellement, donc pas de faux revenu.
+  const fresh = await refreshFromServer(project, purchase.id, env).catch(() => null);
+  if (fresh) await upsertPurchase(project, appUserId, fresh, [`apple:${purchase.id}`]).catch(e => console.error("extend refresh", e));
+  return { extended: true, days, expiresAt: effective ?? fresh?.expiresAt ?? null };
 }

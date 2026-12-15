@@ -9,7 +9,7 @@ import {
   db, getProject, createProject, customerInfo, mergeCustomers, isAnonymousId, touchCustomer, sdkPlatform, installsSince, resolveKey, issueKey, revokeProjectKeys, revokeKeysIssuedBy,
   upsertPurchase, lookupIndex, accountUUID, Project, ProjectConfig, getCredentials, KeyRecord, DEFAULT_CONFIG, CustomerCenterConfig,
 } from "./store";
-import { ingestAppleTransaction, ingestAppleNotification } from "./apple";
+import { ingestAppleTransaction, ingestAppleNotification, extendAppleSubscription, parseExtendDays } from "./apple";
 import { sanitizeRefundControl, refundStats, DEFAULT_REFUND_CONTROL } from "./refund";
 import { ingestGooglePurchase, ingestGoogleNotification } from "./google";
 import { ingestStripeWebhook, createCheckout, createPortal, guessableCustomerId } from "./stripe";
@@ -490,6 +490,16 @@ route("POST", "/v1/customers/:id/offers/apple/sign", async (req, _res, [id]) => 
   const signature = new PromotionalOfferSignatureCreator(creds.apple.privateKey, creds.apple.keyId, bundleId)
     .createSignature(productId, offerId, appAccountToken, nonce, timestamp);
   return { keyIdentifier: creds.apple.keyId, nonce, timestamp, signature, appAccountToken };
+});
+
+/** Clé secrète seulement : offre des jours sur l'abonnement Apple en cours (le prochain paiement est repoussé). */
+route("POST", "/v1/customers/:id/apple/extend", async (req, _res, [id]) => {
+  const project = await rcProject(req, true);
+  const appUserId = cleanId(decodeURIComponent(id)), days = parseExtendDays(req.body?.days);
+  const requestId = cleanId(String(req.body?.requestId ?? ""), 64);
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new HttpError(400, "invalid_request_id");
+  const purchases = await db.collection(`projects/${project.id}/customers/${appUserId}/purchases`).get();
+  return extendAppleSubscription(project, appUserId, purchases.docs.map(d => d.data() as Purchase), days, requestId);
 });
 
 route("POST", "/v1/customers/:id/stripe/checkout", async (req, _res, [id]) =>
