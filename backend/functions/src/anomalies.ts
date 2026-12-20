@@ -45,14 +45,16 @@ export async function firstSaleAt(pid: string): Promise<number | null> {
   return real ? Number(real.get("at")) : snap.size === 50 ? Number(snap.docs[49].get("at")) : null;
 }
 
-export const ANOMALY_METRICS = ["revenue", "newSubscriptions", "trials", "refunds", "billingIssues", "churn"] as const;
+// Pas d'essais : leur nombre varie trop d'un jour à l'autre (pub, vidéo qui marche) et une alerte « essais inhabituellement
+// hauts » ne dit rien d'utile (beaucoup sont arrêtés dans l'heure). Supprimée à la demande d'Amine le 20 déc. 2026.
+export const ANOMALY_METRICS = ["revenue", "newSubscriptions", "refunds", "billingIssues", "churn"] as const;
 export type AnomalyMetric = typeof ANOMALY_METRICS[number];
 /** Sens « mauvais » d'une hausse : pour les remboursements, une hausse est négative. */
-const UP_IS_BAD: Record<AnomalyMetric, boolean> = { revenue: false, newSubscriptions: false, trials: false, refunds: true, billingIssues: true, churn: true };
+const UP_IS_BAD: Record<AnomalyMetric, boolean> = { revenue: false, newSubscriptions: false, refunds: true, billingIssues: true, churn: true };
 /** Volume minimal (moyenne ou valeur du jour) sous lequel on ne signale rien : bruit des petits nombres. */
-const MIN_VOLUME: Record<AnomalyMetric, number> = { revenue: 20e6, newSubscriptions: 3, trials: 3, refunds: 3, billingIssues: 3, churn: 3 };
+const MIN_VOLUME: Record<AnomalyMetric, number> = { revenue: 20e6, newSubscriptions: 3, refunds: 3, billingIssues: 3, churn: 3 };
 
-export interface DayRow { revenue: number; newSubscriptions: number; trials: number; refunds: number; billingIssues: number; churn: number }
+export interface DayRow { revenue: number; newSubscriptions: number; refunds: number; billingIssues: number; churn: number }
 export interface Anomaly {
   metric: AnomalyMetric; date: string; value: number; mean: number; std: number; zScore: number;
   direction: "up" | "down"; severity: "warning" | "critical"; good: boolean; projectId: string; projectName: string;
@@ -100,7 +102,7 @@ export interface EvLite { at: number; type: string; isTrial?: boolean; isSandbox
 
 /** Pure : agrège transactions et événements en `days` lignes quotidiennes, à partir du jour civil de `start` dans `tz`. */
 export function dailyRows(txs: TxLite[], events: EvLite[], start: number, days: number, tz = "UTC"): DayRow[] {
-  const rows: DayRow[] = Array.from({ length: days }, () => ({ revenue: 0, newSubscriptions: 0, trials: 0, refunds: 0, billingIssues: 0, churn: 0 }));
+  const rows: DayRow[] = Array.from({ length: days }, () => ({ revenue: 0, newSubscriptions: 0, refunds: 0, billingIssues: 0, churn: 0 }));
   const first = civilDay(start, tz), idx = (t: number) => civilDay(t, tz) - first;
   for (const t of txs) {
     const i = idx(t.at); if (t.isSandbox || i < 0 || i >= days) continue;
@@ -109,7 +111,6 @@ export function dailyRows(txs: TxLite[], events: EvLite[], start: number, days: 
   for (const e of events) {
     const i = idx(e.at); if (e.isSandbox || i < 0 || i >= days) continue;
     if ((e.type === "INITIAL_PURCHASE" && !e.isTrial) || e.type === "TRIAL_CONVERTED") rows[i].newSubscriptions++;
-    else if (e.type === "TRIAL_STARTED") rows[i].trials++;
     else if (e.type === "REFUND") rows[i].refunds++;
     else if (e.type === "BILLING_ISSUE") rows[i].billingIssues++;
     else if (e.type === "EXPIRATION") rows[i].churn++;

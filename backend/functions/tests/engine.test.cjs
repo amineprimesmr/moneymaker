@@ -53,6 +53,8 @@ test("metrics + MRR", () => {
   const m = computeMetrics([base, { ...base, id: "2", isTrial: true }, { ...base, id: "3", expiresAt: now - 1 }], p => p.id, "EUR");
   assert.equal(m.activeSubscriptions, 1); assert.equal(m.activeTrials, 1); assert.equal(m.mrrMicros, 9_990_000);
   assert.equal(m.activeCustomers, 2);
+  // Essai arrêté (renouvellement coupé) : plus compté dans les essais en cours.
+  assert.equal(computeMetrics([{ ...base, isTrial: true }, { ...base, id: "2", isTrial: true, willRenew: false }], p => p.id, "EUR").activeTrials, 1);
   assert.equal(isoPeriodToMonths("P1Y"), 12); assert.equal(isoPeriodToMonths("P1M"), 1);
 });
 

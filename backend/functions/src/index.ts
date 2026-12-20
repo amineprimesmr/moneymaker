@@ -144,15 +144,14 @@ export const insightsDaily = onSchedule({ schedule: "0 7 * * *", timeZone: "Euro
         await ref.set(i);
         if (!quietInsight(i)) await pushInsight(project, i).catch(e => console.error("insight push", e));
       }
-      // Anomalies (z-score sur 28 jours, anomalies.ts). Pas de doublon de push avec SALES_DROP / SALES_SPIKE du même jour.
-      const fired = new Set(insights.map(i => i.type));
+      // Anomalies (z-score sur 28 jours, anomalies.ts) : gardées dans la carte Anomalies de l'app, jamais notifiées
+      // (ni téléphone, ni Slack/Discord). « X inhabituellement haut/bas » sur de petits volumes, c'est du bruit : décision
+      // d'Amine du 20 déc. 2026 après trois matins de « Essais inhabituellement haut ». Les vraies alertes (ventes, records,
+      // remboursements, paiements en échec) restent notifiées par les insights ci-dessus.
       for (const a of await anomaliesForProject(project)) {
         const ref = db.doc(`projects/${d.id}/anomalies/${a.date}-${a.metric}`);
         if ((await ref.get()).exists) continue;
-        const dup = a.metric === "revenue" && (fired.has("SALES_DROP") || fired.has("SALES_SPIKE"));
-        const pushed = dup || quietInsight(a) ? 0 : await pushInsight(project, a).catch(e => { console.error("anomaly push", e); return 0; });
-        const integrations = await fanOut(project, await getCredentials(d.id), a, "alert").catch(() => ({}));
-        await ref.set({ ...a, pushed, integrations });
+        await ref.set({ ...a, pushed: 0, integrations: {} });
       }
     } catch (e) { console.error("insights", d.id, e); }
   }

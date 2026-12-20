@@ -97,6 +97,20 @@ test("trial funnel / conversion / cancellation", () => {
   const mv = computeChart("active_trials_movement", { ...empty, events }, opts());
   assert.equal(mv.summary.new, 3);
   assert.equal(mv.summary.converted, -2);
+  assert.equal(mv.summary.cancelled, -1);
+  assert.equal(mv.summary.value, 0); // 3 essais : 2 convertis, 1 arrêté
+});
+
+test("active trials: an essai arrêté leaves the count the day it is stopped", () => {
+  const purchases = [
+    sub({ appUserId: "t1", purchasedAt: T0, expiresAt: T0 + 30 * DAY, isTrial: true }),
+    sub({ appUserId: "t2", purchasedAt: T0, expiresAt: T0 + 30 * DAY, isTrial: true, willRenew: false }),
+  ];
+  const events = [ev("CANCELLATION", "t2", T0 + 3 * DAY + 3600000, { isTrial: true })];
+  const r = computeChart("active_trials", { ...empty, purchases, events }, opts());
+  assert.equal(r.series[2].value, 2); // fin du jour 2 : pas encore arrêté
+  assert.equal(r.series[3].value, 1); // arrêté le jour 3
+  assert.equal(r.summary.value, 1);
 });
 
 test("subscription retention by monthly cohort", () => {

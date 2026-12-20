@@ -301,12 +301,12 @@ export const insightText = {
 // ── Anomalies et résumé hebdo (anomalies.ts) ────────────────────────────────
 
 export const ANOMALY_LABEL: Record<Lang, Record<string, string>> = {
-  fr: { revenue: "Revenu", newSubscriptions: "Nouveaux abonnés", trials: "Essais", refunds: "Remboursements", billingIssues: "Problèmes de paiement", churn: "Abonnements perdus" },
-  en: { revenue: "Revenue", newSubscriptions: "New subscribers", trials: "Trials", refunds: "Refunds", billingIssues: "Billing issues", churn: "Lost subscriptions" },
-  es: { revenue: "Ingresos", newSubscriptions: "Nuevos suscriptores", trials: "Pruebas", refunds: "Reembolsos", billingIssues: "Problemas de pago", churn: "Suscripciones perdidas" },
-  de: { revenue: "Umsatz", newSubscriptions: "Neue Abonnenten", trials: "Testphasen", refunds: "Erstattungen", billingIssues: "Zahlungsprobleme", churn: "Verlorene Abos" },
-  pt: { revenue: "Receita", newSubscriptions: "Novos assinantes", trials: "Testes", refunds: "Reembolsos", billingIssues: "Problemas de pagamento", churn: "Assinaturas perdidas" },
-  ja: { revenue: "収益", newSubscriptions: "新規登録者", trials: "トライアル", refunds: "返金", billingIssues: "支払いの問題", churn: "解約" },
+  fr: { revenue: "Revenu", newSubscriptions: "Nouveaux abonnés", refunds: "Remboursements", billingIssues: "Problèmes de paiement", churn: "Abonnements perdus" },
+  en: { revenue: "Revenue", newSubscriptions: "New subscribers", refunds: "Refunds", billingIssues: "Billing issues", churn: "Lost subscriptions" },
+  es: { revenue: "Ingresos", newSubscriptions: "Nuevos suscriptores", refunds: "Reembolsos", billingIssues: "Problemas de pago", churn: "Suscripciones perdidas" },
+  de: { revenue: "Umsatz", newSubscriptions: "Neue Abonnenten", refunds: "Erstattungen", billingIssues: "Zahlungsprobleme", churn: "Verlorene Abos" },
+  pt: { revenue: "Receita", newSubscriptions: "Novos assinantes", refunds: "Reembolsos", billingIssues: "Problemas de pagamento", churn: "Assinaturas perdidas" },
+  ja: { revenue: "収益", newSubscriptions: "新規登録者", refunds: "返金", billingIssues: "支払いの問題", churn: "解約" },
 };
 
 export function anomalyText(lang: Lang, metric: string, up: boolean, name: string, value: string, mean: string, z: number): Txt {

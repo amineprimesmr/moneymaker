@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const A = require("../lib/anomalies");
 
 const P = { id: "p1", name: "MonApp" }, DAY = 86400000;
-const row = (o = {}) => ({ revenue: 100e6, newSubscriptions: 10, trials: 20, refunds: 1, billingIssues: 1, churn: 5, ...o });
+const row = (o = {}) => ({ revenue: 100e6, newSubscriptions: 10, refunds: 1, billingIssues: 1, churn: 5, ...o });
 const history = Array.from({ length: 28 }, (_, i) => row({ revenue: 100e6 + (i % 5) * 4e6, newSubscriptions: 9 + (i % 3) }));
 
 test("normal day: nothing", () => {
@@ -21,6 +21,12 @@ test("revenue crash and refund spike are flagged with direction and severity", (
   assert.equal(ref.good, false);
   assert.equal(ref.severity, "critical");
   assert.match(rev.title, /Revenu/);
+});
+
+test("trials are never an anomaly (no « essais inhabituellement hauts »)", () => {
+  assert.ok(!A.ANOMALY_METRICS.includes("trials"));
+  const quiet = Array.from({ length: 28 }, () => ({ ...row(), trials: 0 }));
+  assert.deepEqual(A.detectAnomalies(P, quiet, { ...row(), trials: 40 }, "d", "EUR"), []);
 });
 
 test("small volumes and short history are ignored; flat series do not explode", () => {

@@ -158,7 +158,6 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
 
   const subs = d.purchases.filter(p => isSub(p));
   const activeCount = (t: number) => subs.reduce((n, p) => n + (paidActiveAt(p, t) ? 1 : 0), 0);
-  const trialCount = (t: number) => subs.reduce((n, p) => n + (trialActiveAt(p, t) ? 1 : 0), 0);
   // MRR actif : un abonnement résilié sort du MRR à sa résiliation (dernier événement CANCELLATION connu,
   // sinon maintenant), pas à la fin de sa période payée.
   const cancelAt = new Map<string, number>();
@@ -167,6 +166,9 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
   }
   const mrrActiveAt = (p: ChartPurchase, t: number) => paidActiveAt(p, t) &&
     (p.willRenew !== false || t < (cancelAt.get(`${p.appUserId}\u0000${p.productId}`) ?? o.now));
+  // Essais en cours : un essai arrêté (renouvellement coupé) en sort le jour de l'arrêt, comme le MRR.
+  const trialCount = (t: number) => subs.reduce((n, p) => n + (trialActiveAt(p, t) &&
+    (p.willRenew !== false || t < (cancelAt.get(`${p.appUserId}\u0000${p.productId}`) ?? o.now)) ? 1 : 0), 0);
   const mrrAt = (t: number) => Math.round(subs.reduce((n, p) => n + (isPaidEveryMonth(p.periodMonths) && mrrActiveAt(p, t) ? monthlyMicros(p.priceMicros, p.currency, p.periodMonths, cur) : 0), 0));
 
   switch (name as ChartName) {
@@ -202,15 +204,18 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
         mrr ? "MRR actif (abonnements payés chaque mois seulement) : une résiliation compte comme perdue le jour même ; un changement de produit compte comme perte + nouveau." : undefined);
     }
     case "active_trials_movement": {
+      // Un essai arrêté sort des essais en cours le jour de l'arrêt (cancelled, négatif) ; sa fin de période
+      // ensuite ne le retire pas une deuxième fois. Un essai réactivé y revient.
       const rows = empty().map(r => ({ ...r, new: 0, converted: 0, expired: 0, cancelled: 0 }));
       for (const e of d.events) {
         const i = indexOf(bs, e.at); if (i < 0) continue;
         if (e.type === "TRIAL_STARTED") rows[i].new++;
         else if (e.type === "TRIAL_CONVERTED") rows[i].converted--;
-        else if (e.type === "EXPIRATION" && e.isTrial) rows[i].expired--;
-        else if (e.type === "CANCELLATION" && e.isTrial) rows[i].cancelled++;
+        else if (e.type === "EXPIRATION" && e.isTrial && e.wasRenewing !== false) rows[i].expired--;
+        else if (e.type === "CANCELLATION" && e.isTrial) rows[i].cancelled--;
+        else if (e.type === "UNCANCELLATION" && e.isTrial) rows[i].cancelled++;
       }
-      const series = rows.map(r => ({ ...r, value: r.new + r.converted + r.expired } as ChartPoint));
+      const series = rows.map(r => ({ ...r, value: r.new + r.converted + r.expired + r.cancelled } as ChartPoint));
       return res("count", series, sumSummary(series, ["new", "converted", "expired", "cancelled", "value"]));
     }
     case "revenue":

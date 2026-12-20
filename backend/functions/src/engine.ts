@@ -182,6 +182,8 @@ export interface Metrics {
   renewingSubscriptions: number;
   /** Abonnés qui portent le MRR : payés chaque mois et pas résiliés. */
   monthlySubscriptions: number;
+  /** Essais en cours : un essai arrêté par l'utilisateur (renouvellement coupé) n'en fait plus partie,
+   *  même s'il garde l'accès jusqu'à la fin de l'essai : il ne paiera jamais. */
   activeTrials: number;
   activeCustomers: number;
   willNotRenew: number;
@@ -201,7 +203,7 @@ export function computeMetrics(purchases: Purchase[], customerOf: (p: Purchase) 
     customers.add(customerOf(p));
     if (p.type !== "subscription") continue;
     const mrr = mrrMicros(p, currency, now);
-    if (p.isTrial) m.activeTrials++; else { m.activeSubscriptions++; if (p.willRenew) m.renewingSubscriptions++; if (p.willRenew && isPaidEveryMonth(p.periodMonths)) m.monthlySubscriptions++; }
+    if (p.isTrial) { if (p.willRenew) m.activeTrials++; } else { m.activeSubscriptions++; if (p.willRenew) m.renewingSubscriptions++; if (p.willRenew && isPaidEveryMonth(p.periodMonths)) m.monthlySubscriptions++; }
     if (!p.willRenew) m.willNotRenew++;
     if (p.billingIssue) m.billingIssues++;
     m.mrrMicros += mrr;

@@ -1043,7 +1043,7 @@ const CHARTS = {
   non_subscription_purchases: ["Achats hors abonnement", "bars"], subscription_status: ["Statut des abonnements", "bars"], paywall: ["Paywall", "line"],
   ad_revenue: ["Revenus publicitaires", "bars"], ad_impressions: ["Impressions publicitaires", "bars"], ad_ecpm: ["eCPM publicitaire", "line"], arpdau: ["ARPDAU (pub)", "line"],
 };
-const MOVE_KEYS = { active_subscriptions_movement: ["new", "reactivated", "churned"], mrr_movement: ["new", "reactivated", "churned"], active_trials_movement: ["new", "converted", "expired"], subscription_status: ["active", "cancelled_active", "grace", "billing_retry"] };
+const MOVE_KEYS = { active_subscriptions_movement: ["new", "reactivated", "churned"], mrr_movement: ["new", "reactivated", "churned"], active_trials_movement: ["new", "converted", "cancelled", "expired"], subscription_status: ["active", "cancelled_active", "grace", "billing_retry"] };
 const MOVE_LABEL = { new: "Nouveaux", reactivated: "Réactivés", churned: "Perdus", converted: "Convertis", expired: "Expirés", active: "Actifs", cancelled_active: "Annulés (encore actifs)", grace: "Période de grâce", billing_retry: "Relance de paiement", revenue: "Revenus", refunds: "Remboursements", net: "Net", transactions: "Transactions", amount: "Montant", customers: "Clients", payingCustomers: "Clients payants", converted: "Convertis", started: "Essais démarrés", stillActive: "Toujours actifs", cancelled: "Annulés", pending: "En cours", churned: "Perdus", impressions: "Affichages", conversions: "Achats", purchaseStarts: "Achats commencés", closes: "Fermetures", immature: "Trop récents", cohorts: "Cohortes", expired: "Expirés", conversionDays: "Fenêtre (jours)" };
 const MOVE_COLOR = ["#00F19F", "#2E8BFF", "#FF5C7A", "#FFB547"];
 
