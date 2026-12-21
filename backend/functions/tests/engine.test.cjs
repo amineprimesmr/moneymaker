@@ -232,6 +232,8 @@ test("diffEvents: refund reversed, no reactivation right after purchase", () => 
   assert.deepEqual(diffEvents({ ...base, status: "refunded" }, { ...base, updatedAt: 3000 }), ["REFUND_REVERSED"]);
   assert.deepEqual(diffEvents(base, { ...base, willRenew: true, updatedAt: 1000 + 60000 }), []);
   assert.deepEqual(diffEvents(base, { ...base, willRenew: true, updatedAt: 1000 + 3600000 }), ["UNCANCELLATION"]);
+  // Annulation déjà signalée : la reprise compte même quelques minutes après le début de l'essai.
+  assert.deepEqual(diffEvents({ ...base, isTrial: true, cancelledAt: 61000 }, { ...base, isTrial: true, willRenew: true, updatedAt: 121000 }), ["UNCANCELLATION"]);
 });
 
 test("stripe: MRR with several items and discounts", () => {

@@ -34,7 +34,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   fr: {
     INITIAL_PURCHASE: "Nouvel abonné", NON_RENEWING_PURCHASE: "Nouvel achat", TRIAL_CONVERTED: "Essai converti", RENEWAL: "Renouvellement",
     TRIAL_STARTED: "Essai démarré", CANCELLATION: "Abonnement résilié", TRIAL_CANCELLATION: "Essai annulé", EXPIRATION: "Abonnement expiré",
-    TRIAL_EXPIRATION: "Essai terminé sans achat", BILLING_ISSUE: "Problème de paiement", BILLING_RECOVERED: "Paiement récupéré",
+    TRIAL_UNCANCELLATION: "Essai réactivé", BILLING_ISSUE: "Problème de paiement", BILLING_RECOVERED: "Paiement récupéré",
     REFUND: "Remboursement", REFUND_REQUESTED: "Demande de remboursement", REFUND_DECLINED: "Remboursement refusé par Apple",
     REFUND_REVERSED: "Remboursement annulé", REVOKED: "Accès révoqué", UNCANCELLATION: "Réabonné", PRODUCT_CHANGE: "Changement de formule",
     PAUSED: "Abonnement en pause", GRANT: "Accès offert", TEST: "Notification de test",
@@ -42,7 +42,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   en: {
     INITIAL_PURCHASE: "New subscriber", NON_RENEWING_PURCHASE: "New purchase", TRIAL_CONVERTED: "Trial converted", RENEWAL: "Renewal",
     TRIAL_STARTED: "Trial started", CANCELLATION: "Subscription cancelled", TRIAL_CANCELLATION: "Trial cancelled", EXPIRATION: "Subscription expired",
-    TRIAL_EXPIRATION: "Trial ended without purchase", BILLING_ISSUE: "Billing issue", BILLING_RECOVERED: "Payment recovered",
+    TRIAL_UNCANCELLATION: "Trial reactivated", BILLING_ISSUE: "Billing issue", BILLING_RECOVERED: "Payment recovered",
     REFUND: "Refund", REFUND_REQUESTED: "Refund requested", REFUND_DECLINED: "Refund declined by Apple",
     REFUND_REVERSED: "Refund reversed", REVOKED: "Access revoked", UNCANCELLATION: "Resubscribed", PRODUCT_CHANGE: "Plan changed",
     PAUSED: "Subscription paused", GRANT: "Access granted", TEST: "Test notification",
@@ -50,7 +50,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   es: {
     INITIAL_PURCHASE: "Nuevo suscriptor", NON_RENEWING_PURCHASE: "Nueva compra", TRIAL_CONVERTED: "Prueba convertida", RENEWAL: "Renovación",
     TRIAL_STARTED: "Prueba iniciada", CANCELLATION: "Suscripción cancelada", TRIAL_CANCELLATION: "Prueba cancelada", EXPIRATION: "Suscripción vencida",
-    TRIAL_EXPIRATION: "Prueba terminada sin compra", BILLING_ISSUE: "Problema de pago", BILLING_RECOVERED: "Pago recuperado",
+    TRIAL_UNCANCELLATION: "Prueba reactivada", BILLING_ISSUE: "Problema de pago", BILLING_RECOVERED: "Pago recuperado",
     REFUND: "Reembolso", REFUND_REQUESTED: "Solicitud de reembolso", REFUND_DECLINED: "Reembolso rechazado por Apple",
     REFUND_REVERSED: "Reembolso anulado", REVOKED: "Acceso revocado", UNCANCELLATION: "Resuscrito", PRODUCT_CHANGE: "Cambio de plan",
     PAUSED: "Suscripción en pausa", GRANT: "Acceso otorgado", TEST: "Notificación de prueba",
@@ -58,7 +58,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   de: {
     INITIAL_PURCHASE: "Neuer Abonnent", NON_RENEWING_PURCHASE: "Neuer Kauf", TRIAL_CONVERTED: "Testphase umgewandelt", RENEWAL: "Verlängerung",
     TRIAL_STARTED: "Testphase gestartet", CANCELLATION: "Abo gekündigt", TRIAL_CANCELLATION: "Testphase gekündigt", EXPIRATION: "Abo abgelaufen",
-    TRIAL_EXPIRATION: "Testphase ohne Kauf beendet", BILLING_ISSUE: "Zahlungsproblem", BILLING_RECOVERED: "Zahlung nachgeholt",
+    TRIAL_UNCANCELLATION: "Testphase reaktiviert", BILLING_ISSUE: "Zahlungsproblem", BILLING_RECOVERED: "Zahlung nachgeholt",
     REFUND: "Erstattung", REFUND_REQUESTED: "Erstattung angefragt", REFUND_DECLINED: "Erstattung von Apple abgelehnt",
     REFUND_REVERSED: "Erstattung rückgängig gemacht", REVOKED: "Zugriff entzogen", UNCANCELLATION: "Erneut abonniert", PRODUCT_CHANGE: "Tarif gewechselt",
     PAUSED: "Abo pausiert", GRANT: "Zugriff gewährt", TEST: "Testbenachrichtigung",
@@ -66,7 +66,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   pt: {
     INITIAL_PURCHASE: "Novo assinante", NON_RENEWING_PURCHASE: "Nova compra", TRIAL_CONVERTED: "Teste convertido", RENEWAL: "Renovação",
     TRIAL_STARTED: "Teste iniciado", CANCELLATION: "Assinatura cancelada", TRIAL_CANCELLATION: "Teste cancelado", EXPIRATION: "Assinatura expirada",
-    TRIAL_EXPIRATION: "Teste encerrado sem compra", BILLING_ISSUE: "Problema de pagamento", BILLING_RECOVERED: "Pagamento recuperado",
+    TRIAL_UNCANCELLATION: "Teste reativado", BILLING_ISSUE: "Problema de pagamento", BILLING_RECOVERED: "Pagamento recuperado",
     REFUND: "Reembolso", REFUND_REQUESTED: "Pedido de reembolso", REFUND_DECLINED: "Reembolso recusado pela Apple",
     REFUND_REVERSED: "Reembolso revertido", REVOKED: "Acesso revogado", UNCANCELLATION: "Reassinou", PRODUCT_CHANGE: "Mudança de plano",
     PAUSED: "Assinatura pausada", GRANT: "Acesso concedido", TEST: "Notificação de teste",
@@ -74,7 +74,7 @@ export const EVENT_TITLES: Record<Lang, Record<string, string>> = {
   ja: {
     INITIAL_PURCHASE: "新規サブスクライバー", NON_RENEWING_PURCHASE: "新規購入", TRIAL_CONVERTED: "トライアルから有料へ", RENEWAL: "更新",
     TRIAL_STARTED: "トライアル開始", CANCELLATION: "サブスクリプション解約", TRIAL_CANCELLATION: "トライアル解約", EXPIRATION: "サブスクリプション期限切れ",
-    TRIAL_EXPIRATION: "トライアル終了(購入なし)", BILLING_ISSUE: "支払いの問題", BILLING_RECOVERED: "支払い回復",
+    TRIAL_UNCANCELLATION: "トライアル再開", BILLING_ISSUE: "支払いの問題", BILLING_RECOVERED: "支払い回復",
     REFUND: "返金", REFUND_REQUESTED: "返金リクエスト", REFUND_DECLINED: "Appleが返金を却下",
     REFUND_REVERSED: "返金取り消し", REVOKED: "アクセス取り消し", UNCANCELLATION: "再登録", PRODUCT_CHANGE: "プラン変更",
     PAUSED: "サブスクリプション一時停止", GRANT: "アクセス付与", TEST: "テスト通知",
@@ -117,9 +117,9 @@ export const RC_EVENTS: Record<string, { emoji: string } & Partial<Record<Lang, 
   EXPIRATION: { emoji: "⌛",
     en: { title: "Expiration", body: p => `A customer's subscription of ${p} just expired.` },
     fr: { title: "Expiration", body: p => `L'abonnement ${p} d'un client vient d'expirer.` } },
-  TRIAL_EXPIRATION: { emoji: "⌛",
-    en: { title: "Trial Expiration", body: p => `A customer's free trial of ${p} just ended without converting.` },
-    fr: { title: "Essai expiré", body: p => `L'essai gratuit de ${p} d'un client vient de se terminer sans achat.` } },
+  TRIAL_UNCANCELLATION: { emoji: "✅",
+    en: { title: "Trial Reactivated", body: p => `A customer who had cancelled just reactivated their free trial of ${p}.` },
+    fr: { title: "Essai réactivé", body: p => `Un client qui avait annulé vient de réactiver son essai gratuit de ${p}.` } },
   UNCANCELLATION: { emoji: "✅",
     en: { title: "Uncancellation", body: p => `A customer just turned auto-renew back on for ${p}.` },
     fr: { title: "Réabonnement", body: p => `Un client vient de réactiver le renouvellement de ${p}.` } },
@@ -544,11 +544,11 @@ const RC_MORE: Record<string, RcMore> = {
     de: { title: "Abgelaufen", body: p => `Das Abo ${p} eines Kunden ist gerade abgelaufen.` },
     pt: { title: "Expiração", body: p => `A assinatura de ${p} de um cliente acabou de expirar.` },
     ja: { title: "期限切れ", body: p => `お客様の ${p} のサブスクリプションが期限切れになりました。` } },
-  TRIAL_EXPIRATION: {
-    es: { title: "Prueba vencida", body: p => `La prueba gratuita de ${p} de un cliente terminó sin compra.` },
-    de: { title: "Testphase abgelaufen", body: p => `Die Testphase von ${p} eines Kunden ist ohne Kauf abgelaufen.` },
-    pt: { title: "Teste expirado", body: p => `O teste grátis de ${p} de um cliente terminou sem compra.` },
-    ja: { title: "トライアル終了", body: p => `お客様の ${p} の無料トライアルが購入なしで終了しました。` } },
+  TRIAL_UNCANCELLATION: {
+    es: { title: "Prueba reactivada", body: p => `Un cliente que había cancelado acaba de reactivar su prueba gratuita de ${p}.` },
+    de: { title: "Testphase reaktiviert", body: p => `Ein Kunde, der gekündigt hatte, hat gerade seine Testphase von ${p} reaktiviert.` },
+    pt: { title: "Teste reativado", body: p => `Um cliente que tinha cancelado acabou de reativar o teste grátis de ${p}.` },
+    ja: { title: "トライアル再開", body: p => `解約したお客様が ${p} の無料トライアルを再開しました。` } },
   UNCANCELLATION: {
     es: { title: "Resuscripción", body: p => `Un cliente acaba de reactivar la renovación de ${p}.` },
     de: { title: "Erneut abonniert", body: p => `Ein Kunde hat die automatische Verlängerung von ${p} wieder aktiviert.` },

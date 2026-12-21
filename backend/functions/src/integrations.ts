@@ -1,6 +1,7 @@
 // Third-party fan-out for subscription events and App Store alerts (RevenueCat-style integrations).
 import { Project, Credentials } from "./store";
 import * as C from "./connectors";
+import { isTrialEnd } from "./engine";
 
 export interface IntegrationSecrets {
   slackWebhookUrl?: string;
@@ -77,8 +78,9 @@ export async function fanOut(project: Project, creds: Credentials, e: Record<str
   };
   const text = describe(project, e);
   const jobs: Promise<void>[] = [];
-  if (s.slackWebhookUrl) jobs.push(run("slack", () => post(s.slackWebhookUrl!, { text })));
-  if (s.discordWebhookUrl) jobs.push(run("discord", () => post(s.discordWebhookUrl!, { content: text.replace(/\*/g, "**") })));
+  const quiet = isTrialEnd(e); // Slack et Discord : mêmes règles que le téléphone
+  if (s.slackWebhookUrl && !quiet) jobs.push(run("slack", () => post(s.slackWebhookUrl!, { text })));
+  if (s.discordWebhookUrl && !quiet) jobs.push(run("discord", () => post(s.discordWebhookUrl!, { content: text.replace(/\*/g, "**") })));
 
   // Analytics tools only get real subscription events (not ranking alerts, not sandbox).
   if (kind === "event" && !e.isSandbox && e.type !== "TEST") {

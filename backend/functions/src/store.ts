@@ -235,6 +235,7 @@ export async function upsertPurchase(
     }
     if (opts.renewalUnknown) purchase = keepRenewal(prev, purchase, now);
     const events = opts.silent ? [] : diffEvents(prev, purchase);
+    purchase = { ...purchase, cancelledAt: purchase.willRenew ? null : events.includes("CANCELLATION") ? now : purchase.cancelledAt ?? prev?.cancelledAt ?? null };
     // Monnaie virtuelle (wallet.ts) : lectures du journal avant toute écriture de la transaction.
     const walletOps = await readWalletOps(tx, customerRef, walletOpsFor((project.config as any).virtualCurrencies, purchase, events));
     const purchases = allSnap.docs.map(d => d.data() as Purchase).filter(p => p.id !== purchase.id).concat(purchase);

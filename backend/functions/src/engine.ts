@@ -24,6 +24,7 @@ export interface Purchase {
   country?: string | null;   // ISO alpha-2 of the storefront / billing address
   affiliate?: boolean;       // vente apportée par un affilié (code de parrainage dans les métadonnées Stripe)
   productName?: string | null; // nom lisible du produit (Stripe : nom du produit), affiché à la place de l'identifiant
+  cancelledAt?: number | null; // résiliation signalée et toujours en cours (posé par upsertPurchase, effacé à la réactivation)
 }
 
 export type EventType =
@@ -103,10 +104,16 @@ export function diffEvents(prev: Purchase | undefined, next: Purchase): EventTyp
   }
   if (prev.willRenew && !next.willRenew && isPurchaseActive(next)) ev.push("CANCELLATION");
   // Réabonnement : seulement après une vraie résiliation, pas quand le store confirme le renouvellement
-  // automatique juste après l'achat (doublon « Réactivation » avec « Nouvel abonné »).
-  if (!prev.willRenew && next.willRenew && isPurchaseActive(next) && next.updatedAt - prev.latestPurchaseAt > 15 * 60000) ev.push("UNCANCELLATION");
+  // automatique juste après l'achat (doublon « Réactivation » avec « Nouvel abonné »). Une résiliation déjà signalée
+  // (cancelledAt) lève le doute : un essai annulé puis repris dans les minutes qui suivent est bien une réactivation.
+  if (!prev.willRenew && next.willRenew && isPurchaseActive(next) && (prev.cancelledAt || next.updatedAt - prev.latestPurchaseAt > 15 * 60000)) ev.push("UNCANCELLATION");
   return [...new Set(ev)];
 }
+
+/** Fin d'un essai sans achat : jamais montrée ni notifiée (décision d'Amine du 22 déc. 2026). L'essai perdu a déjà été
+ *  signalé par « Essai annulé » ou « Problème de paiement » ; après une annulation, seule la réactivation compte.
+ *  L'événement reste enregistré et part toujours aux webhooks, qui s'en servent pour fermer l'accès. */
+export const isTrialEnd = (e: { type?: string; isTrial?: boolean }) => e.type === "EXPIRATION" && e.isTrial === true;
 
 /** Reçu envoyé par l'app sans information de renouvellement (Apple ne la met pas dans la transaction) :
  *  « inconnu » ne veut pas dire « résilié ». On garde l'état connu ; un achat récent ou une nouvelle période se renouvelle. */

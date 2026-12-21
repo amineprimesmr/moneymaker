@@ -31,6 +31,13 @@ test("wants: prefs, sandbox, muted projects", () => {
   assert.equal(wants(DEFAULT_PREFS, "p1", { type: "CANCELLATION" }), true); // résiliations notifiées par défaut (comme RevenueCat)
   assert.equal(wants({ ...DEFAULT_PREFS, churn: false }, "p1", { type: "CANCELLATION" }), false);
   assert.equal(wants({ ...DEFAULT_PREFS, churn: false, trials: true }, "p1", { type: "CANCELLATION", isTrial: true }), true); // essai annulé → préférence « essais »
+  // Essai : annulé et réactivé notifiés, fin d'essai jamais (avec ou sans annulation avant).
+  assert.equal(wants({ ...DEFAULT_PREFS, churn: false }, "p1", { type: "UNCANCELLATION", isTrial: true }), true);
+  assert.equal(wants({ ...DEFAULT_PREFS, trials: false }, "p1", { type: "UNCANCELLATION", isTrial: true }), false);
+  for (const wasRenewing of [true, false, null]) assert.equal(wants(DEFAULT_PREFS, "p1", { type: "EXPIRATION", isTrial: true, wasRenewing }), false);
+  assert.equal(wants(DEFAULT_PREFS, "p1", { type: "EXPIRATION", isTrial: false }), true);
+  const back = l => eventNotification(project, { ...sale, type: "UNCANCELLATION", isTrial: true }, DEFAULT_PREFS, undefined, "EUR", l).aps.alert.title;
+  assert.match(back("fr"), /Essai réactivé/); assert.match(back("de"), /Testphase reaktiviert/);
   for (const type of ["REFUND_REQUESTED", "REFUND_DECLINED", "REFUND_REVERSED"]) assert.equal(wants(DEFAULT_PREFS, "p1", { type }), true);
   assert.equal(wants({ ...DEFAULT_PREFS, refunds: false }, "p1", { type: "REFUND_REQUESTED" }), false);
   assert.equal(wants(DEFAULT_PREFS, "p1", { type: "TEST", isSandbox: true }), true);

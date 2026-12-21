@@ -11,7 +11,7 @@
 import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
-import { convertMicros, readableProductId } from "./engine";
+import { convertMicros, isTrialEnd, readableProductId } from "./engine";
 import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, storedText } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
@@ -21,7 +21,7 @@ export const BUNDLE_ID = "io.moneymaker.app";
 export interface PushPrefs {
   sales: boolean;       // INITIAL_PURCHASE, NON_RENEWING_PURCHASE, TRIAL_CONVERTED
   renewals: boolean;    // RENEWAL
-  trials: boolean;      // TRIAL_STARTED
+  trials: boolean;      // TRIAL_STARTED, essai annulé, essai réactivé (jamais la fin d'un essai : isTrialEnd)
   churn: boolean;       // CANCELLATION, EXPIRATION
   billing: boolean;     // BILLING_ISSUE, BILLING_RECOVERED
   refunds: boolean;     // REFUND, REVOKED
@@ -116,7 +116,7 @@ const PREF_FOR: Record<string, keyof PushPrefs> = {
 };
 /** Événements d'essai : rangés avec les essais, pas avec les résiliations d'abonnés payants. */
 const prefKey = (e: Record<string, any>): keyof PushPrefs | undefined =>
-  e.isTrial && (e.type === "CANCELLATION" || e.type === "EXPIRATION") ? "trials" : PREF_FOR[e.type];
+  isTrialEnd(e) ? undefined : e.isTrial && (e.type === "CANCELLATION" || e.type === "UNCANCELLATION") ? "trials" : PREF_FOR[e.type];
 
 
 const REVENUE = new Set(["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE", "TRIAL_CONVERTED", "RENEWAL"]);
@@ -146,7 +146,7 @@ export function eventNotification(project: Project, e: Record<string, any>, pref
   const isRevenue = REVENUE.has(e.type) && !e.isTrial && e.priceMicros > 0;
   const late = isRevenue && isLateEvent(e);
   const amount = e.priceMicros > 0 && !e.isTrial ? formatMoney(e.priceMicros, e.currency, lang) : "";
-  const key = e.isTrial && e.type === "CANCELLATION" ? "TRIAL_CANCELLATION" : e.isTrial && e.type === "EXPIRATION" ? "TRIAL_EXPIRATION" : e.type;
+  const key = e.isTrial && e.type === "CANCELLATION" ? "TRIAL_CANCELLATION" : e.isTrial && e.type === "UNCANCELLATION" ? "TRIAL_UNCANCELLATION" : e.type;
   const rc = RC_EVENTS[key];
   // Produit tel que RevenueCat l'affiche (« X Pro weekly ») : nom du produit + période s'il ne la contient pas déjà.
   const name = e.productName || readableProductId(e.productId);
