@@ -110,10 +110,13 @@ export function diffEvents(prev: Purchase | undefined, next: Purchase): EventTyp
   return [...new Set(ev)];
 }
 
-/** Fin d'un essai sans achat : jamais montrée ni notifiée (décision d'Amine du 22 déc. 2026). L'essai perdu a déjà été
- *  signalé par « Essai annulé » ou « Problème de paiement » ; après une annulation, seule la réactivation compte.
+/** Fin d'accès déjà annoncée : jamais montrée ni notifiée (décision d'Amine du 22 déc. 2026).
+ *  - Essai : déjà signalé par « Essai annulé » ou « Problème de paiement » ; après une annulation, seule la réactivation compte.
+ *  - Abonnement payant : seulement s'il était déjà résilié (wasRenewing === false). Sans résiliation avant (paiement
+ *    refusé, résiliation immédiate Stripe), « Expiration » est la seule annonce du départ : elle reste.
  *  L'événement reste enregistré et part toujours aux webhooks, qui s'en servent pour fermer l'accès. */
-export const isTrialEnd = (e: { type?: string; isTrial?: boolean }) => e.type === "EXPIRATION" && e.isTrial === true;
+export const isKnownEnd = (e: { type?: string; isTrial?: boolean; wasRenewing?: boolean | null }) =>
+  e.type === "EXPIRATION" && (e.isTrial === true || e.wasRenewing === false);
 
 /** Reçu envoyé par l'app sans information de renouvellement (Apple ne la met pas dans la transaction) :
  *  « inconnu » ne veut pas dire « résilié ». On garde l'état connu ; un achat récent ou une nouvelle période se renouvelle. */

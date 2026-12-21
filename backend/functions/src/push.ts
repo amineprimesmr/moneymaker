@@ -11,7 +11,7 @@
 import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
-import { convertMicros, isTrialEnd, readableProductId } from "./engine";
+import { convertMicros, isKnownEnd, readableProductId } from "./engine";
 import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, storedText } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
@@ -21,8 +21,8 @@ export const BUNDLE_ID = "io.moneymaker.app";
 export interface PushPrefs {
   sales: boolean;       // INITIAL_PURCHASE, NON_RENEWING_PURCHASE, TRIAL_CONVERTED
   renewals: boolean;    // RENEWAL
-  trials: boolean;      // TRIAL_STARTED, essai annulé, essai réactivé (jamais la fin d'un essai : isTrialEnd)
-  churn: boolean;       // CANCELLATION, EXPIRATION
+  trials: boolean;      // TRIAL_STARTED, essai annulé, essai réactivé (jamais la fin d'un essai : isKnownEnd)
+  churn: boolean;       // CANCELLATION, EXPIRATION sans résiliation avant (isKnownEnd)
   billing: boolean;     // BILLING_ISSUE, BILLING_RECOVERED
   refunds: boolean;     // REFUND, REVOKED
   rankings: boolean;    // App Store ranking alerts
@@ -116,7 +116,7 @@ const PREF_FOR: Record<string, keyof PushPrefs> = {
 };
 /** Événements d'essai : rangés avec les essais, pas avec les résiliations d'abonnés payants. */
 const prefKey = (e: Record<string, any>): keyof PushPrefs | undefined =>
-  isTrialEnd(e) ? undefined : e.isTrial && (e.type === "CANCELLATION" || e.type === "UNCANCELLATION") ? "trials" : PREF_FOR[e.type];
+  isKnownEnd(e) ? undefined : e.isTrial && (e.type === "CANCELLATION" || e.type === "UNCANCELLATION") ? "trials" : PREF_FOR[e.type];
 
 
 const REVENUE = new Set(["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE", "TRIAL_CONVERTED", "RENEWAL"]);

@@ -1,7 +1,7 @@
 // Third-party fan-out for subscription events and App Store alerts (RevenueCat-style integrations).
 import { Project, Credentials } from "./store";
 import * as C from "./connectors";
-import { isTrialEnd } from "./engine";
+import { isKnownEnd } from "./engine";
 
 export interface IntegrationSecrets {
   slackWebhookUrl?: string;
@@ -78,7 +78,7 @@ export async function fanOut(project: Project, creds: Credentials, e: Record<str
   };
   const text = describe(project, e);
   const jobs: Promise<void>[] = [];
-  const quiet = isTrialEnd(e); // Slack et Discord : mêmes règles que le téléphone
+  const quiet = isKnownEnd(e); // Slack et Discord : mêmes règles que le téléphone
   if (s.slackWebhookUrl && !quiet) jobs.push(run("slack", () => post(s.slackWebhookUrl!, { text })));
   if (s.discordWebhookUrl && !quiet) jobs.push(run("discord", () => post(s.discordWebhookUrl!, { content: text.replace(/\*/g, "**") })));
 
