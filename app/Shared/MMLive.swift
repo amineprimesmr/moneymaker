@@ -176,7 +176,6 @@ struct FeedEvent: Codable, Identifiable, Hashable {
 
 struct PushPrefs: Codable, Hashable {
     var sales = true, renewals = true, trials = true, churn = true, billing = true, refunds = true, rankings = true
-    var insights = true
     var sandbox = false, sound = true, liveActivityAuto = true
     /// Son des ventes : cash | levelup | none (default : ancien réglage « son système »).
     var saleSound = "cash" { didSet { sound = saleSound != "none" } }
@@ -197,7 +196,6 @@ struct PushPrefs: Codable, Hashable {
         billing = try c.decodeIfPresent(Bool.self, forKey: .billing) ?? d.billing
         refunds = try c.decodeIfPresent(Bool.self, forKey: .refunds) ?? d.refunds
         rankings = try c.decodeIfPresent(Bool.self, forKey: .rankings) ?? d.rankings
-        insights = try c.decodeIfPresent(Bool.self, forKey: .insights) ?? d.insights
         sandbox = try c.decodeIfPresent(Bool.self, forKey: .sandbox) ?? d.sandbox
         sound = try c.decodeIfPresent(Bool.self, forKey: .sound) ?? d.sound
         liveActivityAuto = try c.decodeIfPresent(Bool.self, forKey: .liveActivityAuto) ?? d.liveActivityAuto

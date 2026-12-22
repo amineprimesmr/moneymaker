@@ -1,7 +1,7 @@
 // Third-party fan-out for subscription events and App Store alerts (RevenueCat-style integrations).
 import { Project, Credentials } from "./store";
 import * as C from "./connectors";
-import { isKnownEnd } from "./engine";
+import { isKnownEnd, isRankingNews } from "./engine";
 
 export interface IntegrationSecrets {
   slackWebhookUrl?: string;
@@ -52,8 +52,6 @@ export function describe(project: Project, e: Record<string, any>): string {
     const move = e.prevRank ? ` (avant #${e.prevRank})` : "";
     return `${label} — *${e.appName ?? e.appId}* #${e.rank ?? "–"} ${where}${move}`;
   }
-  // Anomalies et résumé hebdomadaire (anomalies.ts) : titre + texte déjà rédigés.
-  if (typeof e.title === "string" && typeof e.body === "string" && (String(e.type).startsWith("ANOMALY_") || e.type === "WEEKLY_SUMMARY")) return `*${e.title}* — ${e.body}`;
   if (e.type === "CUSTOMER_CENTER_FEEDBACK") return `${label} — *${project.name}* · ${e.action} · « ${e.reason} »${e.comment ? ` — ${String(e.comment).slice(0, 300)}` : ""}`;
   const amount = e.priceMicros && !e.isTrial ? ` · ${money(e.priceMicros, e.currency)}` : "";
   const where = e.country ? ` · ${e.country}` : "";
@@ -78,7 +76,7 @@ export async function fanOut(project: Project, creds: Credentials, e: Record<str
   };
   const text = describe(project, e);
   const jobs: Promise<void>[] = [];
-  const quiet = isKnownEnd(e); // Slack et Discord : mêmes règles que le téléphone
+  const quiet = kind === "alert" ? !isRankingNews(e) : isKnownEnd(e) || Boolean(e.notifiedBy); // Slack et Discord : mêmes règles que le téléphone
   if (s.slackWebhookUrl && !quiet) jobs.push(run("slack", () => post(s.slackWebhookUrl!, { text })));
   if (s.discordWebhookUrl && !quiet) jobs.push(run("discord", () => post(s.discordWebhookUrl!, { content: text.replace(/\*/g, "**") })));
 

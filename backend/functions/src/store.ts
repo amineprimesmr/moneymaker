@@ -2,7 +2,7 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore, FieldValue, Firestore, Transaction } from "firebase-admin/firestore";
 import { createHash, randomBytes } from "crypto";
 import {
-  Purchase, EventType, computeEntitlements, diffEvents, keepRenewal, convertMicros, HttpError, isPurchaseActive, StoreName, applyFxRates,
+  Purchase, EventType, computeEntitlements, diffEvents, notifiedBy, holdUnpaid, keepRenewal, convertMicros, HttpError, isPurchaseActive, StoreName, applyFxRates,
 } from "./engine";
 import { walletOpsFor, readWalletOps, writeWalletOps } from "./wallet";
 
@@ -217,7 +217,7 @@ export async function installsSince(projectId: string, since: number): Promise<n
 const REVENUE_EVENTS: EventType[] = ["INITIAL_PURCHASE", "RENEWAL", "TRIAL_CONVERTED", "NON_RENEWING_PURCHASE"];
 
 export async function upsertPurchase(
-  project: Project, appUserId: string, purchase: Purchase, indexKeys: string[] = [], opts: { silent?: boolean; renewalUnknown?: boolean } = {},
+  project: Project, appUserId: string, purchase: Purchase, indexKeys: string[] = [], opts: { silent?: boolean; renewalUnknown?: boolean; unpaid?: boolean } = {},
 ) {
   const pid = project.id;
   const customerRef = db.doc(`projects/${pid}/customers/${appUserId}`);
@@ -234,6 +234,7 @@ export async function upsertPurchase(
       return { events: [] as EventType[], entitlements: customerSnap.get("entitlements") ?? {} };
     }
     if (opts.renewalUnknown) purchase = keepRenewal(prev, purchase, now);
+    if (opts.unpaid) purchase = holdUnpaid(prev, purchase);
     const events = opts.silent ? [] : diffEvents(prev, purchase);
     purchase = { ...purchase, cancelledAt: purchase.willRenew ? null : events.includes("CANCELLATION") ? now : purchase.cancelledAt ?? prev?.cancelledAt ?? null };
     // Monnaie virtuelle (wallet.ts) : lectures du journal avant toute écriture de la transaction.
@@ -250,6 +251,7 @@ export async function upsertPurchase(
         priceMicros: purchase.priceMicros, currency: purchase.currency, isSandbox: purchase.isSandbox,
         isTrial: purchase.isTrial, expiresAt: purchase.expiresAt, country: purchase.country ?? null, periodMonths: purchase.periodMonths, at: now, delivered: false,
         wasRenewing: prev ? prev.willRenew : null, // une fin de période après résiliation n'est pas un 2e départ du MRR
+        notifiedBy: notifiedBy(type, events), // même action qu'un autre événement : une seule notification
         purchasedAt: purchase.latestPurchaseAt, // date réelle de l'achat : un événement rattrapé (webhook en retard, resync) n'est pas une vente du jour
       });
       const isRevenue = REVENUE_EVENTS.includes(type) && !purchase.isTrial && purchase.priceMicros > 0;

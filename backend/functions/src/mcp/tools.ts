@@ -120,9 +120,9 @@ export const TOOLS: Tool[] = [
   { name: "list_alerts", title: "Alertes", description: "Alertes (ventes, classements, avis, problèmes de facturation…) d'un business, ou de tous si projectId est omis.",
     props: { projectId: { type: "string", description: "Optionnel : un seul business" }, limit: limit(100, 300) },
     run: (a, call) => a.projectId ? call("GET", `${P(a)}/alerts`, { query: { limit: a.limit } }) : call("GET", "/v1/alerts") },
-  { name: "list_anomalies", title: "Anomalies", description: "Anomalies détectées (pics ou chutes de revenu, essais, churn) avec leur écart statistique.",
+  { name: "list_anomalies", title: "Anomalies", description: "Problèmes détectés le matin (chute de revenu ou de nouveaux abonnés, hausse des remboursements, des paiements en échec ou des abonnements perdus) avec leur écart statistique. Jamais notifiés.",
     props: { projectId, limit: limit(50, 200) }, required: ["projectId"], run: (a, call) => call("GET", `${P(a)}/anomalies`, { query: { limit: a.limit } }) },
-  { name: "list_insights", title: "Insights", description: "Insights générés pour tous les business (tendances, opportunités, conseils).",
+  { name: "list_insights", title: "Insights", description: "Constats du matin pour tous les business : ventes en baisse, pic de remboursements, paiements en échec, nouveau pays. Jamais notifiés.",
     run: (_a, call) => call("GET", "/v1/insights") },
 
   // ── Finance ──────────────────────────────────────────────────────────────
@@ -237,11 +237,11 @@ export const TOOLS: Tool[] = [
       return { currentOffering: p.config?.currentOffering ?? null, offerings: p.config?.offerings ?? {} };
     } },
   { name: "set_alert_preferences", title: "Préférences d'alertes", write: true,
-    description: "Réglages de détection d'anomalies : activée, seuil (2 à 6 écarts-types, défaut 3), résumé hebdomadaire.",
-    props: { projectId, enabled: { type: "boolean" }, threshold: { type: "number", minimum: 2, maximum: 6 }, weeklySummary: { type: "boolean" } }, required: ["projectId"],
+    description: "Réglages de détection d'anomalies : activée, seuil (2 à 6 écarts-types, défaut 3).",
+    props: { projectId, enabled: { type: "boolean" }, threshold: { type: "number", minimum: 2, maximum: 6 } }, required: ["projectId"],
     run: async (a, call) => {
       const cur = (await configOf(a, call)).anomalies ?? {};
-      const anomalies = { enabled: a.enabled ?? cur.enabled ?? true, threshold: a.threshold ?? cur.threshold ?? 3, weeklySummary: a.weeklySummary ?? cur.weeklySummary ?? true };
+      const anomalies = { enabled: a.enabled ?? cur.enabled ?? true, threshold: a.threshold ?? cur.threshold ?? 3 };
       return { anomalies: (await call("PATCH", P(a), { body: { config: { anomalies } } })).config?.anomalies };
     } },
   { name: "add_tracked_app", title: "Suivre une app", write: true, description: "Ajoute une app App Store au suivi (classements, notes, avis) et lance un premier scan.",

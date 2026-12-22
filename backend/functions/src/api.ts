@@ -205,7 +205,7 @@ function sanitizeConfig(input: any, current: ProjectConfig): ProjectConfig {
     const a = input.anomalies ?? {};
     const threshold = a.threshold === undefined ? 3 : Number(a.threshold);
     if (!Number.isFinite(threshold) || threshold < 2 || threshold > 6) throw new HttpError(400, "invalid_anomaly_threshold");
-    (next as any).anomalies = { enabled: a.enabled !== false, threshold, weeklySummary: a.weeklySummary !== false };
+    (next as any).anomalies = { enabled: a.enabled !== false, threshold };
   }
   if (input.refundControl !== undefined) {
     try { (next as any).refundControl = sanitizeRefundControl(input.refundControl); }

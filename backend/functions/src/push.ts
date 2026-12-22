@@ -1,8 +1,8 @@
 // Native iOS push: APNs over HTTP/2 with a token-based (.p8) key. No third-party SDK.
 //
 // Four kinds of pushes leave from here, all to the MoneyMaker iOS app (io.moneymaker.app):
-//   alert         — "cha-ching" sale / trial / churn / ranking notifications
-//   liveactivity  — update (or push-to-start) the "Aujourd'hui" Live Activity
+//   alert         — un client vient de faire quelque chose (vente, essai, résiliation…) ou premier top 10 ; jamais un calcul
+//   liveactivity  — update (or push-to-start) the "Aujourd'hui" Live Activity ; les mises à jour sont silencieuses
 //   widgets       — iOS 26 WidgetKit push: tells every widget to reload now
 //   background    — content-available nudge for older iOS (app reloads widgets)
 //
@@ -11,8 +11,8 @@
 import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
 import { db, Project, installsSince } from "./store";
-import { convertMicros, isKnownEnd, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, liveActivityStart, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, storedText } from "./i18n";
+import { convertMicros, isKnownEnd, isRankingNews, readableProductId } from "./engine";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -25,8 +25,7 @@ export interface PushPrefs {
   churn: boolean;       // CANCELLATION, EXPIRATION sans résiliation avant (isKnownEnd)
   billing: boolean;     // BILLING_ISSUE, BILLING_RECOVERED
   refunds: boolean;     // REFUND, REVOKED
-  rankings: boolean;    // App Store ranking alerts
-  insights: boolean;    // alertes intelligentes (baisse, record, remboursements, nouveau pays)
+  rankings: boolean;    // premier top 10 ou première place App Store (isRankingNews)
   sandbox: boolean;     // also notify for sandbox purchases (testing)
   sound: boolean;       // cha-ching vs default sound (legacy, = saleSound !== "none")
   saleSound: string;    // son des ventes : cash | coin | chime | levelup | pop | default | none
@@ -35,7 +34,7 @@ export interface PushPrefs {
 }
 
 export const DEFAULT_PREFS: PushPrefs = {
-  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true, insights: true,
+  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true,
   sandbox: false, sound: true, saleSound: "cash", liveActivityAuto: true, mutedProjects: [],
 };
 
@@ -133,6 +132,8 @@ const flag = (cc?: string | null) => cc && /^[A-Z]{2}$/i.test(cc)
 export function wants(prefs: PushPrefs, projectId: string, e: Record<string, any>): boolean {
   if (prefs.mutedProjects.includes(projectId)) return false;
   if (e.isSandbox && e.type !== "TEST" && !prefs.sandbox) return false;
+  // Deux événements pour une même action : l'autre porte déjà la notification, sauf s'il est coupé dans les réglages.
+  if (e.notifiedBy && wants(prefs, projectId, { ...e, type: e.notifiedBy, notifiedBy: null })) return false;
   const key = prefKey(e);
   return Boolean(key && prefs[key]);
 }
@@ -206,7 +207,7 @@ export function rankingNotification(project: Project, a: Record<string, any>, la
   return {
     aps: {
       alert: { title: `${titles[a.type] ?? a.type} · ${a.appName ?? project.name}`, body: `#${a.rank ?? "–"} ${flag(a.cc)} ${a.cc} · ${charts[a.chart] ?? a.chart}${a.scope === "genre" ? ` · ${categoryLabel(lang)}` : ""}${a.prevRank ? ` (${previousRank(lang, a.prevRank)})` : ""}` },
-      sound: a.type === "TOP_1" || a.type === "TOP_10" ? "default" : undefined,
+      sound: "default",
       "thread-id": `rankings-${project.id}`, "interruption-level": "active", category: "RANKING",
     },
     projectId: project.id, url: `moneymaker://project/${project.id}`,
@@ -410,32 +411,39 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
         .then(async r => { if (r.status === 200) stats.widgets++; await prune(d, "widgetPushToken", r); }));
       else if (d.apnsToken) jobs.push(apnsSend(d.env, d.apnsToken, "background", { aps: { "content-available": 1 }, refresh: "widgets" }, { priority: 5, collapseId: "refresh" })
         .then(() => undefined));
-      if (t && !isLateEvent(e)) jobs.push(updateLiveActivity(d, t, prefs, e).then(n => { stats.live += n; }));
+      if (t && !isLateEvent(e)) jobs.push(updateLiveActivity(d, t, prefs, project.id, e).then(n => { stats.live += n; }));
     }
     await Promise.all(jobs);
   }));
   return stats;
 }
 
-async function updateLiveActivity(d: Device & { uid: string }, t: Today, prefs: PushPrefs, e: Record<string, any>): Promise<number> {
+/** Une vraie vente d'un business non coupé ouvre le direct du jour ; un remboursement, jamais. Pure — unit-tested. */
+export const startsLiveActivity = (prefs: PushPrefs, projectId: string, e: Record<string, any>) =>
+  prefs.liveActivityAuto && !prefs.mutedProjects.includes(projectId) && REVENUE.has(e.type) && e.priceMicros > 0;
+
+async function updateLiveActivity(d: Device & { uid: string }, t: Today, prefs: PushPrefs, projectId: string, e: Record<string, any>): Promise<number> {
   const state = liveActivityState(t);
   const now = Math.floor(Date.now() / 1000);
   const lang = normLang(d.lang);
-  const alert = e.priceMicros > 0 ? { title: `+${formatMoney(e.priceMicros, e.currency, lang)}`, body: todayLine(lang, formatMoney(state.revenueMicros, t.currency, lang)) } : undefined;
   const la = d.liveActivity ?? {};
   const fresh = la.updateToken && la.startedAt && Date.now() - la.startedAt < 8 * 3600000;
   if (fresh) {
+    // Mise à jour silencieuse : la vente a déjà sa notification. Une alerte ici en faisait une deuxième, en « +montant » même
+    // pour un remboursement, et même pour un business mis en sourdine.
     const r = await apnsSend(d.env, la.updateToken!, "liveactivity", {
-      aps: { timestamp: now, event: "update", "content-state": state, "stale-date": now + 3 * 3600, "relevance-score": 100, ...(alert ? { alert } : {}) },
+      aps: { timestamp: now, event: "update", "content-state": state, "stale-date": now + 3 * 3600, "relevance-score": 100 },
     }, { priority: 10 });
     await prune(d, "liveActivity.updateToken", r);
     return r.status === 200 ? 1 : 0;
   }
   // Push-to-start (iOS 17.2+): open today's activity on the first sale when the user opted in.
-  if (prefs.liveActivityAuto && la.pushToStartToken) {
+  if (startsLiveActivity(prefs, projectId, e) && la.pushToStartToken) {
+    // Apple exige une alerte pour ouvrir un direct à distance : c'est la seule qu'il envoie.
+    const alert = { title: `+${formatMoney(e.priceMicros, e.currency, lang)}`, body: todayLine(lang, formatMoney(state.revenueMicros, t.currency, lang)) };
     const r = await apnsSend(d.env, la.pushToStartToken, "liveactivity", {
       aps: { timestamp: now, event: "start", "content-state": state, "attributes-type": "RevenueActivityAttributes",
-        attributes: { title: todayLabel(lang) }, "stale-date": now + 3 * 3600, ...(alert ? { alert } : { alert: { title: "MoneyMaker", body: liveActivityStart(lang) } }) },
+        attributes: { title: todayLabel(lang) }, "stale-date": now + 3 * 3600, alert },
     }, { priority: 10 });
     await prune(d, "liveActivity.pushToStartToken", r);
     return r.status === 200 ? 1 : 0;
@@ -444,28 +452,11 @@ async function updateLiveActivity(d: Device & { uid: string }, t: Today, prefs: 
 }
 
 export async function pushRanking(project: Project, a: Record<string, any>): Promise<number> {
+  if (!isRankingNews(a)) return 0;
   const devices = await devicesFor(project.members);
   const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
-  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.rankings && !(d.prefs?.mutedProjects ?? []).includes(project.id) && (a.own !== false))
+  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.rankings && !(d.prefs?.mutedProjects ?? []).includes(project.id))
     .map(async d => { const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon(rankingNotification(project, a, normLang(d.lang)), icon)); if (r.status === 200) sent++; await prune(d, "apnsToken", r); }));
   return sent;
 }
-
-/** Alerte intelligente (plan.ts) → notification à chaque membre qui l'accepte. */
-export async function pushInsight(project: Project, i: { title: string; body: string; titleEn?: string; bodyEn?: string; i18n?: Partial<Record<Lang, { title: string; body: string }>>; type: string; good?: boolean }): Promise<number> {
-  const devices = await devicesFor(project.members);
-  const icon = devices.length ? await projectIcon(project.id) : null;
-  let sent = 0;
-  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.insights && !(d.prefs?.mutedProjects ?? []).includes(project.id)).map(async d => {
-    const t = storedText(i, normLang(d.lang));
-    const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon({
-      aps: { alert: { title: t.title, body: t.body }, "thread-id": `insights-${project.id}`, "interruption-level": i.type === "WEEKLY_SUMMARY" ? "passive" : i.type === "SALES_SPIKE" || i.type === "FIRST_SALE_COUNTRY" || i.good ? "active" : "time-sensitive", category: "EVENT", sound: "default" },
-      projectId: project.id, url: `moneymaker://project/${project.id}`,
-    }, icon));
-    if (r.status === 200) sent++;
-    await prune(d, "apnsToken", r);
-  }));
-  return sent;
-}
-

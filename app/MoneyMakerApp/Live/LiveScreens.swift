@@ -720,8 +720,8 @@ struct NotificationSettingsPage: View {
                         toggle("Remboursements et demandes de remboursement", "arrow.uturn.backward.circle.fill", MMColor.red,
                                get: { $0.refunds }, set: { $0.refunds = $1 })
                         divider
-                        toggle("Classements et alertes intelligentes", "trophy.fill", .yellow,
-                               get: { $0.rankings || $0.insights }, set: { $0.rankings = $1; $0.insights = $1 })
+                        toggle("Top 10 et n° 1 App Store", "trophy.fill", .yellow,
+                               get: { $0.rankings }, set: { $0.rankings = $1 })
                         if let projects = store.overview?.projects, projects.count > 1 {
                             divider
                             NavigationLink { MutedProjectsView(projects: projects) } label: {

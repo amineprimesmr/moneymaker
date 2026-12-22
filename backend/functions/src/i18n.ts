@@ -1,7 +1,7 @@
 // Textes générés côté serveur (push APNs, alertes, étapes de configuration) en fr, en, es, de, pt, ja.
 // Chaque appareil enregistre sa langue (`lang` dans users/{uid}/devices/{id}) ; les documents stockés
-// (insights, anomalies, résumés) gardent `title`/`body` en français, `titleEn`/`bodyEn` en anglais
-// et `i18n.{es,de,pt,ja}` pour les autres langues (voir `allLangs` / `storedText`).
+// (insights, anomalies) gardent `title`/`body` en français, `titleEn`/`bodyEn` en anglais
+// et `i18n.{es,de,pt,ja}` pour les autres langues (voir `allLangs`).
 
 import { ERROR_I18N, ERROR_PATTERNS_I18N } from "./errors-i18n";
 
@@ -24,9 +24,6 @@ export function money(lang: Lang, micros: number, currency: string, maxFrac?: nu
   const v = micros / 1e6;
   return new Intl.NumberFormat(LOCALE[lang], { style: "currency", currency: currency || "EUR", maximumFractionDigits: maxFrac ?? (Math.abs(v) >= 1000 ? 0 : 2) }).format(v);
 }
-
-/** Pluriel simple : fr = singulier pour 0 et 1, en = singulier pour 1. */
-export const plural = (lang: Lang, n: number, one: string, many: string) => (lang === "fr" || lang === "pt" ? n > 1 : n !== 1) ? many : one;
 
 // ── Notifications d'événements ──────────────────────────────────────────────
 
@@ -124,8 +121,8 @@ export const RC_EVENTS: Record<string, { emoji: string } & Partial<Record<Lang, 
     en: { title: "Uncancellation", body: p => `A customer just turned auto-renew back on for ${p}.` },
     fr: { title: "Réabonnement", body: p => `Un client vient de réactiver le renouvellement de ${p}.` } },
   BILLING_RECOVERED: { emoji: "✅",
-    en: { title: "Billing Recovered", body: p => `A customer's payment for ${p} just went through.` },
-    fr: { title: "Paiement récupéré", body: p => `Le paiement d'un client pour ${p} vient de passer.` } },
+    en: { title: "Billing Recovered", body: (p, a) => `A customer's payment${a ? ` of ${a}` : ""} for ${p} just went through.` },
+    fr: { title: "Paiement récupéré", body: (p, a) => `Le paiement${a ? ` de ${a}` : ""} d'un client pour ${p} vient de passer.` } },
   REFUND: { emoji: "💸",
     en: { title: "Refund", body: (p, a) => `A customer was just refunded${a ? ` ${a}` : ""} for ${p}.` },
     fr: { title: "Remboursement", body: (p, a) => `Un client vient d'être remboursé${a ? ` de ${a}` : ""} pour ${p}.` } },
@@ -189,17 +186,16 @@ export const todayLabel = (lang: Lang) => ({ fr: "Aujourd'hui", en: "Today", es:
 export const todayLine = (lang: Lang, amount: string) => lang === "fr" ? `Aujourd'hui : ${amount}` : `${todayLabel(lang)}${lang === "ja" ? ":" : ":"} ${amount}`;
 /** Vente arrivée en retard (webhook rattrapé) : on dit de quand elle date au lieu du total du jour. */
 export const lateSaleLine = (lang: Lang, date: string) => ({ fr: `Vente du ${date} rattrapée`, en: `Sale from ${date}, caught up`, es: `Venta del ${date} recuperada`, de: `Verkauf vom ${date}, nachgetragen`, pt: `Venda de ${date} recuperada`, ja: `${date}の売上を反映しました` })[lang];
-export const liveActivityStart = (lang: Lang) => ({ fr: "Revenus du jour en direct", en: "Today's revenue, live", es: "Ingresos de hoy en vivo", de: "Heutiger Umsatz live", pt: "Receita de hoje ao vivo", ja: "今日の売上をライブ表示" })[lang];
 
 // ── Classements ─────────────────────────────────────────────────────────────
 
 export const RANK_TITLES: Record<Lang, Record<string, string>> = {
-  fr: { NEW_COUNTRY: "Nouveau pays", TOP_100: "Retour dans le top 100", TOP_10: "Top 10", TOP_1: "Numéro 1 🥇", JUMP: "Forte hausse", DROP: "Forte baisse" },
-  en: { NEW_COUNTRY: "New country", TOP_100: "Back in the top 100", TOP_10: "Top 10", TOP_1: "Number 1 🥇", JUMP: "Big jump", DROP: "Big drop" },
-  es: { NEW_COUNTRY: "Nuevo país", TOP_100: "De vuelta en el top 100", TOP_10: "Top 10", TOP_1: "Número 1 🥇", JUMP: "Gran subida", DROP: "Gran caída" },
-  de: { NEW_COUNTRY: "Neues Land", TOP_100: "Zurück in den Top 100", TOP_10: "Top 10", TOP_1: "Platz 1 🥇", JUMP: "Großer Sprung", DROP: "Starker Absturz" },
-  pt: { NEW_COUNTRY: "Novo país", TOP_100: "De volta ao top 100", TOP_10: "Top 10", TOP_1: "Número 1 🥇", JUMP: "Grande alta", DROP: "Grande queda" },
-  ja: { NEW_COUNTRY: "新しい国", TOP_100: "トップ100に復帰", TOP_10: "トップ10", TOP_1: "1位 🥇", JUMP: "急上昇", DROP: "急降下" },
+  fr: { TOP_10: "Top 10", TOP_1: "Numéro 1 🥇" },
+  en: { TOP_10: "Top 10", TOP_1: "Number 1 🥇" },
+  es: { TOP_10: "Top 10", TOP_1: "Número 1 🥇" },
+  de: { TOP_10: "Top 10", TOP_1: "Platz 1 🥇" },
+  pt: { TOP_10: "Top 10", TOP_1: "Número 1 🥇" },
+  ja: { TOP_10: "トップ10", TOP_1: "1位 🥇" },
 };
 export const CHART_NAMES: Record<Lang, Record<string, string>> = {
   fr: { free: "Gratuites", paid: "Payantes", grossing: "Revenus" },
@@ -225,7 +221,7 @@ export function testPush(lang: Lang) {
   return { title: `+${money(lang, cur === "JPY" ? 1500e6 : 9.99e6, cur)} · MoneyMaker`, subtitle, body: `${body} · ${cc}` };
 }
 
-// ── Alertes intelligentes (plan.ts) ─────────────────────────────────────────
+// ── Constats du matin (plan.ts) ─────────────────────────────────────────
 
 export type Txt = { title: string; body: string };
 /** Les 4 langues ajoutées au stockage (`i18n`) en plus de `title` (fr) / `titleEn` (en). */
@@ -236,13 +232,6 @@ export function allLangs(f: (lang: Lang) => Txt) {
   const fr = f("fr"), en = f("en");
   const i18n = Object.fromEntries(EXTRA_LANGS.map(l => [l, f(l)])) as Record<ExtraLang, Txt>;
   return { title: fr.title, body: fr.body, titleEn: en.title, bodyEn: en.body, i18n };
-}
-/** Texte stocké dans la langue de l'appareil. */
-export function storedText(i: { title: string; body: string; titleEn?: string; bodyEn?: string; i18n?: Partial<Record<Lang, Txt>> }, lang: Lang): Txt {
-  if (lang === "fr") return { title: i.title, body: i.body };
-  const t = i.i18n?.[lang];
-  if (t?.title && t?.body) return t;
-  return i.titleEn && i.bodyEn ? { title: i.titleEn, body: i.bodyEn } : { title: i.title, body: i.body };
 }
 const dec1 = (lang: Lang, v: number) => v.toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -255,17 +244,6 @@ export const insightText = {
     pt: { title: `Vendas em queda · ${name}`, body: `Ontem ${y} contra ${avg} por dia em média nos ${days} dias anteriores. Vale verificar: paywall, preço, ranking.` },
     ja: { title: `売上が減少 · ${name}`, body: `昨日は${y}（直前${days}日間の1日平均は${avg}）。ペイウォール、価格、ランキングを確認しましょう。` },
   })[lang],
-  SALES_SPIKE: (lang: Lang, name: string, y: string, ratio: number): Txt => {
-    const r = dec1(lang, ratio);
-    return ({
-      fr: { title: `Journée record · ${name}`, body: `Hier ${y}, soit ${r}× ta moyenne.` },
-      en: { title: `Record day · ${name}`, body: `Yesterday ${y}, ${r}× your average.` },
-      es: { title: `Día récord · ${name}`, body: `Ayer ${y}, ${r}× tu media.` },
-      de: { title: `Rekordtag · ${name}`, body: `Gestern ${y}, das ${r}-Fache deines Durchschnitts.` },
-      pt: { title: `Dia recorde · ${name}`, body: `Ontem ${y}, ${r}× a sua média.` },
-      ja: { title: `記録的な1日 · ${name}`, body: `昨日は${y}、平均の${r}倍です。` },
-    })[lang];
-  },
   REFUND_SPIKE: (lang: Lang, name: string, n: number, avg: number): Txt => {
     const a = dec1(lang, avg);
     return ({
@@ -298,7 +276,7 @@ export const insightText = {
   },
 };
 
-// ── Anomalies et résumé hebdo (anomalies.ts) ────────────────────────────────
+// ── Anomalies (anomalies.ts) ────────────────────────────────
 
 export const ANOMALY_LABEL: Record<Lang, Record<string, string>> = {
   fr: { revenue: "Revenu", newSubscriptions: "Nouveaux abonnés", refunds: "Remboursements", billingIssues: "Problèmes de paiement", churn: "Abonnements perdus" },
@@ -319,20 +297,6 @@ export function anomalyText(lang: Lang, metric: string, up: boolean, name: strin
     pt: { title: `${L}: incomumente ${up ? "altos" : "baixos"} · ${name}`, body: `Ontem ${value} contra ${mean} em média em 28 dias (z = ${zs}).` },
     ja: { title: `${L}が異常に${up ? "高い" : "低い"} · ${name}`, body: `昨日は${value}（28日間の平均は${mean}、z = ${zs}）。` },
   })[lang];
-}
-
-export function weeklyText(lang: Lang, name: string, revenue: string, mrr: string, change: number | null, newSubs: number, top: string | null): Txt {
-  const p = change === null ? null : `${change >= 0 ? "+" : "−"}${Math.abs(Math.round(change * 100))}`;
-  const topName = top ? `${countryName(lang, top)} ${flagOf(top)}` : null;
-  const t = ({
-    fr: { title: `Ta semaine · ${name} : ${revenue}`, rev: `Revenu ${revenue}${p ? ` (${p} % vs semaine précédente)` : ""}`, subs: `${newSubs} ${plural("fr", newSubs, "nouvel abonné", "nouveaux abonnés")}`, top: topName && `top pays ${topName}` },
-    en: { title: `Your week · ${name}: ${revenue}`, rev: `Revenue ${revenue}${p ? ` (${p}% vs. last week)` : ""}`, subs: `${newSubs} ${plural("en", newSubs, "new subscriber", "new subscribers")}`, top: topName && `top country ${topName}` },
-    es: { title: `Tu semana · ${name}: ${revenue}`, rev: `Ingresos ${revenue}${p ? ` (${p} % vs. semana anterior)` : ""}`, subs: `${newSubs} ${plural("es", newSubs, "nuevo suscriptor", "nuevos suscriptores")}`, top: topName && `país principal ${topName}` },
-    de: { title: `Deine Woche · ${name}: ${revenue}`, rev: `Umsatz ${revenue}${p ? ` (${p} % ggü. Vorwoche)` : ""}`, subs: `${newSubs} ${plural("de", newSubs, "neuer Abonnent", "neue Abonnenten")}`, top: topName && `Top-Land ${topName}` },
-    pt: { title: `Sua semana · ${name}: ${revenue}`, rev: `Receita ${revenue}${p ? ` (${p}% vs. semana anterior)` : ""}`, subs: `${newSubs} ${plural("pt", newSubs, "novo assinante", "novos assinantes")}`, top: topName && `país principal ${topName}` },
-    ja: { title: `今週のまとめ · ${name}：${revenue}`, rev: `収益 ${revenue}${p ? `（前週比 ${p}%）` : ""}`, subs: `新規登録者 ${newSubs}人`, top: topName && `トップの国 ${topName}` },
-  })[lang];
-  return { title: t.title, body: [t.rev, `MRR ${mrr}`, t.subs, t.top].filter(Boolean).join(" · ") };
 }
 
 // ── Pilotage (plan.ts) : versements et échéances ────────────────────────────

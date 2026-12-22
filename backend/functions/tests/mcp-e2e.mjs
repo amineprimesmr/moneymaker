@@ -81,8 +81,8 @@ assert.equal((await j("/oauth/token", { method: "POST", form: { grant_type: "ref
 // 5. Connexion lecture + écriture : écritures sûres, suppressions avec confirmation, audit.
 const rw = await authorize("moneymaker:read moneymaker:write");
 assert.ok((await mcp(rw.access_token, "tools/list")).result.tools.some(t => t.name === "remove_member" && t.annotations.destructiveHint));
-const alerts = await call(rw.access_token, "set_alert_preferences", { projectId: pid, threshold: 4, weeklySummary: false });
-assert.deepEqual(alerts.data.anomalies, { enabled: true, threshold: 4, weeklySummary: false });
+const alerts = await call(rw.access_token, "set_alert_preferences", { projectId: pid, threshold: 4 });
+assert.deepEqual(alerts.data.anomalies, { enabled: true, threshold: 4 });
 const offerings = await call(rw.access_token, "update_offerings", { projectId: pid, offerings: { default: { packages: [{ id: "$rc_monthly", productIds: { app_store: "monthly" } }] } }, currentOffering: "default" });
 assert.ok(!offerings.isError, offerings.content[0].text); assert.equal(offerings.data.currentOffering, "default");
 assert.equal((await call(rw.access_token, "update_project", { projectId: pid, name: "MCP Renamed", config: { website: "https://example.com" } })).data.name, "MCP Renamed");

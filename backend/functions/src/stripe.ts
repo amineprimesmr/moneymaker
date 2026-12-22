@@ -145,7 +145,19 @@ export async function oneTimeOwner(project: Project, ch: Stripe.Charge) {
     ?? (ch.customer ? `$stripe:${ch.customer}` : ch.billing_details?.email ? `$email:${ch.billing_details.email.toLowerCase()}` : `$stripe:${ch.id}`);
 }
 
+/** Stripe ouvre la nouvelle période (ou termine l'essai) environ une heure avant de prélever : tant que la facture n'est pas
+ *  payée, ce n'est ni un renouvellement ni une vente. `invoice.paid` rappelle ce code au moment du vrai paiement (et resync.ts
+ *  rattrape s'il se perd). Facture illisible (clé sans ce droit) : on fait comme si elle était payée. */
+export async function periodUnpaid(stripe: Stripe | undefined, s: Stripe.Subscription): Promise<boolean> {
+  const start = (s.items?.data?.[0] as any)?.current_period_start ?? (s as any).current_period_start;
+  if (!stripe || !s.latest_invoice || !(start > s.start_date)) return false;
+  const inv = typeof s.latest_invoice === "string" ? await stripe.invoices.retrieve(s.latest_invoice).catch(() => null) : s.latest_invoice;
+  return Boolean(inv && inv.status !== "paid");
+}
+
 export async function storeSubscription(project: Project, sub: Stripe.Subscription, stripe?: Stripe, opts: { silent?: boolean; appUserId?: string } = {}) {
+  // Premier paiement jamais passé (carte refusée, 3-D Secure abandonné) : pas un client, donc ni vente ni expiration.
+  if (sub.status === "incomplete" || sub.status === "incomplete_expired") return { events: [], entitlements: {} };
   let appUserId = opts.appUserId ?? appUserIdFrom(sub.metadata) ?? await lookupIndex(project.id, `stripe:${sub.id}`, `stripe_cus:${sub.customer}`);
   let country: string | null = null;
   if (stripe && typeof sub.customer === "string") {
@@ -159,7 +171,8 @@ export async function storeSubscription(project: Project, sub: Stripe.Subscripti
   appUserId ??= `$stripe:${sub.customer}`;
   const purchase = stripeSubscriptionPurchase(sub);
   if (country) purchase.country = country;
-  return upsertPurchase(project, appUserId, purchase, [`stripe:${sub.id}`, `stripe_cus:${sub.customer}`], opts);
+  return upsertPurchase(project, appUserId, purchase, [`stripe:${sub.id}`, `stripe_cus:${sub.customer}`],
+    { silent: opts.silent, unpaid: !opts.silent && await periodUnpaid(stripe, sub) });
 }
 
 export async function ingestStripeWebhook(project: Project, rawBody: Buffer, signature: string | undefined) {

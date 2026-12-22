@@ -171,6 +171,9 @@ test("plan: payouts, deadlines, goal, insights, expenses", () => {
   const ins = plan.detectInsights({ id: "p", name: "App" }, { revenue: 5e6, refunds: 4, billing: 0, countries: ["JP"] },
     { revenuePerDay: 40e6, refundsPerDay: 0.5, billingPerDay: 0, knownCountries: new Set(["FR"]) }, "EUR", now);
   assert.deepEqual(ins.map(i => i.type).sort(), ["FIRST_SALE_COUNTRY", "REFUND_SPIKE", "SALES_DROP"]);
+  // Une très bonne journée ne produit plus rien (« Journée record » supprimée).
+  assert.deepEqual(plan.detectInsights({ id: "p", name: "App" }, { revenue: 900e6, refunds: 0, billing: 0, countries: ["FR"] },
+    { revenuePerDay: 40e6, refundsPerDay: 0.5, billingPerDay: 0, knownCountries: new Set(["FR"]) }, "EUR", now), []);
   assert.equal(plan.expensesOverPeriod([{ id: "a", name: "Serveur", amountMicros: 30.44e6, currency: "EUR", every: "month" }], 30.44, "EUR"), 30_440_000);
 });
 

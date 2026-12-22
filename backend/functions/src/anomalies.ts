@@ -1,10 +1,10 @@
-// Détection d'anomalies (z-score sur 28 jours) et résumé hebdomadaire.
+// Détection d'anomalies (z-score sur 28 jours) : seulement les problèmes, jamais les bonnes journées.
 // Complète plan.ts/detectInsights (seuils fixes) : ici, chaque métrique est comparée à sa propre
-// variabilité. Le job quotidien (index.ts › insightsDaily) écrit projects/{pid}/anomalies/{date}-{metric}
-// et pousse via pushInsight + fanOut (Slack/Discord). Parties pures testées : tests/anomalies.test.cjs.
+// variabilité. Le job quotidien (index.ts › insightsDaily) écrit projects/{pid}/anomalies/{date}-{metric}, lu par la
+// carte Anomalies de l'app ; rien n'est notifié. Parties pures testées : tests/anomalies.test.cjs.
 
 import { db, Project } from "./store";
-import { anomalyText, weeklyText, allLangs, money as fmtMoney, LOCALE, type Lang, type Txt, type ExtraLang } from "./i18n";
+import { anomalyText, allLangs, money as fmtMoney, LOCALE, type Lang, type Txt, type ExtraLang } from "./i18n";
 import { startOfDay } from "./push";
 
 const DAY = 86400000;
@@ -84,12 +84,13 @@ export function detectAnomalies(project: { id: string; name: string }, history: 
     const z = (value - mean) / Math.max(std, floor);
     if (Math.abs(z) < threshold) continue;
     const direction = z > 0 ? "up" : "down";
-    const good = (direction === "up") !== UP_IS_BAD[metric];
+    // Hausse des ventes ou baisse des remboursements : une bonne nouvelle n'est pas une anomalie (même bruit que « Journée record »).
+    if ((direction === "up") !== UP_IS_BAD[metric]) continue;
     const fmt = (lang: Lang, v: number) => metric === "revenue" ? fmtMoney(lang, v, currency, 0) : (Math.round(v * 10) / 10).toLocaleString(LOCALE[lang]);
     const texts = allLangs(l => anomalyText(l, metric, direction === "up", project.name, fmt(l, value), fmt(l, mean), z));
     out.push({
       metric, date, value, mean: Math.round(mean * 100) / 100, std: Math.round(std * 100) / 100, zScore: Math.round(z * 100) / 100,
-      direction, severity: Math.abs(z) >= threshold + 2 ? "critical" : "warning", good, projectId: project.id, projectName: project.name,
+      direction, severity: Math.abs(z) >= threshold + 2 ? "critical" : "warning", good: false, projectId: project.id, projectName: project.name,
       type: `ANOMALY_${metric.toUpperCase()}_${direction.toUpperCase()}`,
       ...texts, at: now,
     });
@@ -113,33 +114,9 @@ export function dailyRows(txs: TxLite[], events: EvLite[], start: number, days: 
     if ((e.type === "INITIAL_PURCHASE" && !e.isTrial) || e.type === "TRIAL_CONVERTED") rows[i].newSubscriptions++;
     else if (e.type === "REFUND") rows[i].refunds++;
     else if (e.type === "BILLING_ISSUE") rows[i].billingIssues++;
-    else if (e.type === "EXPIRATION") rows[i].churn++;
+    else if (e.type === "EXPIRATION" && !e.isTrial) rows[i].churn++; // un essai terminé n'est pas un abonnement perdu
   }
   return rows;
-}
-
-export interface WeeklySummary { projectId: string; projectName: string; currency: string; weekStart: string; revenueMicros: number; previousRevenueMicros: number;
-  revenueChange: number | null; mrrMicros: number; newSubscriptions: number; topCountry: string | null; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt> }
-
-/** Pure : semaine écoulée (7 jours civils dans `tz`) vs semaine d'avant. */
-export function weeklySummary(project: { id: string; name: string }, txs: TxLite[], events: EvLite[], mrrMicros: number, currency: string, now = Date.now(), tz = "UTC"): WeeklySummary {
-  const today = civilDay(now, tz);
-  const end = civilDayStart(today, tz), start = civilDayStart(today - 7, tz), prevStart = civilDayStart(today - 14, tz);
-  const cur = dailyRows(txs, events, start, 7, tz), prev = dailyRows(txs, events, prevStart, 7, tz);
-  const revenue = cur.reduce((a, d) => a + d.revenue, 0), previous = prev.reduce((a, d) => a + d.revenue, 0);
-  const newSubs = cur.reduce((a, d) => a + d.newSubscriptions, 0);
-  const byCountry = new Map<string, number>();
-  for (const t of txs) if (!t.isSandbox && t.at >= start && t.at < end && Number(t.amountMicrosProject) > 0)
-    byCountry.set(t.country ?? "??", (byCountry.get(t.country ?? "??") ?? 0) + Number(t.amountMicrosProject));
-  const top = [...byCountry.entries()].filter(([c]) => c !== "??").sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  const change = previous > 0 ? (revenue - previous) / previous : null;
-  const texts = allLangs(l => weeklyText(l, project.name, fmtMoney(l, revenue, currency, 0), fmtMoney(l, mrrMicros, currency, 0), change, newSubs, top));
-  return {
-    projectId: project.id, projectName: project.name, currency, weekStart: civilDate(today - 7),
-    revenueMicros: Math.round(revenue), previousRevenueMicros: Math.round(previous), revenueChange: change === null ? null : Math.round(change * 1000) / 1000,
-    mrrMicros: Math.round(mrrMicros), newSubscriptions: newSubs, topCountry: top,
-    ...texts,
-  };
 }
 
 // ── Chargement Firestore ─────────────────────────────────────────────────────
@@ -163,11 +140,4 @@ export async function anomaliesForProject(project: Project, now = Date.now()): P
   const history = first === null ? [] : rows.slice(Math.max(0, civilDay(first, tz) - from));
   return detectAnomalies(project, history, y, civilDate(today - 1), project.config.currency,
     { threshold: Number(cfg.threshold) >= 2 && Number(cfg.threshold) <= 6 ? Number(cfg.threshold) : 3, now });
-}
-
-export async function weeklySummaryForProject(project: Project, now = Date.now()): Promise<WeeklySummary> {
-  const tz = projectTz(project.config), today = civilDay(now, tz);
-  const { txs, events } = await loadWindow(project.id, civilDayStart(today - 14, tz), civilDayStart(today, tz));
-  const last = await db.collection(`projects/${project.id}/daily`).orderBy("date", "desc").limit(1).get();
-  return weeklySummary(project, txs, events, Number(last.docs[0]?.get("mrrMicros") ?? 0), project.config.currency, now, tz);
 }

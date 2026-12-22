@@ -11,9 +11,9 @@ import { sendToAppsFlyer } from "./appsflyer";
 import { toRevenueCatEvent } from "./rccompat";
 import { computeEntitlements } from "./engine";
 import { fanOut } from "./integrations";
-import { pushEvent, pushRanking, pushInsight } from "./push";
+import { pushEvent, pushRanking } from "./push";
 import { insightsForProject } from "./plan";
-import { anomaliesForProject, weeklySummaryForProject } from "./anomalies";
+import { anomaliesForProject } from "./anomalies";
 import { resyncProject } from "./resync";
 import { syncAllDownloads } from "./downloads";
 import { refreshIcon } from "./icons";
@@ -58,7 +58,7 @@ export const deliverEvent = onDocumentCreated({ document: "projects/{pid}/events
   const hooks = project.config.webhooks.filter(h => !h.events?.length || h.events.includes(data.type));
   if (!hooks.length) { await event.data!.ref.update({ delivered: true }); return; }
   const { webhookSigningSecret } = creds;
-  const body = JSON.stringify({ id: event.params.eid, projectId: project.id, ...data, delivered: undefined, appsflyer: undefined, integrations: undefined, pushed: undefined });
+  const body = JSON.stringify({ id: event.params.eid, projectId: project.id, ...data, delivered: undefined, appsflyer: undefined, integrations: undefined, pushed: undefined, notifiedBy: undefined });
   const t = Math.floor(Date.now() / 1000);
   const auth = ((creds as any).webhookAuthorization ?? {}) as Record<string, string>;
   const entitlementIds = Object.entries(project.config.entitlements).filter(([, ids]) => ids.includes("*") || ids.includes(data.productId)).map(([id]) => id);
@@ -124,13 +124,10 @@ export const downloadsSync = onSchedule({ schedule: "30 */6 * * *", timeZone: "U
   }
 });
 
-/** Baisses de ventes et nouveaux pays : gardés dans le fil du dashboard, jamais notifiées (une notification chaque matin pour une
- *  journée creuse, c'est du bruit). Les hausses, records et alertes de remboursement restent notifiés. */
-const quietInsight = (i: { type: string; metric?: string; direction?: string }) =>
-  i.type === "SALES_DROP" || i.type === "FIRST_SALE_COUNTRY" || // nouveau pays : la vente a déjà été notifiée en direct, rappel du lendemain incompréhensible
-  (i.metric === "revenue" && i.direction === "down");
-
-/** Alertes intelligentes : chaque matin, la veille (jour de Paris) comparée aux jours précédents. */
+/** Chaque matin, la veille (jour de Paris) comparée aux jours précédents : écrit dans l'historique (insights, anomalies), jamais
+ *  notifié. Une notification = un client vient de faire quelque chose. Tout ce qui est calculé après coup (« Journée record »,
+ *  « Ta semaine », pics, baisses, « inhabituellement haut ») a été coupé à la demande d'Amine les 20 et 22 déc. 2026 : les ventes,
+ *  remboursements et paiements en échec qui les composent ont déjà été notifiés un par un, en direct. */
 export const insightsDaily = onSchedule({ schedule: "0 7 * * *", timeZone: "Europe/Paris", timeoutSeconds: 300 }, async () => {
   await loadFx().catch(() => undefined);
   for (const d of (await db.collection("projects").select("testData", "demo").get()).docs) {
@@ -142,16 +139,11 @@ export const insightsDaily = onSchedule({ schedule: "0 7 * * *", timeZone: "Euro
         const ref = db.doc(`projects/${d.id}/insights/${new Date(i.at).toISOString().slice(0, 10)}-${i.type}`);
         if ((await ref.get()).exists) continue;
         await ref.set(i);
-        if (!quietInsight(i)) await pushInsight(project, i).catch(e => console.error("insight push", e));
       }
-      // Anomalies (z-score sur 28 jours, anomalies.ts) : gardées dans la carte Anomalies de l'app, jamais notifiées
-      // (ni téléphone, ni Slack/Discord). « X inhabituellement haut/bas » sur de petits volumes, c'est du bruit : décision
-      // d'Amine du 20 déc. 2026 après trois matins de « Essais inhabituellement haut ». Les vraies alertes (ventes, records,
-      // remboursements, paiements en échec) restent notifiées par les insights ci-dessus.
       for (const a of await anomaliesForProject(project)) {
         const ref = db.doc(`projects/${d.id}/anomalies/${a.date}-${a.metric}`);
         if ((await ref.get()).exists) continue;
-        await ref.set({ ...a, pushed: 0, integrations: {} });
+        await ref.set({ ...a });
       }
     } catch (e) { console.error("insights", d.id, e); }
   }
@@ -166,25 +158,6 @@ export const storeResync = onSchedule({ schedule: "every 15 minutes", timeoutSec
       const r = await resyncProject(await getProject(d.id));
       if (r.fixed.length || r.errors.length) console.log("resync", d.id, JSON.stringify(r));
     } catch (e) { console.error("resync", d.id, e); }
-  }
-});
-
-/** Résumé hebdomadaire : lundi 8 h (Paris) — revenu vs semaine précédente, MRR, nouveaux abonnés, top pays. */
-export const weeklySummaryPush = onSchedule({ schedule: "0 8 * * 1", timeZone: "Europe/Paris", timeoutSeconds: 300 }, async () => {
-  await loadFx().catch(() => undefined);
-  for (const d of (await db.collection("projects").select("testData", "demo").get()).docs) {
-    if (d.get("testData") || d.get("demo")) continue;
-    try {
-      const project = await getProject(d.id);
-      if ((project.config as any).anomalies?.weeklySummary === false) continue;
-      const w = await weeklySummaryForProject(project);
-      const ref = db.doc(`projects/${d.id}/weeklySummaries/${w.weekStart}`);
-      if ((await ref.get()).exists) continue;
-      if (!w.revenueMicros && !w.previousRevenueMicros && !w.newSubscriptions) continue; // business inactif : pas de bruit
-      const pushed = await pushInsight(project, { ...w, type: "WEEKLY_SUMMARY" }).catch(() => 0);
-      const integrations = await fanOut(project, await getCredentials(d.id), { ...w, type: "WEEKLY_SUMMARY" }, "alert").catch(() => ({}));
-      await ref.set({ ...w, pushed, integrations, at: Date.now() });
-    } catch (e) { console.error("weekly", d.id, e); }
   }
 });
 

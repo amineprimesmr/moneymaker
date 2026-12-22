@@ -118,6 +118,24 @@ export function diffEvents(prev: Purchase | undefined, next: Purchase): EventTyp
 export const isKnownEnd = (e: { type?: string; isTrial?: boolean; wasRenewing?: boolean | null }) =>
   e.type === "EXPIRATION" && (e.isTrial === true || e.wasRenewing === false);
 
+/** Un même changement peut donner deux événements (paiement refusé puis passé = BILLING_RECOVERED + RENEWAL) : une seule
+ *  notification, celle qui en dit le plus. [événement tu, événement notifié à sa place]. */
+const SAME_ACTION: [EventType, EventType][] = [
+  ["BILLING_RECOVERED", "TRIAL_CONVERTED"], ["RENEWAL", "BILLING_RECOVERED"], ["PRODUCT_CHANGE", "TRIAL_CONVERTED"], ["PRODUCT_CHANGE", "RENEWAL"],
+];
+/** Événement du même changement qui porte la notification (null = celui-ci la porte lui-même). */
+export const notifiedBy = (type: EventType, events: EventType[]): EventType | null =>
+  SAME_ACTION.find(([quiet, main]) => quiet === type && events.includes(main))?.[1] ?? null;
+
+/** Classements App Store : seule une première fois mérite une notification (`first`, posé par rankAlerts : premier top 10 ou
+ *  première place dans ce pays), et seulement pour ses propres apps. Le reste se lit dans l'app, sans déranger. */
+export const isRankingNews = (a: { own?: boolean; first?: boolean }) => a.own !== false && a.first === true;
+
+/** Période Stripe ouverte mais pas encore payée : Stripe avance la période environ une heure avant de prélever. L'achat garde sa
+ *  dernière période payée, sinon on annonce (et on compte) un renouvellement qui peut être refusé une heure plus tard. */
+export const holdUnpaid = (prev: Purchase | undefined, next: Purchase): Purchase =>
+  prev && next.latestPurchaseAt > prev.latestPurchaseAt ? { ...next, latestPurchaseAt: prev.latestPurchaseAt, isTrial: prev.isTrial } : next;
+
 /** Reçu envoyé par l'app sans information de renouvellement (Apple ne la met pas dans la transaction) :
  *  « inconnu » ne veut pas dire « résilié ». On garde l'état connu ; un achat récent ou une nouvelle période se renouvelle. */
 export function keepRenewal(prev: Purchase | undefined, next: Purchase, now = Date.now()): Purchase {

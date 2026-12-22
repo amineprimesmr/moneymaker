@@ -35,28 +35,25 @@ test("small volumes and short history are ignored; flat series do not explode", 
   assert.equal(A.detectAnomalies(P, history.slice(0, 10), row({ revenue: 0 }), "d", "EUR").length, 0);
   const flat = Array.from({ length: 28 }, () => row());
   assert.equal(A.detectAnomalies(P, flat, row({ newSubscriptions: 12 }), "d", "EUR").length, 0, "Poisson floor");
-  assert.equal(A.detectAnomalies(P, flat, row({ newSubscriptions: 25 }), "d", "EUR")[0].good, true);
+  assert.equal(A.detectAnomalies(P, flat, row({ churn: 25 }), "d", "EUR")[0].metric, "churn");
 });
 
-test("dailyRows + weekly summary", () => {
-  const now = Date.UTC(2026, 9, 12, 8); // lundi
+test("a good day is never an anomaly (no « Revenu inhabituellement haut », same noise as « Journée record »)", () => {
+  assert.deepEqual(A.detectAnomalies(P, history, row({ revenue: 900e6, newSubscriptions: 60, churn: 0, refunds: 0 }), "d", "EUR"), []);
+});
+
+test("dailyRows: sandbox ignored, an ended trial is not a lost subscription", () => {
   const end = Date.UTC(2026, 9, 12), start = end - 7 * DAY;
   const txs = [
     { at: start + 1000, amountMicrosProject: 30e6, country: "FR" }, { at: start + 2 * DAY, amountMicrosProject: 20e6, country: "US" },
     { at: start + 3 * DAY, amountMicrosProject: 15e6, country: "US" }, { at: start - 2 * DAY, amountMicrosProject: 50e6, country: "FR" },
     { at: start + DAY, amountMicrosProject: 999e6, isSandbox: true }, { at: start + DAY, amountMicrosProject: -5e6 },
   ];
-  const events = [{ at: start + 10, type: "INITIAL_PURCHASE" }, { at: start + 20, type: "INITIAL_PURCHASE", isTrial: true }, { at: start + 30, type: "TRIAL_CONVERTED" }, { at: start + 40, type: "REFUND" }];
+  const events = [{ at: start + 10, type: "INITIAL_PURCHASE" }, { at: start + 20, type: "INITIAL_PURCHASE", isTrial: true }, { at: start + 30, type: "TRIAL_CONVERTED" }, { at: start + 40, type: "REFUND" },
+    { at: start + 50, type: "EXPIRATION", isTrial: true }, { at: start + 60, type: "EXPIRATION" }];
   const rows = A.dailyRows(txs, events, start, 7);
   assert.equal(rows[0].revenue, 30e6);
   assert.equal(rows[0].newSubscriptions, 2);
   assert.equal(rows[0].refunds, 1);
-  const w = A.weeklySummary(P, txs, events, 400e6, "EUR", now);
-  assert.equal(w.revenueMicros, 65e6);
-  assert.equal(w.previousRevenueMicros, 50e6);
-  assert.equal(w.revenueChange, 0.3);
-  assert.equal(w.topCountry, "US");
-  assert.equal(w.newSubscriptions, 2);
-  assert.equal(w.weekStart, "2026-10-05");
-  assert.match(w.body, /\+30 %/);
+  assert.equal(rows[0].churn, 1);
 });

@@ -127,17 +127,17 @@ export async function syncTrackers(projectId: string, apps: TrackedApp[], previo
 
 interface RankDoc { cc: string; chart: Chart; scope: string; rank: number | null; prevRank: number | null; bestRank: number | null; bestAt: number | null; history: { t: number; r: number | null }[]; updatedAt: number; firstRankedAt?: number | null }
 
-export interface Alert { type: "NEW_COUNTRY" | "TOP_100" | "TOP_10" | "TOP_1" | "JUMP" | "DROP" | "LEFT_CHART"; appId: string; cc: string; chart: Chart; scope: string; rank: number | null; prevRank: number | null }
+export interface Alert { type: "NEW_COUNTRY" | "TOP_100" | "TOP_10" | "TOP_1" | "JUMP" | "DROP" | "LEFT_CHART"; appId: string; cc: string; chart: Chart; scope: string; rank: number | null; prevRank: number | null; first?: boolean }
 
-/** Decides which alerts a rank change deserves. Pure — unit-tested. */
+/** Decides which alerts a rank change deserves. `first` = jamais aussi haut ici : seul cas notifié (isRankingNews). Pure — unit-tested. */
 export function rankAlerts(prev: RankDoc | undefined, rank: number | null, appId: string, cc: string, chart: Chart, scope: string, everRankedInCountry: boolean): Alert[] {
   const prevRank = prev?.rank ?? null;
   const base = { appId, cc, chart, scope, rank, prevRank };
   if (rank === null) return prevRank !== null ? [{ ...base, type: "LEFT_CHART" }] : [];
-  const out: Alert[] = [];
+  const out: Alert[] = [], best = prev?.bestRank ?? prevRank;
   if (prevRank === null) out.push({ ...base, type: everRankedInCountry ? "TOP_100" : "NEW_COUNTRY" });
-  if (rank === 1 && prevRank !== 1) out.push({ ...base, type: "TOP_1" });
-  else if (rank <= 10 && (prevRank === null || prevRank > 10)) out.push({ ...base, type: "TOP_10" });
+  if (rank === 1 && prevRank !== 1) out.push({ ...base, type: "TOP_1", first: best !== 1 });
+  else if (rank <= 10 && (prevRank === null || prevRank > 10)) out.push({ ...base, type: "TOP_10", first: best === null || best > 10 });
   if (prevRank !== null && prevRank - rank >= 10) out.push({ ...base, type: "JUMP" });
   if (prevRank !== null && rank - prevRank >= 15) out.push({ ...base, type: "DROP" });
   return out;

@@ -87,6 +87,7 @@ test("stripe mapping", () => {
 
 const { summarizeWindow, buildCohorts } = require("../lib/metrics");
 const { rankAlerts, parseChart, parseReviews } = require("../lib/appstore");
+const { isRankingNews } = require("../lib/engine");
 const { describe: describeEvent, sanitizeIntegrations } = require("../lib/integrations");
 const { toAlpha2 } = require("../lib/countries");
 
@@ -135,6 +136,12 @@ test("ranking alerts", () => {
   assert.deepEqual(rankAlerts(prev(5), 30, "1", "FR", "free", "all", true).map(a => a.type), ["DROP"]);
   assert.deepEqual(rankAlerts(prev(5), null, "1", "FR", "free", "all", true).map(a => a.type), ["LEFT_CHART"]);
   assert.deepEqual(rankAlerts(prev(5), 6, "1", "FR", "free", "all", true), []);
+  // Notifié : seulement la première fois dans le top 10 ou à la première place, et jamais pour un concurrent.
+  const news = (r, best, rank) => rankAlerts({ rank: r, bestRank: best }, rank, "1", "FR", "free", "all", true).filter(isRankingNews).map(a => a.type);
+  assert.deepEqual(news(14, 12, 3), ["TOP_10"]); assert.deepEqual(news(14, 4, 3), []); assert.deepEqual(news(null, null, 8), ["TOP_10"]);
+  assert.deepEqual(news(2, 2, 1), ["TOP_1"]); assert.deepEqual(news(2, 1, 1), []);
+  assert.deepEqual(news(80, 80, 40), []); assert.deepEqual(news(5, 5, 30), []); assert.deepEqual(news(null, 40, 60), []);
+  assert.equal(isRankingNews({ type: "TOP_1", first: true, own: false }), false);
 });
 
 test("feed parsing + countries + integrations", () => {

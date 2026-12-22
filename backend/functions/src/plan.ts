@@ -197,9 +197,9 @@ export async function accountingCsv(uid: string, month: string, projectIds?: str
   return "﻿" + rows.map(r => r.map(esc).join(";")).join("\n");
 }
 
-// ── Alertes intelligentes ───────────────────────────────────────────────────
+// ── Constats du matin (historique seulement, jamais notifiés) ────────────────
 
-export interface Insight { type: "SALES_DROP" | "SALES_SPIKE" | "REFUND_SPIKE" | "BILLING_FAILURES" | "FIRST_SALE_COUNTRY"; projectId: string; projectName: string; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt>; at: number }
+export interface Insight { type: "SALES_DROP" | "REFUND_SPIKE" | "BILLING_FAILURES" | "FIRST_SALE_COUNTRY"; projectId: string; projectName: string; title: string; body: string; titleEn: string; bodyEn: string; i18n: Record<ExtraLang, Txt>; at: number }
 
 /** Pure : compare la veille à la moyenne quotidienne des `baseline.days` jours précédents (28 au plus) — unit-tested. */
 export function detectInsights(project: { id: string; name: string }, yesterday: { revenue: number; refunds: number; billing: number; countries: string[] },
@@ -212,8 +212,6 @@ export function detectInsights(project: { id: string; name: string }, yesterday:
   // Moins de 7 jours d'historique : une moyenne n'a pas de sens, pas d'alerte de ventes.
   if (days >= 7 && baseline.revenuePerDay >= 20e6 && yesterday.revenue < baseline.revenuePerDay * 0.4)
     both("SALES_DROP", l => insightText.SALES_DROP(l, project.name, m(l)(yesterday.revenue), m(l)(baseline.revenuePerDay), days));
-  if (days >= 7 && baseline.revenuePerDay > 0 && yesterday.revenue >= Math.max(baseline.revenuePerDay * 2.5, 50e6))
-    both("SALES_SPIKE", l => insightText.SALES_SPIKE(l, project.name, m(l)(yesterday.revenue), yesterday.revenue / baseline.revenuePerDay));
   if (yesterday.refunds >= 3 && yesterday.refunds > baseline.refundsPerDay * 3)
     both("REFUND_SPIKE", l => insightText.REFUND_SPIKE(l, project.name, yesterday.refunds, baseline.refundsPerDay));
   if (yesterday.billing >= 3 && yesterday.billing > baseline.billingPerDay * 3)
