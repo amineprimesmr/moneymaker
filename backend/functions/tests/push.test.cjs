@@ -203,3 +203,11 @@ test("notifications: refund request, trial cancel and cancellation hint", () => 
   const named = eventNotification(project, { type: "INITIAL_PURCHASE", priceMicros: 19e6, currency: "EUR", productId: "price_123", productName: "Process Pro" }, DEFAULT_PREFS, undefined, "EUR", "fr");
   assert.match(named.aps.alert.body, /Process Pro/);
 });
+
+test("notification : nom de l'app à la place d'un identifiant Apple brut", () => {
+  const { eventNotification, DEFAULT_PREFS } = require("../lib/push");
+  const n = eventNotification({ id: "p", name: "Upgrade" }, { type: "INITIAL_PURCHASE", priceMicros: 29.99e6, currency: "EUR", productId: "com.v2zero.annual2999", periodMonths: 12 }, DEFAULT_PREFS);
+  assert.ok(n.aps.alert.body.includes("Upgrade"), n.aps.alert.body);
+  assert.ok(!/v2/i.test(JSON.stringify(n.aps.alert)));
+  console.log("exemple :", n.aps.alert);
+});

@@ -150,7 +150,9 @@ export function eventNotification(project: Project, e: Record<string, any>, pref
   const key = e.isTrial && e.type === "CANCELLATION" ? "TRIAL_CANCELLATION" : e.isTrial && e.type === "UNCANCELLATION" ? "TRIAL_UNCANCELLATION" : e.type;
   const rc = RC_EVENTS[key];
   // Produit tel que RevenueCat l'affiche (« X Pro weekly ») : nom du produit + période s'il ne la contient pas déjà.
-  const name = e.productName || readableProductId(e.productId);
+  // Un identifiant Apple brut (« com.v2zero.annual2999 ») ne dit rien : on écrit le nom de l'app.
+  const id = readableProductId(e.productId);
+  const name = e.productName || (id && !/^[a-z]{2,}(\.[\w-]+){2,}$/i.test(id) ? id : project.name);
   const period = periodLabel(lang, e.periodMonths);
   const product = period && !name.toLowerCase().includes(period.toLowerCase()) ? `${name} ${period}` : name;
   const t = rc?.[lang] ?? rc?.en;
