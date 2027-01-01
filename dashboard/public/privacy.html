@@ -25,7 +25,7 @@
 <li><b>Your account</b>: email address and sign-in identifier (Apple, Google or email and password, handled by Firebase Authentication). MoneyMaker never sees your password.</li>
 <li><b>Your businesses</b>: name, configuration (products, premium access, currency), and the keys you choose to connect (store and Stripe accounts). These keys are stored on the server only, are never returned by the API and are used only to read your sales.</li>
 <li><b>Your customers' purchases</b>: the user identifier your app sends us (a pseudonym), product, price, currency, store country, subscription dates and status. For this data, MoneyMaker acts as a <b>processor</b>: you remain the controller for your own users.</li>
-<li><b>Optional financial settings</b>: legal status, rates, expenses, company name, only if you turn on "Net in pocket".</li>
+<li><b>Optional fee settings</b>: App Store, Stripe and affiliate commission rates.</li>
 <li><b>Mobile app</b>: notification token (to send the sale notifications you turned on), notification preferences, time zone. No location, no contacts, no photos.</li>
 <li><b>Feedback sent from the app</b> (menu → Share feedback): your message, its type (idea, bug, other), your account email and identifier, the app version, the device model and the language. Used only to read and answer your feedback.</li>
 <li><b>Leaderboard reports, gift codes</b>: if you report a listing or redeem a gift code, we record your identifier, the item concerned and the date.</li>
@@ -91,7 +91,7 @@
 <li><b>Ton compte</b> : adresse e-mail et identifiant de connexion (Apple, Google ou e-mail/mot de passe, gérés par Firebase Authentication). Le mot de passe n'est jamais visible par MoneyMaker.</li>
 <li><b>Tes business</b> : nom, configuration (produits, accès premium, devise), et les clés que tu choisis de connecter (App Store Connect, achats intégrés Apple, Google Play, Stripe). Ces clés sont stockées côté serveur uniquement, ne sont jamais renvoyées par l'API et servent seulement à lire tes ventes.</li>
 <li><b>Les achats de tes clients</b> : identifiant d'utilisateur que ton app nous transmet (pseudonyme), produit, prix, devise, pays de la boutique, dates et statut de l'abonnement. Pour ces données, MoneyMaker agit comme <b>sous-traitant</b> : tu restes responsable du traitement vis-à-vis de tes propres utilisateurs.</li>
-<li><b>Réglages financiers optionnels</b> : statut juridique, taux, dépenses, nom de ton entreprise — uniquement si tu actives « Net en poche ».</li>
+<li><b>Réglages de frais optionnels</b> : taux de commission App Store, Stripe et affiliation.</li>
 <li><b>App mobile</b> : jeton de notification (pour t'envoyer les notifications de vente que tu as activées), préférences de notification, fuseau horaire. Aucune géolocalisation, aucun contact, aucune photo.</li>
 <li><b>Avis envoyés depuis l'app</b> (menu → Ton avis) : ton message, son type (idée, bug, autre), l'e-mail et l'identifiant de ton compte, la version de l'app, le modèle de l'appareil et la langue. Servent uniquement à lire ton avis et à te répondre.</li>
 <li><b>Signalements au classement, codes cadeaux</b> : si tu signales une fiche ou utilises un code cadeau, nous enregistrons ton identifiant, l'élément concerné et la date.</li>
@@ -157,7 +157,7 @@
 <li><b>Tu cuenta</b>: dirección de correo electrónico e identificador de inicio de sesión (Apple, Google o correo y contraseña, gestionados por Firebase Authentication). MoneyMaker nunca ve tu contraseña.</li>
 <li><b>Tus negocios</b>: nombre, configuración (productos, acceso premium, moneda) y las claves que decides conectar (cuentas de tiendas y de Stripe). Estas claves se almacenan únicamente en el servidor, la API nunca las devuelve y solo se usan para leer tus ventas.</li>
 <li><b>Las compras de tus clientes</b>: el identificador de usuario que tu app nos envía (un seudónimo), producto, precio, moneda, país de la tienda, fechas y estado de la suscripción. Para estos datos, MoneyMaker actúa como <b>encargado del tratamiento</b>: tú sigues siendo el responsable del tratamiento de tus propios usuarios.</li>
-<li><b>Ajustes financieros opcionales</b>: forma jurídica, tipos, gastos, razón social, solo si activas "Neto en el bolsillo".</li>
+<li><b>Ajustes de comisiones opcionales</b>: porcentajes de App Store, Stripe y afiliación.</li>
 <li><b>App móvil</b>: token de notificaciones (para enviarte las notificaciones de ventas que activaste), preferencias de notificaciones, zona horaria. Sin ubicación, sin contactos, sin fotos.</li>
 <li><b>Comentarios enviados desde la app</b> (menú → Enviar comentarios): tu mensaje, su tipo (idea, error, otro), el correo y el identificador de tu cuenta, la versión de la app, el modelo del dispositivo y el idioma. Se usan solo para leer y responder tus comentarios.</li>
 <li><b>Denuncias en la clasificación, códigos de regalo</b>: si denuncias una ficha o canjeas un código de regalo, registramos tu identificador, el elemento afectado y la fecha.</li>
@@ -223,7 +223,7 @@
 <li><b>Dein Konto</b>: E-Mail-Adresse und Anmeldekennung (Apple, Google oder E-Mail und Passwort, verwaltet von Firebase Authentication). MoneyMaker sieht dein Passwort nie.</li>
 <li><b>Deine Businesses</b>: Name, Konfiguration (Produkte, Premium-Zugang, Währung) und die Schlüssel, die du verbindest (Store- und Stripe-Konten). Diese Schlüssel werden nur auf dem Server gespeichert, nie von der API zurückgegeben und ausschließlich zum Auslesen deiner Verkäufe verwendet.</li>
 <li><b>Die Käufe deiner Kunden</b>: die Nutzerkennung, die deine App uns sendet (ein Pseudonym), Produkt, Preis, Währung, Store-Land, Abo-Daten und -Status. Für diese Daten handelt MoneyMaker als <b>Auftragsverarbeiter</b>: Du bleibst der Verantwortliche für deine eigenen Nutzer.</li>
-<li><b>Optionale Finanzeinstellungen</b>: Rechtsform, Sätze, Ausgaben, Firmenname – nur wenn du „Netto in der Tasche“ aktivierst.</li>
+<li><b>Optionale Gebühreneinstellungen</b>: Provisionssätze für App Store, Stripe und Affiliates.</li>
 <li><b>Mobile App</b>: Benachrichtigungs-Token (um dir die von dir aktivierten Verkaufsbenachrichtigungen zu senden), Benachrichtigungseinstellungen, Zeitzone. Kein Standort, keine Kontakte, keine Fotos.</li>
 <li><b>Aus der App gesendetes Feedback</b> (Menü → Feedback senden): deine Nachricht, ihre Art (Idee, Fehler, Sonstiges), die E-Mail-Adresse und Kennung deines Kontos, die App-Version, das Gerätemodell und die Sprache. Wird ausschließlich verwendet, um dein Feedback zu lesen und zu beantworten.</li>
 <li><b>Meldungen in der Rangliste, Geschenkcodes</b>: Wenn du einen Eintrag meldest oder einen Geschenkcode einlöst, speichern wir deine Kennung, den betreffenden Eintrag und das Datum.</li>
@@ -289,7 +289,7 @@
 <li><b>Sua conta</b>: endereço de e-mail e identificador de login (Apple, Google ou e-mail e senha, gerenciados pelo Firebase Authentication). O MoneyMaker nunca vê a sua senha.</li>
 <li><b>Seus negócios</b>: nome, configuração (produtos, acesso premium, moeda) e as chaves que você decide conectar (contas de lojas e da Stripe). Essas chaves são armazenadas apenas no servidor, nunca são devolvidas pela API e são usadas somente para ler suas vendas.</li>
 <li><b>As compras dos seus clientes</b>: o identificador de usuário que o seu app nos envia (um pseudônimo), produto, preço, moeda, país da loja, datas e status da assinatura. Para esses dados, o MoneyMaker atua como <b>operador</b>: você continua sendo o controlador em relação aos seus próprios usuários.</li>
-<li><b>Configurações financeiras opcionais</b>: natureza jurídica, alíquotas, despesas, razão social, somente se você ativar "Líquido no bolso".</li>
+<li><b>Configurações de taxas opcionais</b>: percentuais da App Store, da Stripe e de afiliados.</li>
 <li><b>App móvel</b>: token de notificação (para enviar as notificações de vendas que você ativou), preferências de notificação, fuso horário. Sem localização, sem contatos, sem fotos.</li>
 <li><b>Feedback enviado pelo app</b> (menu → Enviar feedback): sua mensagem, o tipo (ideia, bug, outro), o e-mail e o identificador da sua conta, a versão do app, o modelo do dispositivo e o idioma. Usado somente para ler e responder ao seu feedback.</li>
 <li><b>Denúncias no ranking, códigos de presente</b>: se você denunciar uma listagem ou resgatar um código de presente, registramos seu identificador, o item em questão e a data.</li>
@@ -355,7 +355,7 @@
 <li><b>お客様のアカウント</b>：メールアドレスとサインイン識別子（Apple、Google、またはメールアドレスとパスワード。Firebase Authentication が管理します）。MoneyMaker がお客様のパスワードを目にすることはありません。</li>
 <li><b>お客様のビジネス</b>：名称、設定（製品、プレミアムアクセス、通貨）、およびお客様が接続を選択したキー（ストアおよび Stripe のアカウント）。これらのキーはサーバー上にのみ保存され、API から返されることはなく、お客様の売上を読み取るためにのみ使用されます。</li>
 <li><b>お客様の顧客の購入</b>：お客様のアプリから送信されるユーザー識別子（仮名）、製品、価格、通貨、ストアの国、サブスクリプションの日付と状態。これらのデータについて、MoneyMaker は<b>処理者</b>として行動します。お客様ご自身のユーザーに関しては、お客様が引き続き管理者となります。</li>
-<li><b>任意の財務設定</b>：法的形態、税率・料率、経費、会社名。「手取り額」をオンにした場合のみ。</li>
+<li><b>任意の手数料設定</b>：App Store、Stripe、アフィリエイトの手数料率。</li>
 <li><b>モバイルアプリ</b>：通知トークン（お客様がオンにした売上通知を送信するため）、通知設定、タイムゾーン。位置情報、連絡先、写真は取得しません。</li>
 <li><b>アプリから送信されたフィードバック</b>（メニュー → フィードバックを送る）：メッセージ、その種類（アイデア、不具合、その他）、アカウントのメールアドレスと識別子、アプリのバージョン、端末の機種、言語。フィードバックを読み、回答するためにのみ使用します。</li>
 <li><b>ランキングへの報告、ギフトコード</b>：掲載内容を報告した場合やギフトコードを利用した場合、お客様の識別子、対象となる項目、日付を記録します。</li>

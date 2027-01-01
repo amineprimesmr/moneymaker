@@ -133,7 +133,7 @@ extension MoneyMakerClient {
     }
 
     func chart(projectId: String, name: String, days: Int, resolution: String) async throws -> ChartData {
-        try await cached("projects/\(projectId)/charts/\(name)?days=\(days)&resolution=\(resolution)" + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? ""))
+        try await cached("projects/\(projectId)/charts/\(name)?days=\(days)&resolution=\(resolution)" + MoneyMakerClient.displayQuery)
     }
 
     func ltvPrediction(projectId: String) async throws -> LTVPrediction {

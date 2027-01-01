@@ -48,7 +48,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SCOPES = {
   "moneymaker:read": ["Lire tes données", "Revenus, abonnés, clients, transactions, classements, avis, finance, configuration et équipe de tous tes business."],
-  "moneymaker:write": ["Modifier avec ton accord", "Créer ou configurer un business, offerings, apps suivies, alertes, dépenses, accès clients, équipe. L'assistant demande avant chaque modification ; les suppressions exigent ta confirmation explicite."],
+  "moneymaker:write": ["Modifier avec ton accord", "Créer ou configurer un business, offerings, apps suivies, alertes, accès clients, équipe. L'assistant demande avant chaque modification ; les suppressions exigent ta confirmation explicite."],
 };
 const config = await fetch("/__/firebase/init.json").then(r => r.json());
 const auth = getAuth(initializeApp(config));

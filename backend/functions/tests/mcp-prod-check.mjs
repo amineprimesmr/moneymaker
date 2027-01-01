@@ -37,8 +37,8 @@ const args = {
   update_project: { projectId: pid, config: { website: "https://usemoneymaker.com" } },
   update_offerings: { projectId: pid, currentOffering: "default" }, set_alert_preferences: { projectId: pid, threshold: 3 }, add_tracked_app: { projectId: pid, appId, own: true },
   refresh_app_store: { projectId: pid }, grant_entitlement: { projectId: pid, customerId: cust, entitlement: "premium", days: 7 }, send_test_webhook: { projectId: pid },
-  update_public_listing: { projectId: pid, listed: false }, update_finance_settings: { settings: { structure: "sasu_is" } },
-  upsert_expense: { id: "figma", name: "Figma", amount: 15, every: "month" }, delete_expense: { id: "figma", confirm: true }, invite_member: { projectId: pid, email: "teammate@example.com", role: "viewer" },
+  update_public_listing: { projectId: pid, listed: false }, update_finance_settings: { settings: { appleSmallBusiness: true } },
+  invite_member: { projectId: pid, email: "teammate@example.com", role: "viewer" },
   create_project: null, update_member_role: null, remove_member: null, disconnect_posthog: null, remove_tracked_app: null, revoke_invite: "after",
 };
 let ok = 0, bad = [];

@@ -139,7 +139,7 @@ enum RCMetric: String, CaseIterable {
         struct R: Decodable { let series: [P] }
         var total: [Double] = []
         for p in o.projects {
-            guard let r: R = try? await client.get("projects/\(p.projectId)/charts/\(name)?days=28" + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? "")) else { continue }
+            guard let r: R = try? await client.get("projects/\(p.projectId)/charts/\(name)?days=28" + MoneyMakerClient.displayQuery) else { continue }
             let v = r.series.map { $0.value ?? 0 }
             if total.isEmpty { total = v } else { for i in 0..<min(total.count, v.count) { total[i] += v[i] } }
         }
@@ -150,14 +150,15 @@ enum RCMetric: String, CaseIterable {
 /// Courbes des six données, chargées ensemble toutes les 15 minutes pour qu'un changement soit instantané.
 enum RCSeriesCache {
     private static let d = UserDefaults.standard
-    static var fetchedAt: Date { Date(timeIntervalSince1970: d.double(forKey: "widget.rc.fetchedAt")) }
-    static func series(_ m: RCMetric) -> [Double]? { m.chartName.flatMap { d.array(forKey: "widget.rc.s.\($0)") as? [Double] } }
+    private static var mode: String { MoneyMakerClient.displayNet ? ".net" : "" }
+    static var fetchedAt: Date { Date(timeIntervalSince1970: d.double(forKey: "widget.rc.fetchedAt\(mode)")) }
+    static func series(_ m: RCMetric) -> [Double]? { m.chartName.flatMap { d.array(forKey: "widget.rc.s\(mode).\($0)") as? [Double] } }
     static func refresh(_ o: Overview, client: MoneyMakerClient) async {
         await withTaskGroup(of: (String, [Double]?).self) { g in
             for m in RCMetric.allCases { if let n = m.chartName { g.addTask { (n, await m.series(o, client: client)) } } }
-            for await (n, v) in g { if let v { d.set(v, forKey: "widget.rc.s.\(n)") } }
+            for await (n, v) in g { if let v { d.set(v, forKey: "widget.rc.s\(mode).\(n)") } }
         }
-        d.set(Date.now.timeIntervalSince1970, forKey: "widget.rc.fetchedAt")
+        d.set(Date.now.timeIntervalSince1970, forKey: "widget.rc.fetchedAt\(mode)")
     }
 }
 

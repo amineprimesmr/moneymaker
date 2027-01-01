@@ -1,95 +1,81 @@
-// Pilotage financier : quand l'argent arrive, échéances,
-// dépenses réelles, objectif de MRR, alertes intelligentes et export comptable.
+// Argent à venir (virements d'Apple et de Stripe), objectif de MRR, constats du matin et export CSV.
 //
-// Repères (modifiables dans les réglages finance, indicatifs, pas un conseil fiscal) :
-//   • Apple verse les « proceeds » d'un mois fiscal ≈ 33 jours après sa fin.
-//   • Google Play verse les gains d'un mois vers le 15 du mois suivant.
+//   • Apple verse les ventes d'un mois fiscal environ 33 jours après sa fin. Ses mois ne sont pas ceux du calendrier :
+//     12 mois de 5, 4 et 4 semaines, du dimanche au samedi, à partir du lendemain du dernier samedi de septembre.
+//   • Google Play verse vers le 15 du mois suivant.
 //   • Stripe verse en continu, avec un délai glissant (7 jours par défaut en France).
-//   • Échéances FR : URSSAF micro (fin du mois suivant), acomptes d'IS (15/03, 15/06, 15/09, 15/12),
-//     TVA OSS sur les ventes Stripe UE (fin du mois qui suit chaque trimestre).
 
 import { db } from "./store";
 import { convertMicros } from "./engine";
-import { insightText, money as fmtMoney, payoutLabel, DEADLINE_LABEL, allLangs, type Lang, type Txt, type ExtraLang } from "./i18n";
-import { computeWaterfall, financeSettings, FinanceSettings, Tx, VAT } from "./finance";
+import { insightText, money as fmtMoney, payoutLabel, allLangs, type Lang, type Txt, type ExtraLang } from "./i18n";
+import { feesOf, computeWaterfall, financeSettings, FinanceSettings, Tx } from "./finance";
 import { civilDay, civilDayStart, firstSaleAt, projectTz } from "./anomalies";
 
 const DAY = 86400000;
 
-// ── Dépenses réelles ────────────────────────────────────────────────────────
-
-export interface Expense { id: string; name: string; amountMicros: number; currency: string; every: "month" | "year"; projectId?: string | null; category?: string }
-
-export function sanitizeExpense(id: string, b: any): Expense {
-  const name = String(b?.name ?? "").trim().slice(0, 80);
-  const amount = Number(b?.amount);
-  if (!name) throw new Error("name_required");
-  if (!Number.isFinite(amount) || amount < 0 || amount > 1e7) throw new Error("invalid_amount");
-  const currency = typeof b?.currency === "string" && /^[A-Z]{3}$/.test(b.currency) ? b.currency : "EUR";
-  return { id, name, amountMicros: Math.round(amount * 1e6), currency, every: b?.every === "year" ? "year" : "month",
-    projectId: typeof b?.projectId === "string" ? b.projectId : null, category: typeof b?.category === "string" ? b.category.slice(0, 40) : undefined };
-}
-
-export async function expensesFor(uid: string): Promise<Expense[]> {
-  return (await db.collection(`users/${uid}/expenses`).get()).docs.map(d => ({ ...(d.data() as Expense), id: d.id }));
-}
-
-/** Dépenses ramenées à une période de `days` jours, pour les business affichés. Pure. */
-export function expensesOverPeriod(list: Expense[], days: number, currency: string, projectIds?: string[]) {
-  return Math.round(list.filter(e => !projectIds?.length || !e.projectId || projectIds.includes(e.projectId))
-    .reduce((a, e) => a + convertMicros(e.amountMicros, e.currency, currency) * (e.every === "year" ? days / 365 : days / 30.44), 0));
-}
-
 // ── Versements attendus ─────────────────────────────────────────────────────
 
-export interface Payout { store: string; date: number; amountMicros: number; label: string; labelEn: string }
+export interface Payout { store: string; date: number; amountMicros: number; label: string; labelEn: string; from?: number; to?: number }
 
-/** Pure : regroupe les transactions encore non versées en virements à venir — unit-tested. */
+/** L'exercice d'Apple finit le dernier samedi de septembre ; le suivant commence le lendemain (minuit UTC).
+ *  Exception : l'exercice 2027 a 53 semaines (jusqu'au 2 oct. 2027) d'après les calendriers Adapty, RevenueCat et Qonversion ;
+ *  le calendrier officiel n'est visible que dans App Store Connect. */
+const fiscalYearStart = (year: number) => { if (year === 2027) return Date.UTC(2027, 9, 3); const end = Date.UTC(year, 8, 30); return end - ((new Date(end).getUTCDay() + 1) % 7) * DAY + DAY; };
+const sunday = (t: number) => { const d = Math.floor(t / DAY) * DAY; return d - new Date(d).getUTCDay() * DAY; };
+
+/** Mois fiscal d'Apple qui contient `at` : début (inclus), fin (exclue), mois nommé, date de virement attendue. Pure — unit-tested.
+ *  Semaines 5-4-4. Une année sur cinq ou six a 53 semaines : Apple allonge alors décembre d'une semaine (2022-2023). */
+export function appleFiscalMonth(at: number): { from: number; to: number; named: number; paidAt: number } {
+  const week = sunday(at);
+  let y = new Date(at).getUTCFullYear();
+  if (week < fiscalYearStart(y)) y--;
+  const start = fiscalYearStart(y), weeks = Math.round((fiscalYearStart(y + 1) - start) / (7 * DAY));
+  const lengths = [5, 4, weeks === 53 ? 5 : 4, 5, 4, 4, 5, 4, 4, 5, 4, 4];
+  let from = start;
+  for (let i = 0; i < 12; i++) {
+    const to = from + lengths[i] * 7 * DAY;
+    if (at < to || i === 11) {
+      // 33 jours après le dernier jour ; un jour férié ou un week-end repousse au jour ouvré suivant.
+      let paidAt = to - DAY + 33 * DAY;
+      const closed = (t: number) => { const d = new Date(t), wd = d.getUTCDay(), md = `${d.getUTCMonth() + 1}-${d.getUTCDate()}`; return wd === 0 || wd === 6 || ["12-25", "12-31", "1-1"].includes(md); };
+      while (closed(paidAt)) paidAt += DAY;
+      return { from, to, named: Date.UTC(y, 9 + i, 1), paidAt };
+    }
+    from = to;
+  }
+  throw new Error("unreachable");
+}
+
+/** Pure : regroupe les transactions encore non versées en virements à venir, remboursements déduits — unit-tested. */
 export function upcomingPayouts(txs: Tx[], s: FinanceSettings, currency: string, now = Date.now(), stripeDelayDays = 7): Payout[] {
   const buckets = new Map<string, Payout>();
   for (const t of txs) {
-    if (t.isSandbox) continue;
-    const w = computeWaterfall([t], s, currency, 30);
-    const net = w.netRevenueMicros + (t.store === "stripe" ? w.vatMicros : 0); // Stripe verse la TVA avec le reste (à reverser ensuite)
+    if (t.isSandbox || !t.amountMicros) continue;
+    const net = feesOf({ ...t, affiliate: false }, s).netMicros * convertMicros(t.amountMicros, t.currency, currency) / t.amountMicros;
     const d = new Date(t.at);
-    let date: number, key: string, label: string, labelEn: string;
-    if (t.store === "app_store") {
-      const end = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
-      date = end + 33 * DAY; key = `app_store|${end}`; label = payoutLabel("fr", "app_store", t.at); labelEn = payoutLabel("en", "app_store", t.at);
+    let p: Omit<Payout, "amountMicros">;
+    if (t.store === "app_store" || t.store === "mac_app_store") {
+      const m = appleFiscalMonth(t.at);
+      p = { store: "app_store", date: m.paidAt, label: payoutLabel("fr", "app_store", m.named), labelEn: payoutLabel("en", "app_store", m.named), from: m.from, to: m.to };
     } else if (t.store === "play_store") {
-      date = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 15); key = `play_store|${date}`; label = payoutLabel("fr", "play_store", t.at); labelEn = payoutLabel("en", "play_store", t.at);
+      p = { store: "play_store", date: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 15), label: payoutLabel("fr", "play_store", t.at), labelEn: payoutLabel("en", "play_store", t.at) };
     } else if (t.store === "stripe") {
-      const day = Math.floor(t.at / DAY) * DAY + stripeDelayDays * DAY;
-      date = day; key = `stripe|${day}`; label = labelEn = "Stripe";
+      p = { store: "stripe", date: Math.floor(t.at / DAY) * DAY + stripeDelayDays * DAY, label: "Stripe", labelEn: "Stripe" };
     } else continue;
-    if (date < now - DAY) continue; // déjà versé
-    const p = buckets.get(key) ?? { store: t.store, date, amountMicros: 0, label, labelEn };
-    p.amountMicros += net;
-    buckets.set(key, p);
+    if (p.date < now - DAY) continue; // déjà versé
+    const key = `${p.store}|${p.date}`;
+    const b = buckets.get(key) ?? { ...p, amountMicros: 0 };
+    b.amountMicros += net;
+    buckets.set(key, b);
   }
-  return [...buckets.values()].map(p => ({ ...p, amountMicros: Math.round(p.amountMicros) })).filter(p => p.amountMicros > 0).sort((a, b) => a.date - b.date);
-}
-
-// ── Échéances fiscales ──────────────────────────────────────────────────────
-
-export interface Deadline { date: number; label: string; labelEn: string; amountMicros: number; kind: "urssaf" | "is" | "vat" }
-
-/** Pure : prochaines échéances selon le montage, avec le montant estimé à provisionner. */
-export function deadlines(structure: FinanceSettings["structure"], monthly: { social: number; corporate: number; vat: number }, now = Date.now()): Deadline[] {
-  const out: Deadline[] = [];
-  const d = new Date(now), y = d.getUTCFullYear(), m = d.getUTCMonth();
-  if (structure.startsWith("micro") && monthly.social > 0) {
-    out.push({ date: Date.UTC(y, m + 2, 0), kind: "urssaf", amountMicros: Math.round(monthly.social), label: DEADLINE_LABEL.fr.urssaf, labelEn: DEADLINE_LABEL.en.urssaf });
+  // Un jour où les remboursements dépassent les ventes est repris sur le virement suivant du même store.
+  const out: Payout[] = [], debt: Record<string, number> = {};
+  for (const b of [...buckets.values()].sort((x, y) => x.date - y.date)) {
+    const amount = Math.round(b.amountMicros + (debt[b.store] ?? 0));
+    debt[b.store] = Math.min(0, amount);
+    if (amount > 0) out.push({ ...b, amountMicros: amount });
   }
-  if ((structure === "sasu_is" || structure === "eurl_is") && monthly.corporate > 0) {
-    const next = [2, 5, 8, 11].map(mm => Date.UTC(mm <= m && !(mm === m && d.getUTCDate() < 15) ? y + 1 : y, mm, 15)).sort((a, b) => a - b)[0];
-    out.push({ date: next, kind: "is", amountMicros: Math.round(monthly.corporate * 3), label: DEADLINE_LABEL.fr.is, labelEn: DEADLINE_LABEL.en.is });
-  }
-  if (monthly.vat > 0) {
-    const q = Math.floor(m / 3);
-    out.push({ date: Date.UTC(y, (q + 1) * 3 + 1, 0), kind: "vat", amountMicros: Math.round(monthly.vat * 3), label: DEADLINE_LABEL.fr.vat, labelEn: DEADLINE_LABEL.en.vat });
-  }
-  return out.sort((a, b) => a.date - b.date);
+  return out;
 }
 
 // ── Objectif de MRR ─────────────────────────────────────────────────────────
@@ -115,53 +101,26 @@ export async function planFor(uid: string, days: number, projectIds?: string[], 
   const cur = docs[0]?.get("config.currency") ?? "EUR";
   const s = await financeSettings(uid);
   const since = Date.now() - Math.max(days, 75) * DAY; // assez d'historique pour les virements Apple en attente
-  const [txs, history, expenses] = await Promise.all([
+  const [txs, history] = await Promise.all([
     Promise.all(docs.map(async p => (await db.collection(`projects/${p.id}/transactions`).where("at", ">=", since)
-      .select("store", "amountMicros", "currency", "country", "kind", "isSandbox", "at").get()).docs.map(d => d.data() as Tx))).then(a => a.flat()),
+      .select("store", "amountMicros", "currency", "country", "kind", "isSandbox", "at", "affiliate", "feeMicros").get()).docs.map(d => d.data() as Tx))).then(a => a.flat()),
     Promise.all(docs.map(async p => (await db.collection(`projects/${p.id}/daily`).orderBy("date", "desc").limit(90).get()).docs.map(d => d.data()))).then(a => a.flat()),
-    expensesFor(uid),
   ]);
-  const periodTx = txs.filter(t => t.at >= Date.now() - days * DAY);
-  const realExpenses = expensesOverPeriod(expenses, days, cur, projectIds);
-  const w = computeWaterfall(periodTx, expenses.length ? { ...s, expensesRate: 0 } : s, cur, days);
-  if (expenses.length) {
-    // Dépenses réelles à la place de l'estimation en % : on recalcule la suite de la cascade.
-    const adjusted = computeWaterfall(periodTx, { ...s, expensesRate: w.netRevenueMicros > 0 ? Math.min(1, realExpenses / w.netRevenueMicros) : 0 }, cur, days);
-    Object.assign(w, adjusted, { settings: s });
-  }
-  const perMonth = (v: number) => v * 30.44 / Math.max(1, days);
-  const EU = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"];
-  const stripeVat = s.vatFranchise ? 0 : periodTx.filter(t => t.store === "stripe" && !t.isSandbox && (VAT[(t.country ?? "").toUpperCase()] ?? 0) > 0 && ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"].includes((t.country ?? "").toUpperCase()))
-    .reduce((a, t) => { const g = convertMicros(t.amountMicros, t.currency, cur); const r = VAT[(t.country ?? "").toUpperCase()]; return a + (s.stripePricesIncludeVat ? g - g / (1 + r) : g * r); }, 0);
-  const monthly = { social: perMonth(w.socialMicros), corporate: perMonth(w.corporateTaxMicros), vat: perMonth(stripeVat) };
+  const w = computeWaterfall(txs.filter(t => t.at >= Date.now() - days * DAY), s, cur, days);
   // Historique de MRR agrégé par date.
   const byDate = new Map<string, number>();
   for (const h of history) if (h.date) byDate.set(h.date, (byDate.get(h.date) ?? 0) + convertMicros(h.mrrMicros ?? 0, h.currency ?? cur, cur));
   const mrrHistory = [...byDate.entries()].map(([d, mrr]) => ({ t: Date.parse(d + "T00:00:00Z"), mrr }));
-  // Seuil UE de 10 000 € : ventes directes (Stripe) à des particuliers d'autres pays de l'UE sur l'année civile.
-  // Au-delà, la TVA du pays du client est due (guichet OSS), même en franchise en base.
-  const yearStart = Date.UTC(new Date().getUTCFullYear(), 0, 1);
-  const ytdTx = yearStart >= since ? txs : txs.concat(await Promise.all(docs.map(async p => (await db.collection(`projects/${p.id}/transactions`)
-    .where("at", ">=", yearStart).where("at", "<", since).select("store", "amountMicros", "currency", "country", "isSandbox", "at").get()).docs.map(d => d.data() as Tx))).then(a => a.flat()));
-  const euDistance = Math.round(ytdTx.filter(t => t.store === "stripe" && !t.isSandbox && t.at >= yearStart && EU.includes((t.country ?? "").toUpperCase()) && (t.country ?? "").toUpperCase() !== "FR")
-    .reduce((a, t) => a + convertMicros(t.amountMicros, t.currency, "EUR"), 0));
   return {
     currency: cur, days,
-    vat: {
-      franchise: s.vatFranchise,
-      euDistanceSalesYtdMicros: euDistance, euThresholdMicros: 10_000_000_000,
-      euThresholdExceeded: euDistance > 10_000_000_000,
-    },
     waterfall: w,
-    expenses: { list: expenses, periodMicros: realExpenses, monthlyMicros: expensesOverPeriod(expenses, 30.44, cur, projectIds) },
     payouts: upcomingPayouts(txs, s, cur).slice(0, 12),
-    deadlines: deadlines(s.structure, monthly),
     goal: goalMicros ? { goalMicros, ...goalProjection(mrrHistory, goalMicros) } : null,
     mrrHistory: mrrHistory.sort((a, b) => a.t - b.t).slice(-90),
   };
 }
 
-// ── Export comptable (CSV) ──────────────────────────────────────────────────
+// ── Export des ventes (CSV) ──────────────────────────────────────────────────
 
 export async function accountingCsv(uid: string, month: string, projectIds?: string[]) {
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("invalid_month");
@@ -171,29 +130,22 @@ export async function accountingCsv(uid: string, month: string, projectIds?: str
   const docs = projectIds?.length ? snap.docs.filter(d => projectIds.includes(d.id)) : snap.docs;
   const s = await financeSettings(uid);
   const cur = docs[0]?.get("config.currency") ?? "EUR";
-  const rows: string[][] = [["date", "business", "store", "pays", "type", "devise_origine", "montant_origine", `brut_ttc_${cur}`, "taux_tva", `tva_${cur}`, `ht_${cur}`, `commission_frais_${cur}`, `net_${cur}`]];
-  const byCountry = new Map<string, { ht: number; vat: number; gross: number }>();
+  const rows: string[][] = [["date", "business", "store", "pays", "type", "devise_origine", "montant_origine", `paye_par_le_client_${cur}`, `garde_par_le_store_ou_stripe_${cur}`, `pour_toi_${cur}`, "frais"]];
+  const total = { gross: 0, net: 0 };
+  const e = (v: number) => (v / 1e6).toFixed(2);
   for (const p of docs) {
     const tx = await db.collection(`projects/${p.id}/transactions`).where("at", ">=", from).where("at", "<", to).get();
     for (const d of tx.docs) {
-      const t = d.data() as Tx & { productId?: string };
-      if (t.isSandbox) continue;
+      const t = d.data() as Tx;
+      if (t.isSandbox || !t.amountMicros) continue;
       const w = computeWaterfall([t], s, cur, 30);
-      const cc = (t.country ?? "??").toUpperCase();
-      const rate = t.store === "stripe" && !s.stripePricesIncludeVat ? 0 : VAT[cc] ?? 0;
-      const ht = w.grossMicros - w.vatMicros;
-      const c = byCountry.get(cc) ?? { ht: 0, vat: 0, gross: 0 };
-      c.ht += ht; c.vat += w.vatMicros; c.gross += w.grossMicros; byCountry.set(cc, c);
-      const e = (v: number) => (v / 1e6).toFixed(2);
-      rows.push([new Date(t.at).toISOString().slice(0, 10), String(p.get("name") ?? ""), t.store, cc, t.kind, t.currency, e(t.amountMicros),
-        e(w.grossMicros), String(rate), e(w.vatMicros), e(ht), e(w.storeFeesMicros + w.paymentFeesMicros), e(w.netRevenueMicros)]);
+      total.gross += w.grossMicros; total.net += w.netRevenueMicros;
+      rows.push([new Date(t.at).toISOString().slice(0, 10), String(p.get("name") ?? ""), t.store, (t.country ?? "??").toUpperCase(), t.kind, t.currency, e(t.amountMicros),
+        e(w.grossMicros), e(w.grossMicros - w.netRevenueMicros), e(w.netRevenueMicros), w.byStore[t.store]?.estimated ? "estimés" : "réels"]);
     }
   }
-  rows.push([], ["récapitulatif par pays", "", "", "pays", "", "", "", `brut_ttc_${cur}`, "", `tva_${cur}`, `ht_${cur}`]);
-  for (const [cc, c] of [...byCountry.entries()].sort((a, b) => b[1].gross - a[1].gross)) {
-    rows.push(["", "", "", cc, "", "", "", (c.gross / 1e6).toFixed(2), String(VAT[cc] ?? 0), (c.vat / 1e6).toFixed(2), (c.ht / 1e6).toFixed(2)]);
-  }
-  const esc = (v: string) => /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  rows.push(["total", "", "", "", "", "", "", e(total.gross), e(total.gross - total.net), e(total.net)]);
+  const esc = (raw: string) => { const v = /^[=+@\t]/.test(raw) ? `'${raw}` : raw; return /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }; // jamais de formule dans un tableur
   return "﻿" + rows.map(r => r.map(esc).join(";")).join("\n");
 }
 

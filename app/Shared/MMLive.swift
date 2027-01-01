@@ -291,14 +291,14 @@ extension MoneyMakerClient {
     /// Revenus du jour (tous les business, ou un seul). Seule la vue « tous » alimente le cache des widgets.
     func today(projectIds: [String]? = nil) async throws -> Today {
         let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC"
-        let t: Today = try await get("today?tz=\(tz)" + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? "") + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
+        let t: Today = try await get("today?tz=\(tz)" + MoneyMakerClient.displayQuery + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
         if projectIds == nil, ownsSharedCache, let data = try? JSONEncoder().encode(t) { MM.write("today", data) }
         return t
     }
 
     func feed(limit: Int = 30, projectIds: [String]? = nil, sandbox: Bool = false) async throws -> [FeedEvent] {
         struct R: Decodable { let events: [FeedEvent] }
-        let r: R = try await get("feed?limit=\(limit)" + (sandbox ? "&sandbox=1" : "") + (MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? "") + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
+        let r: R = try await get("feed?limit=\(limit)" + (sandbox ? "&sandbox=1" : "") + MoneyMakerClient.displayQuery + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
         if projectIds == nil, ownsSharedCache, let data = try? JSONEncoder().encode(Array(r.events.prefix(20))) { MM.write("feed", data) }
         return r.events
     }
@@ -317,6 +317,7 @@ extension MoneyMakerClient {
         body["tz"] = TimeZone.current.identifier
         body["env"] = MMShared.apnsEnvironment
         body["lang"] = MMLang.code
+        body["net"] = MoneyMakerClient.displayNet  // notifications : mêmes montants que dans l'app
         let _: Ack = try await send("PUT", "devices/\(MMShared.deviceId)", body: body)
     }
 

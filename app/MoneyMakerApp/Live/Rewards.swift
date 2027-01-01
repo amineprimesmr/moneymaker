@@ -5,7 +5,7 @@ import UIKit
 
 /// Réglages locaux (comme RevenueCat) : devise, fuseau des heures, ouverture d'une vente, détail par business, haptique.
 enum AppPrefs {
-    static let currencyKey = "mm.currency", utcKey = "mm.utc", openAsKey = "mm.openAs"
+    static let currencyKey = "mm.currency", utcKey = "mm.utc", openAsKey = "mm.openAs", netKey = "mm.net"
     static let perBusinessKey = "mm.perBusiness", hapticsKey = "mm.haptics"
     static var currency: String? { (UserDefaults.standard.string(forKey: currencyKey)).flatMap { $0.isEmpty ? nil : $0 } }
     static var utc: Bool { UserDefaults.standard.bool(forKey: utcKey) }

@@ -1,12 +1,13 @@
 import { Project, db } from "./store";
 import { computeChart, evolutionSeries, chartInCurrency, ChartData, ChartFilters, ChartResult, Resolution, CHART_NAMES } from "./charts";
 import { HttpError, Purchase, convertMicros } from "./engine";
+import { FinanceSettings, netPrice, netTx } from "./finance";
 
 const DAY = 86400000;
 const LOOKBACK = 400 * DAY; // first-payment / prior-churn context before the window
 
 /** Loads the collections a chart needs and runs the pure computation (charts.ts). */
-export async function projectChart(project: Project, name: string, q: Record<string, unknown>) {
+export async function projectChart(project: Project, name: string, q: Record<string, unknown>, net?: FinanceSettings) {
   // Calcul dans la devise du projet, puis conversion vers la devise d'affichage demandée par l'app.
   const to = typeof q.currency === "string" && /^[A-Z]{3}$/.test(q.currency) ? q.currency : project.config.currency;
   const shown = <T extends ChartResult>(r: T): T => chartInCurrency(r, to);
@@ -22,7 +23,7 @@ export async function projectChart(project: Project, name: string, q: Record<str
     ...(q.store ? { store: String(q.store) } : {}), ...(q.country ? { country: String(q.country).toUpperCase() } : {}),
     ...(q.product ? { product: String(q.product) } : {}),
   };
-  const data = await loadChartData(project, start);
+  const data = await loadChartData(project, start, net);
   try {
     return {
       ...shown(computeChart(name, data, {
@@ -35,7 +36,7 @@ export async function projectChart(project: Project, name: string, q: Record<str
   } catch (e) { throw new HttpError(400, (e as Error).message); }
 }
 
-async function loadChartData(project: Project, start: number): Promise<ChartData> {
+async function loadChartData(project: Project, start: number, net?: FinanceSettings): Promise<ChartData> {
   const pid = project.id;
   const from = start - LOOKBACK;
   const [subsSnap, lifetimeSnap, txSnap, evSnap, custSnap, dailySnap, paywallSnap] = await Promise.all([
@@ -47,10 +48,12 @@ async function loadChartData(project: Project, start: number): Promise<ChartData
     db.collection(`projects/${pid}/daily`).where("date", ">=", new Date(start).toISOString().slice(0, 10)).get(),
     db.collection(`projects/${pid}/paywallEvents`).where("at", ">=", start - 31 * DAY).get().catch(() => null),
   ]);
+  // Sans les frais : chaque montant est remplacé par ce qui te revient, tous les graphiques suivent.
+  const price = <T extends Record<string, any>>(p: T) => net ? netPrice(p, net) : p;
   return {
-    purchases: [...subsSnap.docs, ...lifetimeSnap.docs].map(d => ({ ...(d.data() as Purchase), appUserId: d.get("appUserId") as string })),
-    txs: txSnap.docs.map(d => d.data() as any),
-    events: evSnap.docs.map(d => d.data() as any),
+    purchases: [...subsSnap.docs, ...lifetimeSnap.docs].map(d => ({ ...price(d.data() as Purchase), appUserId: d.get("appUserId") as string })),
+    txs: txSnap.docs.map(d => net ? netTx(d.data() as any, net) : d.data() as any),
+    events: evSnap.docs.map(d => price(d.data() as any)),
     customers: custSnap.docs.map(d => ({ id: d.id, firstSeenAt: d.get("firstSeenAt"), country: d.get("country") ?? null })),
     daily: dailySnap.docs.map(d => d.data() as any),
     paywallEvents: paywallSnap && !paywallSnap.empty ? paywallSnap.docs.map(d => d.data() as any) : null,
@@ -58,11 +61,11 @@ async function loadChartData(project: Project, start: number): Promise<ChartData
 }
 
 /** Toutes les courbes d'un business en une seule lecture des données (pages de chiffres de l'app). */
-export async function projectEvolution(project: Project, q: Record<string, unknown>) {
+export async function projectEvolution(project: Project, q: Record<string, unknown>, net?: FinanceSettings) {
   const to = typeof q.currency === "string" && /^[A-Z]{3}$/.test(q.currency) ? q.currency : project.config.currency;
   const now = Date.now();
   const days = Math.min(366, Math.max(7, Number(q.days ?? 365) || 365));
   const start = now - (days - 1) * DAY;
-  const r = evolutionSeries(await loadChartData(project, start), { start, end: now, now, currency: project.config.currency });
+  const r = evolutionSeries(await loadChartData(project, start, net), { start, end: now, now, currency: project.config.currency });
   return { ...r, currency: to, series: { ...r.series, mrr: r.series.mrr.map(v => convertMicros(v, project.config.currency, to)) } };
 }

@@ -284,12 +284,18 @@ export async function upsertPurchase(
   });
 }
 
+/** Transaction (hors remboursement) déjà inscrite pour cet achat, à moins de 2 jours de `near` si donné. `except` : identifiant à ignorer. */
+export async function findTransaction(pid: string, purchaseId: string, near?: number, except?: string) {
+  const snap = await db.collection(`projects/${pid}/transactions`).where("purchaseId", "==", purchaseId).select("at", "kind", "amountMicros", "feeMicros").get();
+  return snap.docs.find(d => d.id !== except && d.get("kind") !== "refund" && (near === undefined || Math.abs(Number(d.get("at")) - near) < 2 * 86400000));
+}
+
 /** Événement sans changement d'état de l'achat (demande de remboursement, refus d'Apple, litige Stripe,
  *  remboursement partiel) : écrit dans le flux, il part en notification et vers les webhooks comme les autres.
  *  `refundMicros` > 0 enregistre aussi la transaction négative correspondante (idempotente via `key`). */
 export async function recordEvent(project: Project, appUserId: string, purchase: Partial<Purchase> & { id: string; productId: string },
-  type: EventType, extra: { reason?: string | null; refundMicros?: number; key?: string } = {}) {
-  const pid = project.id, now = Date.now();
+  type: EventType, extra: { reason?: string | null; refundMicros?: number; key?: string; at?: number } = {}) {
+  const pid = project.id, now = extra.at ?? Date.now();
   const key = extra.key ?? `${purchase.id}:${type}:${now}`;
   const eventRef = db.doc(`projects/${pid}/events/${sha256(`ev:${key}`).slice(0, 40)}`);
   if ((await eventRef.get()).exists) return { duplicate: true };

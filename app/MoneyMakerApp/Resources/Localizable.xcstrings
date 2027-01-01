@@ -73,46 +73,6 @@
         }
       }
     },
-    " Le versement libératoire paie ton impôt sur le revenu en même temps que l'URSSAF ; sans lui, il est calculé une fois par an." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " The flat-rate option pays your income tax along with URSSAF; without it, it's calculated once a year."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " Le versement libératoire paie ton impôt sur le revenu en même temps que l'URSSAF ; sans lui, il est calculé une fois par an."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " La opción de tributación fija paga tu impuesto sobre la renta junto con la URSSAF; sin ella, se calcula una vez al año."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " Mit der Pauschaloption zahlst du deine Einkommensteuer zusammen mit der URSSAF; ohne sie wird sie einmal im Jahr berechnet."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " O regime de recolhimento simplificado paga seu imposto de renda junto com a URSSAF; sem ele, o cálculo é feito uma vez por ano."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " 定率納付を選ぶと、所得税をURSSAFの社会保険料と一緒に納付します。選ばない場合は年に1回計算されます。"
-          }
-        }
-      }
-    },
     " M" : {
       "localizations" : {
         "en" : {
@@ -1149,46 +1109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld"
-          }
-        }
-      }
-    },
-    "%lld %% du brut" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% of gross"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %% du brut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% del bruto"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %% vom Brutto"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% do bruto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "総額の%lld%%"
           }
         }
       }
@@ -5415,86 +5335,6 @@
         }
       }
     },
-    "15 % (Small Business Program) ou 30 %." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% (Small Business Program) or 30%."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15 % (Small Business Program) ou 30 %."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% (Small Business Program) o 30%."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15 % (Small Business Program) oder 30 %."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% (Small Business Program) ou 30%."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15%（Small Business Program）または30%。"
-          }
-        }
-      }
-    },
-    "15 % jusqu'à 42 500 € de bénéfice, puis 25 %." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% up to €42,500 in profit, then 25%."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15 % jusqu'à 42 500 € de bénéfice, puis 25 %."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% hasta 42.500 € de beneficio, después 25%."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15 % bis 42.500 € Gewinn, danach 25 %."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "15% até €42.500 de lucro, depois 25%."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "利益€42,500までは15%、それ以降は25%。"
-          }
-        }
-      }
-    },
     "2 500€ de MRR" : {
       "localizations" : {
         "en" : {
@@ -7011,86 +6851,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詳細を表示"
-          }
-        }
-      }
-    },
-    "Afficher le net" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show net"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le net"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver neto"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Netto anzeigen"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar líquido"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "純額を表示"
-          }
-        }
-      }
-    },
-    "Afficher le net en poche" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show take-home"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le net en poche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ver lo que te queda"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was dir bleibt anzeigen"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar o que sobra"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手取りを表示"
           }
         }
       }
@@ -9058,46 +8818,6 @@
         }
       }
     },
-    "Avant ton impôt sur le revenu annuel (sauf versement libératoire)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Before your annual income tax (unless you use the flat-rate option)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avant ton impôt sur le revenu annuel (sauf versement libératoire)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antes de tu impuesto anual sobre la renta (salvo con tributación fija)."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vor deiner jährlichen Einkommensteuer (außer mit Pauschaloption)."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antes do seu imposto de renda anual (a menos que use o regime simplificado)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "年間の所得税の前に（定率納付を利用している場合を除く）。"
-          }
-        }
-      }
-    },
     "Avis écrits" : {
       "localizations" : {
         "en" : {
@@ -9134,86 +8854,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "レビュー"
-          }
-        }
-      }
-    },
-    "Banque, dépenses et impôts" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bank, expenses & taxes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Banque, dépenses et impôts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Banco, gastos e impuestos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bank, Ausgaben & Steuern"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Banco, despesas e impostos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "銀行、経費、税金"
-          }
-        }
-      }
-    },
-    "Base de calcul de tes cotisations URSSAF." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The base for your URSSAF contributions."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base de calcul de tes cotisations URSSAF."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La base de tus cotizaciones a la URSSAF."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Grundlage für deine URSSAF-Beiträge."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A base das suas contribuições à URSSAF."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "URSSAF社会保険料の算定基準です。"
           }
         }
       }
@@ -9414,46 +9054,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "総額"
-          }
-        }
-      }
-    },
-    "Brut payé par les clients" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gross paid by customers"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brut payé par les clients"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bruto pagado por los clientes"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brutto von Kunden bezahlt"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bruto pago pelos clientes"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顧客の支払総額"
           }
         }
       }
@@ -9818,46 +9418,6 @@
         }
       }
     },
-    "CA net encaissé" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Net revenue received"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CA net encaissé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingresos netos recibidos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erhaltener Nettoumsatz"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receita líquida recebida"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受取純収益"
-          }
-        }
-      }
-    },
     "CANCELLED" : {
       "localizations" : {
         "en" : {
@@ -9978,86 +9538,6 @@
         }
       }
     },
-    "Ce qu'il te reste après TVA, commissions, frais et impôts, selon ton statut." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What's left after VAT, commissions, fees, and taxes, based on your legal status."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce qu'il te reste après TVA, commissions, frais et impôts, selon ton statut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que queda después de IVA, comisiones, tarifas e impuestos, según tu forma jurídica."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was nach MwSt., Provisionen, Gebühren und Steuern bleibt, basierend auf deiner Rechtsform."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que sobra depois de IVA, comissões, taxas e impostos, de acordo com seu regime jurídico."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT、ストア手数料、決済手数料、税金を差し引いた残り（法的形態に基づく）。"
-          }
-        }
-      }
-    },
-    "Ce que tes clients ont payé, toutes ventes confondues." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What your customers paid, across all sales."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce que tes clients ont payé, toutes ventes confondues."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que pagaron tus clientes, en todas las ventas."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was deine Kunden bezahlt haben, über alle Verkäufe."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que seus clientes pagaram, em todas as vendas."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "すべての売上で顧客が支払った金額。"
-          }
-        }
-      }
-    },
     "Ce que tu gagnes aujourd'hui, ton MRR et tes revenus récents, dès l'ouverture." : {
       "localizations" : {
         "en" : {
@@ -10094,86 +9574,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日の収益、MRR、最近の収益を、アプリを開いた瞬間に。"
-          }
-        }
-      }
-    },
-    "Ce qui arrive réellement sur ton compte, hors TVA." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What actually lands in your account, excl. VAT."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce qui arrive réellement sur ton compte, hors TVA."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que realmente llega a tu cuenta, sin IVA."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was tatsächlich auf deinem Konto landet, ohne MwSt."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que realmente cai na sua conta, sem IVA."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実際に口座に入る金額（VAT抜き）。"
-          }
-        }
-      }
-    },
-    "Ce qui te revient personnellement." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What you personally keep."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce qui te revient personnellement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que te quedas tú."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was du persönlich behältst."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que fica para você."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あなた個人の手元に残る金額。"
           }
         }
       }
@@ -10614,86 +10014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "読み込み中…"
-          }
-        }
-      }
-    },
-    "Charges" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expenses"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Charges"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gastos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgaben"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Despesas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "経費"
-          }
-        }
-      }
-    },
-    "Charges estimées" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimated expenses"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Charges estimées"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gastos estimados"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschätzte Ausgaben"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Despesas estimadas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推定経費"
           }
         }
       }
@@ -11748,86 +11068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "はじめる"
-          }
-        }
-      }
-    },
-    "Commission autre store" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Other store commission"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commission autre store"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisión de otra tienda"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Provision anderer Store"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comissão da outra loja"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他のストアの手数料"
-          }
-        }
-      }
-    },
-    "Commission des stores" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Store commission"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commission des stores"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisión de la tienda"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Store-Provision"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comissão da loja"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ストア手数料"
           }
         }
       }
@@ -13188,166 +12428,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コピーしました！"
-          }
-        }
-      }
-    },
-    "Cotisations" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contributions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotisations"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotizaciones"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beiträge"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contribuições"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社会保険料"
-          }
-        }
-      }
-    },
-    "Cotisations sociales" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Social contributions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotisations sociales"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotizaciones sociales"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sozialbeiträge"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contribuições sociais"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社会保険料"
-          }
-        }
-      }
-    },
-    "Cotisations sociales." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Social contributions."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotisations sociales."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotizaciones sociales."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sozialbeiträge."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contribuições sociais."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "社会保険料。"
-          }
-        }
-      }
-    },
-    "Cotisations URSSAF" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "URSSAF contributions"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotisations URSSAF"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cotizaciones URSSAF"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "URSSAF-Beiträge"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contribuições à URSSAF"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "URSSAF社会保険料"
           }
         }
       }
@@ -15232,46 +14312,6 @@
         }
       }
     },
-    "En micro : « vente » pour des biens physiques, « services » pour la plupart des apps et produits numériques, « libéral » si ton activité est déclarée en BNC. C'est indiqué sur ton attestation URSSAF." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As a micro-entrepreneur: “sales” for physical goods, “services” for most apps and digital products, “liberal profession” if your activity is declared as BNC. It's on your URSSAF certificate."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En micro : « vente » pour des biens physiques, « services » pour la plupart des apps et produits numériques, « libéral » si ton activité est déclarée en BNC. C'est indiqué sur ton attestation URSSAF."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Como microempresario: “ventas” para bienes físicos, “servicios” para la mayoría de apps y productos digitales, “profesión liberal” si tu actividad está declarada como BNC. Figura en tu certificado de la URSSAF."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als Kleinunternehmer (micro-entrepreneur): „Verkauf“ für physische Waren, „Dienstleistungen“ für die meisten Apps und digitalen Produkte, „freier Beruf“, wenn deine Tätigkeit als BNC angemeldet ist. Das steht auf deiner URSSAF-Bescheinigung."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Como microempreendedor: “vendas” para bens físicos, “serviços” para a maioria dos apps e produtos digitais, “profissão liberal” se sua atividade for declarada como BNC. Está no seu certificado da URSSAF."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マイクロ起業家の場合：物品は「販売」、ほとんどのアプリやデジタル製品は「サービス」、BNCとして申告している場合は「自由業」。URSSAFの登録証明書に記載されています。"
-          }
-        }
-      }
-    },
     "En pause" : {
       "localizations" : {
         "en" : {
@@ -15748,46 +14788,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "起業家"
-          }
-        }
-      }
-    },
-    "Entreprise" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Company"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entreprise"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empresa"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Firma"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empresa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "法人"
           }
         }
       }
@@ -16592,86 +15592,6 @@
         }
       }
     },
-    "Estimation en % de tes charges." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimated % for your expenses."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimation en % de tes charges."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "% estimado para tus gastos."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschätzter %-Anteil für deine Ausgaben."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "% estimado das suas despesas."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "経費の推定割合（%）。"
-          }
-        }
-      }
-    },
-    "Estimations indicatives selon tes réglages, à valider avec ton expert-comptable : ce n'est pas un conseil fiscal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rough estimates based on your settings. Check with your accountant: this isn't tax advice."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimations indicatives selon tes réglages, à valider avec ton expert-comptable : ce n'est pas un conseil fiscal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimaciones aproximadas según tus ajustes. Consulta con tu gestor: esto no es asesoramiento fiscal."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grobe Schätzungen basierend auf deinen Einstellungen. Frag deinen Steuerberater: Das ist keine Steuerberatung."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimativas aproximadas com base nos seus ajustes. Confirme com seu contador: isto não é orientação fiscal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定に基づくおおよその見積もりです。税理士にご確認ください。税務アドバイスではありません。"
-          }
-        }
-      }
-    },
     "Euro (€)" : {
       "localizations" : {
         "en" : {
@@ -17232,46 +16152,6 @@
         }
       }
     },
-    "Flat tax sur ce que tu te verses." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flat tax on what you pay yourself."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flat tax sur ce que tu te verses."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto fijo sobre lo que te pagas."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauschalsteuer auf das, was du dir auszahlst."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto fixo sobre o que você paga a si mesmo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自分への報酬に対するフラットタックス。"
-          }
-        }
-      }
-    },
     "Forte baisse" : {
       "localizations" : {
         "en" : {
@@ -17352,86 +16232,6 @@
         }
       }
     },
-    "Frais de paiement Stripe" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe payment fees"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frais de paiement Stripe"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisiones de pago de Stripe"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe-Zahlungsgebühren"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taxas de pagamento do Stripe"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe決済手数料"
-          }
-        }
-      }
-    },
-    "Frais Stripe (%)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe fees (%)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frais Stripe (%)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisiones de Stripe (%)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe-Gebühren (%)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taxas do Stripe (%)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stripe手数料（%）"
-          }
-        }
-      }
-    },
     "Franc suisse" : {
       "localizations" : {
         "en" : {
@@ -17468,86 +16268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "スイス・フラン"
-          }
-        }
-      }
-    },
-    "franchise de TVA" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT exempt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "franchise de TVA"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exento de IVA"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MwSt.-befreit"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Isento de IVA"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT免税"
-          }
-        }
-      }
-    },
-    "Franchise en base de TVA" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT exemption (franchise en base)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Franchise en base de TVA"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exención de IVA (franchise en base)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MwSt.-Befreiung (franchise en base)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Isenção de IVA (franchise en base)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT免税（franchise en base）"
           }
         }
       }
@@ -18249,126 +16969,6 @@
         }
       }
     },
-    "Impôt dividendes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividend tax"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impôt dividendes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto sobre dividendos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividendensteuer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto sobre dividendos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配当課税"
-          }
-        }
-      }
-    },
-    "Impôt sur les dividendes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividend tax"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impôt sur les dividendes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto sobre dividendos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividendensteuer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto sobre dividendos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配当課税"
-          }
-        }
-      }
-    },
-    "Impôt sur les sociétés" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corporate tax"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impôt sur les sociétés"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto de sociedades"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Körperschaftsteuer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto corporativo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "法人税"
-          }
-        }
-      }
-    },
     "INACTIF" : {
       "localizations" : {
         "en" : {
@@ -18765,86 +17365,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "招待が見つからないか、すでに使用されています。"
-          }
-        }
-      }
-    },
-    "IS taux normal" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corporate tax, standard rate"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IS taux normal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto de sociedades, tipo general"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Körperschaftsteuer, Regelsatz"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto corporativo, alíquota padrão"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "法人税（標準税率）"
-          }
-        }
-      }
-    },
-    "IS taux réduit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corporate tax, reduced rate"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IS taux réduit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto de sociedades, tipo reducido"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Körperschaftsteuer, ermäßigter Satz"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposto corporativo, alíquota reduzida"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "法人税（軽減税率）"
           }
         }
       }
@@ -20437,46 +18957,6 @@
         }
       }
     },
-    "Les stores prélèvent la TVA du pays du client avant de te payer. Sur Stripe, en franchise, tu n'en factures pas." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The stores withhold the customer's local VAT before paying you. On Stripe, under the VAT exemption, you don't charge any."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les stores prélèvent la TVA du pays du client avant de te payer. Sur Stripe, en franchise, tu n'en factures pas."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las tiendas retienen el IVA local del cliente antes de pagarte. En Stripe, con la exención de IVA, no cobras ninguno."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Stores behalten die lokale MwSt. des Kunden ein, bevor sie dich bezahlen. Bei Stripe berechnest du mit MwSt.-Befreiung keine."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As lojas retêm o IVA local do cliente antes de pagar você. No Stripe, com a isenção de IVA, você não cobra nenhum."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ストアは支払い前に顧客の現地VATを差し引きます。Stripeでは、VAT免税の場合は課税しません。"
-          }
-        }
-      }
-    },
     "Level up" : {
       "localizations" : {
         "en" : {
@@ -21037,46 +19517,6 @@
         }
       }
     },
-    "Masquer le détail" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide breakdown"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquer le détail"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar desglose"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufteilung ausblenden"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocultar detalhamento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内訳を隠す"
-          }
-        }
-      }
-    },
     "Masquer les montants exacts" : {
       "localizations" : {
         "en" : {
@@ -21597,46 +20037,6 @@
         }
       }
     },
-    "Mon entreprise" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "My company"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mon entreprise"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mi empresa"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meine Firma"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minha empresa"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自分の会社"
-          }
-        }
-      }
-    },
     "Monde" : {
       "localizations" : {
         "en" : {
@@ -22117,46 +20517,6 @@
         }
       }
     },
-    "Moyens d'encaissement" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payment channels"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moyens d'encaissement"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Canales de pago"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zahlungskanäle"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Canais de pagamento"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "決済チャネル"
-          }
-        }
-      }
-    },
     "MRR" : {
       "localizations" : {
         "en" : {
@@ -22397,46 +20757,6 @@
         }
       }
     },
-    "Net en poche" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take-home"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Net en poche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo que te queda"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dir bleibt"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que sobra"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手取り"
-          }
-        }
-      }
-    },
     "NEW SUB" : {
       "localizations" : {
         "en" : {
@@ -22513,46 +20833,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lv."
-          }
-        }
-      }
-    },
-    "Nom (ex. Amine Ennasri EI)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name (e.g. Amine Ennasri EI)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nom (ex. Amine Ennasri EI)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre (p. ej. Amine Ennasri EI)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Name (z. B. Amine Ennasri EI)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nome (ex.: Amine Ennasri EI)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前（例：Amine Ennasri EI）"
           }
         }
       }
@@ -23637,46 +21917,6 @@
         }
       }
     },
-    "Offert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gratis"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gratis"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grátis"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無料"
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -24513,46 +22753,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "割合"
-          }
-        }
-      }
-    },
-    "Part distribuée" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share paid out"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Part distribuée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parte repartida"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgezahlter Anteil"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parte repassada"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分配割合"
           }
         }
       }
@@ -25703,46 +23903,6 @@
         }
       }
     },
-    "Pourcentage de ton CA payé à l'URSSAF chaque mois ou trimestre (+ versement libératoire si tu l'as choisi)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Share of your revenue paid to URSSAF each month or quarter (+ flat-rate income tax if you opted in)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pourcentage de ton CA payé à l'URSSAF chaque mois ou trimestre (+ versement libératoire si tu l'as choisi)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parte de tus ingresos pagada a la URSSAF cada mes o trimestre (+ impuesto sobre la renta fijo si lo elegiste)."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anteil deines Umsatzes, den du monatlich oder quartalsweise an die URSSAF zahlst (+ pauschale Einkommensteuer, wenn gewählt)."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Parte da sua receita paga à URSSAF todo mês ou trimestre (+ imposto de renda simplificado, se você optou)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "毎月または四半期ごとにURSSAFに納める収益の割合（選択した場合は所得税の定率納付を含む）。"
-          }
-        }
-      }
-    },
     "Premiers téléchargements sur la période, d'après les stores." : {
       "localizations" : {
         "en" : {
@@ -26143,46 +24303,6 @@
         }
       }
     },
-    "Programme Small Business (15 %)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Small Business Program (15%)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programme Small Business (15 %)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Small Business Program (15%)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Small Business Program (15 %)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Small Business Program (15%)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Small Business Program（15%）"
-          }
-        }
-      }
-    },
     "Projet" : {
       "localizations" : {
         "en" : {
@@ -26459,46 +24579,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "イベントから自動で提案されます。必要に応じて調整してください。「なし」のステップはスキップされます。"
-          }
-        }
-      }
-    },
-    "Pré-rempli d'après tes connexions. App Store : 15 % avec le Small Business Program (moins d'1 M$/an), sinon 30 %. Autre store : 15 %. Stripe : ≈ 1,5 % + 0,25 € par paiement." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pre-filled from your connections. App Store: 15% with the Small Business Program (under $1M/year), otherwise 30%. Other store: 15%. Stripe: ≈ 1.5% + €0.25 per payment."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pré-rempli d'après tes connexions. App Store : 15 % avec le Small Business Program (moins d'1 M$/an), sinon 30 %. Autre store : 15 %. Stripe : ≈ 1,5 % + 0,25 € par paiement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rellenado a partir de tus conexiones. App Store: 15% con el Small Business Program (menos de 1 M$/año), si no 30%. Otra tienda: 15%. Stripe: ≈ 1,5% + 0,25 € por pago."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorausgefüllt aus deinen Verbindungen. App Store: 15 % mit dem Small Business Program (unter 1 Mio. $/Jahr), sonst 30 %. Anderer Store: 15 %. Stripe: ≈ 1,5 % + 0,25 € pro Zahlung."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preenchido a partir das suas conexões. App Store: 15% com o Small Business Program (abaixo de US$ 1 mi/ano), senão 30%. Outra loja: 15%. Stripe: ≈ 1,5% + €0,25 por pagamento."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連携内容から自動入力されます。App Store：Small Business Program（年間100万ドル未満）は15%、それ以外は30%。その他のストア：15%。Stripe：1回の支払いにつき約1.5% + €0.25。"
           }
         }
       }
@@ -27579,46 +25659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新済み：%@%@"
-          }
-        }
-      }
-    },
-    "Repères 2026 indicatifs, à valider avec ton expert-comptable — ce n'est pas un conseil fiscal." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rough 2026 benchmarks, check with your accountant — this isn't tax advice."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repères 2026 indicatifs, à valider avec ton expert-comptable — ce n'est pas un conseil fiscal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Referencias aproximadas de 2026, consulta con tu gestor: esto no es asesoramiento fiscal."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grobe Richtwerte 2026, frag deinen Steuerberater – das ist keine Steuerberatung."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Referências aproximadas de 2026, confirme com seu contador — isto não é orientação fiscal."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2026年時点のおおよその目安です。税理士にご確認ください。税務アドバイスではありません。"
           }
         }
       }
@@ -30103,46 +28143,6 @@
         }
       }
     },
-    "Statut juridique" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legal status"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statut juridique"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forma jurídica"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechtsform"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Regime jurídico"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "法的形態"
-          }
-        }
-      }
-    },
     "Stratège" : {
       "localizations" : {
         "en" : {
@@ -31287,46 +29287,6 @@
         }
       }
     },
-    "Taux détaillés" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detailed rates"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taux détaillés"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tasas detalladas"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detaillierte Sätze"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taxas detalhadas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "詳細な税率"
-          }
-        }
-      }
-    },
     "Tes apps sur les stores" : {
       "localizations" : {
         "en" : {
@@ -31963,46 +29923,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "すべてのビジネスまたは1つのビジネスのMRRを、目標とともに。"
-          }
-        }
-      }
-    },
-    "Ton profil" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your profile"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ton profil"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu perfil"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Profil"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seu perfil"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロフィール"
           }
         }
       }
@@ -33087,46 +31007,6 @@
         }
       }
     },
-    "Tu factures la TVA : elle est retirée de ton chiffre d'affaires." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You charge VAT: it's deducted from your revenue."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu factures la TVA : elle est retirée de ton chiffre d'affaires."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cobras IVA: se descuenta de tus ingresos."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du berechnest MwSt.: Sie wird von deinem Umsatz abgezogen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Você cobra IVA: ele é descontado da sua receita."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VATを課税しています：収益から差し引かれます。"
-          }
-        }
-      }
-    },
     "Tu les as gagnées. Elles sont à toi pour toujours." : {
       "localizations" : {
         "en" : {
@@ -33163,206 +31043,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "あなたが獲得したもの。ずっとあなたのものです。"
-          }
-        }
-      }
-    },
-    "Tu ne factures pas de TVA (« TVA non applicable, art. 293 B du CGI »)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You don't charge VAT (“TVA non applicable, art. 293 B du CGI”)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu ne factures pas de TVA (« TVA non applicable, art. 293 B du CGI »)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No cobras IVA (“TVA non applicable, art. 293 B du CGI”)."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du berechnest keine MwSt. („TVA non applicable, art. 293 B du CGI“)."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Você não cobra IVA (“TVA non applicable, art. 293 B du CGI”)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VATを課税していません（「TVA non applicable, art. 293 B du CGI」）。"
-          }
-        }
-      }
-    },
-    "TVA collectée par les stores" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT collected by the stores"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVA collectée par les stores"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA cobrado por las tiendas"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von den Stores eingezogene MwSt."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA recolhido pelas lojas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ストアが徴収したVAT"
-          }
-        }
-      }
-    },
-    "TVA comprise dans tes prix : collectée par les stores, à reverser toi-même pour Stripe." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT is included in your prices: collected by the stores, and yours to remit for Stripe."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVA comprise dans tes prix : collectée par les stores, à reverser toi-même pour Stripe."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El IVA está incluido en tus precios: lo cobran las tiendas, y en Stripe te toca declararlo a ti."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die MwSt. ist in deinen Preisen enthalten: von den Stores eingezogen, bei Stripe führst du sie selbst ab."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O IVA está incluído nos seus preços: recolhido pelas lojas, e por sua conta no Stripe."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VATは価格に含まれています。ストアが徴収し、Stripe分はご自身で納付します。"
-          }
-        }
-      }
-    },
-    "TVA et impôt" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT & income tax"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVA et impôt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA e impuesto sobre la renta"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MwSt. & Einkommensteuer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA e imposto de renda"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VATと所得税"
-          }
-        }
-      }
-    },
-    "TVA et taxes" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT & taxes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TVA et taxes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA e impuestos"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MwSt. & Steuern"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IVA e impostos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VATと税金"
           }
         }
       }
@@ -34243,86 +31923,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近の売上"
-          }
-        }
-      }
-    },
-    "Versement libératoire" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flat-rate income tax"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versement libératoire"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto sobre la renta fijo"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauschale Einkommensteuer"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IR simplificado"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所得税の定率納付"
-          }
-        }
-      }
-    },
-    "Versement libératoire (%@)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flat-rate income tax (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versement libératoire (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impuesto sobre la renta fijo (%@)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauschale Einkommensteuer (%@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IR simplificado (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所得税の定率納付（%@）"
           }
         }
       }
@@ -35537,86 +33137,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "−%@ 減少"
-          }
-        }
-      }
-    },
-    "≈ %@ par an à ce rythme · CA net HT %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ a year at this pace · net revenue excl. VAT %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ par an à ce rythme · CA net HT %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ al año a este ritmo · ingresos netos sin IVA %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ pro Jahr bei diesem Tempo · Nettoumsatz ohne MwSt. %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ %@ por ano neste ritmo · receita líquida sem IVA %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ このペースで年間%@ · VAT抜き純収益 %@"
-          }
-        }
-      }
-    },
-    "≈ 1,5 % + 0,25 € par paiement (carte européenne)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ 1.5% + €0.25 per payment (European card)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ 1,5 % + 0,25 € par paiement (carte européenne)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ 1,5% + 0,25 € por pago (tarjeta europea)."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ 1,5 % + 0,25 € pro Zahlung (europäische Karte)."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "≈ 1,5% + €0,25 por pagamento (cartão europeu)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1回の支払いにつき約1.5% + €0.25（ヨーロッパのカード）。"
           }
         }
       }
@@ -37341,46 +34861,6 @@
         }
       }
     },
-    "%lld %% du montant HT reversés aux affiliés, sur %lld vente(s) apportée(s)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% of the pre-tax amount paid to affiliates, on %lld referred sale(s)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %% du montant HT reversés aux affiliés, sur %lld vente(s) apportée(s)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% del importe antes de impuestos pagado a afiliados, en %lld venta(s) referida(s)."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld %% des Betrags vor Steuern an Affiliates gezahlt, bei %lld vermittelten Verkäufen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%% do valor antes de impostos pago a afiliados, em %lld venda(s) indicada(s)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "税抜金額の%lld%%をアフィリエイトに支払い（紹介経由の売上%lld件）。"
-          }
-        }
-      }
-    },
     "Commissions d'affiliation" : {
       "localizations" : {
         "en" : {
@@ -37457,46 +34937,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アフィリエイト手数料を差し引く"
-          }
-        }
-      }
-    },
-    "Le vrai argent de chaque vente apportée par un affilié, commission retirée. Ventes repérées par leur code de parrainage Stripe." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The real money from each sale referred by an affiliate, commission removed. Sales are identified by their Stripe referral code."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le vrai argent de chaque vente apportée par un affilié, commission retirée. Ventes repérées par leur code de parrainage Stripe."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El dinero real de cada venta referida por un afiliado, sin la comisión. Las ventas se identifican por su código de referido de Stripe."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das echte Geld aus jedem von einem Affiliate vermittelten Verkauf, ohne Provision. Verkäufe werden über ihren Stripe-Referral-Code erkannt."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O dinheiro real de cada venda indicada por um afiliado, sem a comissão. As vendas são identificadas pelo código de indicação do Stripe."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アフィリエイト経由の各売上から手数料を差し引いた実際の金額。売上はStripeの紹介コードで識別されます。"
           }
         }
       }
@@ -41408,6 +38848,846 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "表示中のビジネス"
+          }
+        }
+      }
+    },
+    "Avec les frais" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With fees"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec les frais"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con comisiones"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Gebühren"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com taxas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手数料込み"
+          }
+        }
+      }
+    },
+    "Sans les frais" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without fees"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans les frais"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin comisiones"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Gebühren"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem taxas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手数料なし"
+          }
+        }
+      }
+    },
+    "Frais et virements" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fees and payouts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frais et virements"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisiones y pagos"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebühren und Auszahlungen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxas e repasses"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手数料と入金"
+          }
+        }
+      }
+    },
+    "Toute l'app affiche ce qui te revient, une fois retiré ce que gardent Apple et Stripe." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole app shows what you get, after what Apple and Stripe keep."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute l'app affiche ce qui te revient, une fois retiré ce que gardent Apple et Stripe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toda la app muestra lo que recibes, tras lo que se quedan Apple y Stripe."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ganze App zeigt, was dir bleibt, nach Abzug von Apple und Stripe."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app inteiro mostra o que você recebe, sem a parte da Apple e da Stripe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppleとStripeの取り分を差し引いた受取額を表示します。"
+          }
+        }
+      }
+    },
+    "Toute l'app affiche ce que tes clients ont payé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole app shows what your customers paid."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute l'app affiche ce que tes clients ont payé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toda la app muestra lo que pagaron tus clientes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ganze App zeigt, was deine Kunden bezahlt haben."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app inteiro mostra o que seus clientes pagaram."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お客様が支払った金額を表示します。"
+          }
+        }
+      }
+    },
+    "Où va l'argent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where the money goes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où va l'argent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adónde va el dinero"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wohin das Geld geht"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para onde vai o dinheiro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お金の内訳"
+          }
+        }
+      }
+    },
+    "Payé par tes clients" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paid by your customers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Payé par tes clients"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagado por tus clientes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Kunden bezahlt"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pago pelos clientes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お客様の支払額"
+          }
+        }
+      }
+    },
+    "Gardé par Apple et Stripe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kept by Apple and Stripe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardé par Apple et Stripe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenido por Apple y Stripe"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Apple und Stripe einbehalten"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retido pela Apple e pela Stripe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppleとStripeの取り分"
+          }
+        }
+      }
+    },
+    "Pour toi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For you"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour toi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ti"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para você"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受取額"
+          }
+        }
+      }
+    },
+    "Commission %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fee %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commission %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisión %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebühr %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taxa %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手数料 %@"
+          }
+        }
+      }
+    },
+    "TVA %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VAT %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TVA %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IVA %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MwSt. %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IVA %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VAT %@"
+          }
+        }
+      }
+    },
+    "montants réels" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "actual amounts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "montants réels"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "importes reales"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tatsächliche Beträge"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "valores reais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実額"
+          }
+        }
+      }
+    },
+    "estimation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimate"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimación"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schätzung"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimativa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概算"
+          }
+        }
+      }
+    },
+    "Prochains virements" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upcoming payouts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochains virements"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximos pagos"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Auszahlungen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximos repasses"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後の入金"
+          }
+        }
+      }
+    },
+    "Aucun virement attendu pour l'instant." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No payout expected for now."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun virement attendu pour l'instant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún pago previsto por ahora."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derzeit keine Auszahlung erwartet."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum repasse previsto por enquanto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、予定されている入金はありません。"
+          }
+        }
+      }
+    },
+    "%@, vers le %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, around %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, vers le %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, hacia el %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, etwa am %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, por volta de %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@、%2$@頃"
+          }
+        }
+      }
+    },
+    "Ventes du %@ au %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sales from %1$@ to %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ventes du %1$@ au %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ventas del %1$@ al %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verkäufe vom %1$@ bis %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendas de %1$@ a %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@〜%2$@の売上"
+          }
+        }
+      }
+    },
+    "Dates et montants estimés. Apple paie environ 33 jours après la fin de son mois, puis ta banque met parfois quelques jours." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated dates and amounts. Apple pays about 33 days after its month ends, then your bank may take a few days."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dates et montants estimés. Apple paie environ 33 jours après la fin de son mois, puis ta banque met parfois quelques jours."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechas e importes estimados. Apple paga unos 33 días después del cierre de su mes y tu banco puede tardar unos días."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzte Termine und Beträge. Apple zahlt etwa 33 Tage nach Ende seines Monats, deine Bank braucht manchmal einige Tage."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datas e valores estimados. A Apple paga cerca de 33 dias após o fim do mês dela, e seu banco pode levar alguns dias."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付と金額は概算です。Appleは会計月の終了から約33日後に支払い、銀行での処理に数日かかる場合があります。"
+          }
+        }
+      }
+    },
+    "Apple garde 15 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple keeps 15%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple garde 15 %"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple se queda el 15 %"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple behält 15 %"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple fica com 15%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleの手数料は15%"
+          }
+        }
+      }
+    },
+    "Seulement si tu es inscrit au Small Business Program. Sinon Apple garde 30 %, ou 26 % dans l'Union européenne." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only if you are enrolled in the Small Business Program. Otherwise Apple keeps 30%, or 26% in the European Union."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seulement si tu es inscrit au Small Business Program. Sinon Apple garde 30 %, ou 26 % dans l'Union européenne."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo si estás inscrito en el Small Business Program. Si no, Apple se queda el 30 %, o el 26 % en la Unión Europea."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenn du im Small Business Program angemeldet bist. Sonst behält Apple 30 %, in der EU 26 %."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somente se você estiver inscrito no Small Business Program. Caso contrário, a Apple fica com 30%, ou 26% na União Europeia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small Business Programに登録している場合のみ。未登録の場合は30%、EUでは26%です。"
+          }
+        }
+      }
+    },
+    "Apple retire aussi la TVA du pays du client et la reverse à l'État. Aucun impôt n'est calculé dans l'app." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple also deducts the VAT of the customer's country and pays it to the state. The app does not calculate any income tax."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple retire aussi la TVA du pays du client et la reverse à l'État. Aucun impôt n'est calculé dans l'app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple también descuenta el IVA del país del cliente y lo paga al Estado. La app no calcula ningún impuesto."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple zieht auch die Mehrwertsteuer des Kundenlandes ab und führt sie an den Staat ab. Die App berechnet keine Steuern."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple também desconta o IVA do país do cliente e o repassa ao Estado. O app não calcula nenhum imposto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appleはお客様の国のVATも差し引き、国に納めます。アプリは所得税などを計算しません。"
           }
         }
       }

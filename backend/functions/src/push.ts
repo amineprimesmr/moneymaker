@@ -10,6 +10,7 @@
 
 import { connect, ClientHttp2Session, constants } from "http2";
 import { createPrivateKey, sign, KeyObject } from "crypto";
+import { FinanceSettings, financeSettings, netPrice, netTx } from "./finance";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, isKnownEnd, isRankingNews, readableProductId } from "./engine";
 import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine } from "./i18n";
@@ -47,6 +48,7 @@ export interface Device {
   prefs: PushPrefs;
   tz: string;
   currency: string;
+  net?: boolean;        // montants sans les frais des stores et de Stripe (réglage de l'app)
   lang?: Lang;          // langue des textes push ("fr" | "en") ; absent = "fr"
   updatedAt: number;
 }
@@ -93,6 +95,7 @@ export function sanitizeDevice(id: string, body: any, current?: Partial<Device>)
     prefs, tz,
     lang: body?.lang !== undefined && body?.lang !== null ? normLang(body.lang, "en") : current?.lang ?? "fr",
     currency: typeof body?.currency === "string" && /^[A-Z]{3}$/.test(body.currency) ? body.currency : current?.currency ?? "EUR",
+    net: typeof body?.net === "boolean" ? body.net : current?.net ?? false,
     updatedAt: Date.now(),
   }));
 }
@@ -269,17 +272,17 @@ export function foldToday(
   return t;
 }
 
-export async function todayFor(uid: string, tz: string, currency?: string, projectIds?: string[]): Promise<Today> {
+export async function todayFor(uid: string, tz: string, currency?: string, projectIds?: string[], net?: FinanceSettings): Promise<Today> {
   const snap = await db.collection("projects").where("members", "array-contains", uid).select("name", "config.currency").get();
   const docs = projectIds?.length ? snap.docs.filter(d => projectIds.includes(d.id)) : snap.docs;
   const cur = currency ?? docs[0]?.get("config.currency") ?? "EUR";
   const dayStart = startOfDay(tz);
   const rows = await Promise.all(docs.map(async p => {
     const [tx, ev] = await Promise.all([
-      db.collection(`projects/${p.id}/transactions`).where("at", ">=", dayStart).select("amountMicros", "currency", "at", "kind", "productId", "country", "isSandbox").get(),
+      db.collection(`projects/${p.id}/transactions`).where("at", ">=", dayStart).select("amountMicros", "currency", "at", "kind", "productId", "country", "isSandbox", "store", "affiliate", "feeMicros").get(),
       db.collection(`projects/${p.id}/events`).where("at", ">=", dayStart).select("type", "at", "isSandbox", "isTrial").get(),
     ]);
-    return { projectName: String(p.get("name") ?? ""), tx: tx.docs.map(d => d.data() as any), events: ev.docs.map(d => d.data() as any) };
+    return { projectName: String(p.get("name") ?? ""), tx: tx.docs.map(d => net ? netTx(d.data() as any, net) : d.data() as any), events: ev.docs.map(d => d.data() as any) };
   }));
   const installs = await Promise.all(docs.map(p => installsSince(p.id, dayStart).catch(() => 0)));
   return { ...foldToday(rows, cur, tz, dayStart), installs: installs.reduce((a, b) => a + b, 0) };
@@ -396,24 +399,28 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
   const isRevenue = REVENUE.has(e.type) || e.type === "REFUND";
   const icon = devices.length ? await projectIcon(project.id) : null;
   const newCountry = isRevenue && e.type !== "REFUND" && !e.isSandbox && !isLateEvent(e) ? await firstSaleFromCountry(project.id, e) : false;
+  const feesCache = new Map<string, Promise<FinanceSettings>>();
+  const feesFor = (uid: string) => { if (!feesCache.has(uid)) feesCache.set(uid, financeSettings(uid)); return feesCache.get(uid)!; };
   const todayCache = new Map<string, Promise<Today>>();
   const today = (d: Device & { uid: string }) => {
-    const k = `${d.uid}|${d.tz}|${d.currency}`;
-    if (!todayCache.has(k)) todayCache.set(k, todayFor(d.uid, d.tz, d.currency));
+    const k = `${d.uid}|${d.tz}|${d.currency}|${d.net ? "net" : ""}`;
+    if (!todayCache.has(k)) todayCache.set(k, d.net ? feesFor(d.uid).then(s => todayFor(d.uid, d.tz, d.currency, undefined, s)) : todayFor(d.uid, d.tz, d.currency));
     return todayCache.get(k)!;
   };
   await Promise.all(devices.map(async d => {
     const prefs = { ...DEFAULT_PREFS, ...d.prefs };
     const t = isRevenue && !e.isSandbox ? await today(d).catch(() => undefined) : undefined;
     const jobs: Promise<void>[] = [];
-    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, e, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris", newCountry), icon))
+    // Même montant que dans l'app : sans les frais si ce téléphone l'a choisi.
+    const shown = d.net ? await feesFor(d.uid).then(s => netPrice(e, s, e.type === "REFUND")).catch(() => e) : e;
+    if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, shown, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris", newCountry), icon))
       .then(async r => { r.status === 200 ? stats.alerts++ : stats.failed++; await prune(d, "apnsToken", r); }));
     if (isRevenue && !e.isSandbox) {
       if (d.widgetPushToken) jobs.push(apnsSend(d.env, d.widgetPushToken, "widgets", { aps: { "content-changed": true } })
         .then(async r => { if (r.status === 200) stats.widgets++; await prune(d, "widgetPushToken", r); }));
       else if (d.apnsToken) jobs.push(apnsSend(d.env, d.apnsToken, "background", { aps: { "content-available": 1 }, refresh: "widgets" }, { priority: 5, collapseId: "refresh" })
         .then(() => undefined));
-      if (t && !isLateEvent(e)) jobs.push(updateLiveActivity(d, t, prefs, project.id, e).then(n => { stats.live += n; }));
+      if (t && !isLateEvent(e)) jobs.push(updateLiveActivity(d, t, prefs, project.id, shown).then(n => { stats.live += n; }));
     }
     await Promise.all(jobs);
   }));

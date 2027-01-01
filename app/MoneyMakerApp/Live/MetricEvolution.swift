@@ -25,7 +25,7 @@ final class EvolutionStore: ObservableObject {
     func reset() { generation += 1; data = [:]; loadedAt = [:]; currency = nil }
 
     func load(_ ids: [String], client: MoneyMakerClient, maxAge: TimeInterval = 300) async {
-        let cur = MoneyMakerClient.displayCurrency
+        let cur = MoneyMakerClient.displayQuery
         if cur != currency { reset(); currency = cur }
         let gen = generation
         let due = ids.filter { Date().timeIntervalSince(loadedAt[$0] ?? .distantPast) > maxAge }
@@ -35,7 +35,7 @@ final class EvolutionStore: ObservableObject {
         await withTaskGroup(of: (String, EvolutionData?).self) { group in
             for id in due {
                 group.addTask {
-                    (id, try? await client.get("projects/\(id)/evolution?days=365" + (cur.map { "&currency=\($0)" } ?? "")))
+                    (id, try? await client.get("projects/\(id)/evolution?days=365" + cur))
                 }
             }
             for await (id, d) in group { if let d { fresh[id] = d } }

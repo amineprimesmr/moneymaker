@@ -48,7 +48,6 @@ const OUT = path.join(__dirname, "../../../submission/reviewer-credentials.txt")
   const reviews = [[5, "Great focus app", "Helps me study every day."], [4, "Pratique", "Simple et efficace."], [1, "Crash", "Crashes when I start a session."], [5, "Perfect", "Exactly what I needed."], [2, "Too expensive", "The yearly plan is pricey."]];
   for (const [r, [rating, title, content]] of reviews.entries()) await db.doc(`apps/${APP}/reviews/rv${r}`).set({ id: `rv${r}`, country: r % 2 ? "FR" : "US", rating, title, content, author: `reviewer${r}`, version: "2.1", at: Date.now() - r * DAY });
   for (const [type, cc, rank, prev] of [["TOP_3", "FR", 3, 5], ["NEW_COUNTRY", "CH", 12, null]]) await db.collection(`projects/${projectId}/alerts`).add({ type, appId: APP, appName: "Focus Timer (demo)", cc, chart: "free", scope: "genre", rank, prevRank: prev, own: true, at: Date.now() - DAY / 2, delivered: true });
-  await db.doc(`users/${user.uid}/expenses/hosting`).set({ id: "hosting", name: "Hosting", amountMicros: 20e6, currency: "EUR", every: "month", projectId: null });
   console.log(JSON.stringify({ uid: user.uid, projectId, customers: n, credentials: OUT }));
   process.exit(0);
 })().catch(e => { console.error(e.message); process.exit(1); });

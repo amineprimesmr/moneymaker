@@ -19,6 +19,7 @@ import { ingestAmazonPurchase, ingestAmazonNotification } from "./amazon";
 import { ingestGalaxyPurchase } from "./galaxy";
 import { ingestRokuPurchase, ingestRokuNotification } from "./roku";
 import { projectMetrics, projectCohorts } from "./metrics";
+import { netPrice, netSettings } from "./finance";
 import { connectStripe, connectAppStore, connectGooglePlay, markConnected, asc, googleSubscriptions } from "./connect";
 import { verifyIapKey, testNotificationResult, createUpload, readUpload, claimUpload, parseKeyFile, uploadPage, check, summarize, SetupCheck } from "./setup";
 import { sanitizeIntegrations, fanOut } from "./integrations";
@@ -89,6 +90,12 @@ async function authenticate(req: Request): Promise<Caller> {
 /** Per-request context (method, acting uid, resolved project) for central role checks and the audit log. */
 interface RequestCtx { method: string; actor?: string; projectId?: string; role?: Role; auditAction?: string; auditDetails?: Record<string, unknown>; skipAudit?: boolean }
 const requestCtx = new AsyncLocalStorage<RequestCtx>();
+
+/** Frais à retirer si l'appel le demande (?net=1) : réglages de la personne, ou du propriétaire pour une clé de business. */
+const projectNet = (req: Request, project: Project) => {
+  const actor = requestCtx.getStore()?.actor;
+  return netSettings(req.query as Record<string, unknown>, !actor || actor.startsWith("key:") ? project.ownerUid : actor);
+};
 
 /** Resolves a project the caller may access. Role enforcement: `required` if given, otherwise
  *  viewer for GET and developer for writes. Secret keys act as admin; owner-only actions need a user. */
@@ -625,10 +632,11 @@ route("GET", "/v1/overview", async req => {
   const sinceAt = Number(req.query.since) || undefined;
   let days = Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30)));
   if (sinceAt && sinceAt < Date.now() && Date.now() - sinceAt <= 31 * 86400000) days = Math.max(1, Math.ceil((Date.now() - sinceAt) / 86400000));
+  const net = await netSettings(req.query, uid); // ?net=1 : montants sans les frais des stores et de Stripe
   const snap = await db.collection("projects").where("members", "array-contains", uid).get();
   const projects = await Promise.all(snap.docs.map(async d => {
     const pr = await getProject(d.id);
-    const m = await projectMetrics(pr, days, sinceAt);
+    const m = await projectMetrics(pr, days, sinceAt, net);
     // Logo hébergé par MoneyMaker (icons.ts) : toujours un PNG 256 px lisible par l'app, versionné.
     const v = d.get("iconVersion") as number | null | undefined;
     return { ...m, iconUrl: v ? `${PUBLIC_BASE}/v1/icons/${d.id}?v=${v}` : null, stores: Object.keys((d.get("connections") as Record<string, unknown> | undefined) ?? {}) };
@@ -637,7 +645,7 @@ route("GET", "/v1/overview", async req => {
   const { convertMicros } = await import("./engine");
   const sum = (f: (p: typeof projects[number]) => number) => projects.reduce((a, p) => a + convertMicros(f(p), p.currency, currency), 0);
   return {
-    currency, periodDays: days, periodStart: sinceAt ?? null,
+    currency, periodDays: days, periodStart: sinceAt ?? null, net: !!net,
     // revenueMicros = ventes (jamais négatif) ; les remboursements sont à part (refundsMicros), le net aussi.
     mrrMicros: sum(p => p.mrrMicros), revenueMicros: sum(p => p.revenueMicros), refundsMicros: sum(p => p.refundsMicros), netRevenueMicros: sum(p => p.netRevenueMicros),
     adRevenueMicros: sum(p => p.adRevenueMicros ?? 0), revenueInclAdsMicros: sum(p => p.revenueMicros + (p.adRevenueMicros ?? 0)),
@@ -795,7 +803,7 @@ route("POST", "/v1/projects/:pid/keys", async (req, _res, [pid]) => {
 
 route("GET", "/v1/projects/:pid/metrics", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
-  return projectMetrics(project, Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30))));
+  return projectMetrics(project, Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30))), undefined, await projectNet(req, project));
 });
 
 route("GET", "/v1/projects/:pid/customers", async (req, _res, [pid]) => {
@@ -1642,16 +1650,14 @@ function projectIdsParam(req: Request): string[] | undefined {
   return ids.length ? ids : undefined;
 }
 
-// ── Finance : du brut au net en poche ───────────────────────────────────────
+// ── Finance : payé par les clients → pour toi ───────────────────────────────────────
 route("GET", "/v1/finance", async req => {
   const uid = requireUser(await authenticate(req));
-  const { waterfallFor, PRESETS } = await import("./finance");
-  const { PRESET_EN } = await import("./i18n");
+  const { waterfallFor } = await import("./finance");
   const sinceAt = Number(req.query.since) || undefined;
   let days = Math.min(365, Math.max(1, (Number(req.query.days ?? 28) || 28)));
   if (sinceAt && sinceAt < Date.now() && Date.now() - sinceAt <= 31 * 86400000) days = Math.max(1, Math.ceil((Date.now() - sinceAt) / 86400000));
-  const w = await waterfallFor(uid, days, projectIdsParam(req), undefined, sinceAt);
-  return { ...w, presets: Object.fromEntries(Object.entries(PRESETS).map(([k, v]) => [k, { label: v.label, note: v.note, labelEn: PRESET_EN[k]?.label ?? v.label, noteEn: PRESET_EN[k]?.note ?? v.note }])) };
+  return waterfallFor(uid, days, projectIdsParam(req), undefined, sinceAt);
 });
 
 route("PUT", "/v1/finance/settings", async req => {
@@ -1682,27 +1688,6 @@ route("GET", "/v1/finance/export", async (req, res) => {
   res.status(200).send(csv);
 });
 
-route("GET", "/v1/expenses", async req => {
-  const uid = requireUser(await authenticate(req));
-  const { expensesFor } = await import("./plan");
-  return { expenses: await expensesFor(uid) };
-});
-
-route("PUT", "/v1/expenses/:id", async (req, _res, [id]) => {
-  const uid = requireUser(await authenticate(req));
-  const { sanitizeExpense } = await import("./plan");
-  let e;
-  try { e = sanitizeExpense(cleanId(id, 60), req.body); } catch (err) { throw new HttpError(400, (err as Error).message); }
-  await db.doc(`users/${uid}/expenses/${e.id}`).set(JSON.parse(JSON.stringify(e)));
-  return { expense: e };
-});
-
-route("DELETE", "/v1/expenses/:id", async (req, _res, [id]) => {
-  const uid = requireUser(await authenticate(req));
-  await db.doc(`users/${uid}/expenses/${cleanId(id, 60)}`).delete();
-  return { ok: true };
-});
-
 route("GET", "/v1/insights", async req => {
   const uid = requireUser(await authenticate(req));
   const projects = await db.collection("projects").where("members", "array-contains", uid).select().get();
@@ -1720,7 +1705,7 @@ route("GET", "/v1/today", async req => {
   const cur = typeof req.query.currency === "string" && /^[A-Z]{3}$/.test(req.query.currency) ? req.query.currency : undefined;
   // Une minute seulement : une vente doit vite apparaître sur le widget « Aujourd'hui ».
   return widgetCached(req.headers["user-agent"], `today|${uid}|${req.originalUrl}`, async () => {
-    const t = await todayFor(uid, tz, cur, projectIdsParam(req));
+    const t = await todayFor(uid, tz, cur, projectIdsParam(req), await netSettings(req.query, uid));
     return { ...t, liveActivity: liveActivityState(t), generatedAt: Date.now() };
   }, 60 * 1000);
 });
@@ -1733,9 +1718,11 @@ route("GET", "/v1/feed", async req => {
   // Achats de test : absents du flux (app, widgets), sauf demande explicite (?sandbox=1). On lit plus large pour remplir la page.
   const sandbox = req.query.sandbox === "1";
   const all = (await Promise.all(projects.docs.filter(p => !only?.length || only.includes(p.id)).map(async p =>
-    (await db.collection(`projects/${p.id}/events`).orderBy("at", "desc").limit(sandbox ? limit : limit * 2 + 60).select("type", "productId", "priceMicros", "currency", "country", "store", "isSandbox", "isTrial", "periodMonths", "productName", "reason", "refundMicros", "at", "appUserId", "purchaseId", "expiresAt", "wasRenewing").get())
+    (await db.collection(`projects/${p.id}/events`).orderBy("at", "desc").limit(sandbox ? limit : limit * 2 + 60).select("type", "productId", "priceMicros", "currency", "country", "store", "isSandbox", "isTrial", "periodMonths", "productName", "reason", "refundMicros", "at", "appUserId", "purchaseId", "expiresAt", "wasRenewing", "feeMicros").get())
       .docs.map(d => ({ id: d.id, projectId: p.id, projectName: p.get("name"), ...d.data() })),
   ))).flat().filter((e: any) => e.type !== "TEST" && !isKnownEnd(e) && (sandbox || !e.isSandbox)).sort((a: any, b: any) => b.at - a.at).slice(0, limit);
+  const net = await netSettings(req.query, uid);
+  if (net) all.forEach((e: any, i) => { (all as any[])[i] = netPrice(e, net, e.type === "REFUND"); });
   // Montant converti dans la devise d'affichage choisie (?currency=EUR), en plus du montant d'origine.
   const to = typeof req.query.currency === "string" && /^[A-Z]{3}$/.test(req.query.currency) ? req.query.currency : undefined;
   if (to) for (const e of all as any[]) if (e.priceMicros && e.currency && e.currency !== to) {
@@ -1964,17 +1951,19 @@ route("GET", "/v1/charts", async () => ({ charts: CHART_NAMES }));
 
 route("GET", "/v1/projects/:pid/evolution", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
-  return widgetCached(req.headers["user-agent"], `evolution|${project.id}|${req.originalUrl}`, () => projectEvolution(project, req.query as Record<string, unknown>));
+  const net = await projectNet(req, project);
+  return widgetCached(req.headers["user-agent"], `evolution|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectEvolution(project, req.query as Record<string, unknown>, net));
 });
 
 route("GET", "/v1/projects/:pid/charts/:name", async (req, res, [pid, name]) => {
   const project = await projectFor(await authenticate(req), pid);
+  const net = await projectNet(req, project);
   const csvOut = /\.csv$/.test(name) || req.query.format === "csv";
   if (!csvOut) {
-    const chart = await widgetCached(req.headers["user-agent"], `chart|${project.id}|${req.originalUrl}`, () => projectChart(project, name, req.query as Record<string, unknown>));
+    const chart = await widgetCached(req.headers["user-agent"], `chart|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectChart(project, name, req.query as Record<string, unknown>, net));
     return chart.note ? { ...chart, note: errorMessage(chart.note, req.get("accept-language")) } : chart;
   }
-  const chart = await projectChart(project, name.replace(/\.csv$/, ""), req.query as Record<string, unknown>);
+  const chart = await projectChart(project, name.replace(/\.csv$/, ""), req.query as Record<string, unknown>, net);
   res.set("Content-Type", "text/csv; charset=utf-8");
   res.set("Content-Disposition", attachmentName(`${project.name}-${chart.name}.csv`));
   res.status(200).send(chartToCsv(chart));

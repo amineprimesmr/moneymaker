@@ -114,6 +114,16 @@ final class Store: ObservableObject {
         await refresh()
         withAnimation(MMMotion.data) { reformatting = false }
     }
+    /// « Avec / sans les frais » : tous les montants sont redemandés, les courbes gardées en mémoire aussi.
+    func feesChanged() {
+        LongHistory.shared.reset()
+        MMShared.history = nil  // records et courbes des widgets recalculés
+        Task {
+            await reformat()
+            await EvolutionStore.shared.load(Array(viewIds), client: client)
+            if PushManager.shared.status == .authorized { try? await client.registerDevice([:]) }
+        }
+    }
     /// Business affichés (sélection multiple, au moins un). Vide = jamais choisi → tous. Mémorisé.
     @Published var selectedIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "mm.selectedProjects") ?? []) {
         didSet { memoValid = false; UserDefaults.standard.set(Array(selectedIds), forKey: "mm.selectedProjects") }

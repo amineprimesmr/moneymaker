@@ -13,9 +13,24 @@ export const leave = () => { nav++; cleanups.forEach(f => { try { f(); } catch {
 const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
 const pref = key => { try { return localStorage.getItem(key); } catch { return null; } };
-const curQ = () => pref("mmCurrency") ? `currency=${pref("mmCurrency")}` : "";
+// « Sans les frais » : montants qui te reviennent, calculés par le serveur (?net=1).
+export const netOn = () => pref("mmNet") === "1";
+const joinQ = (...q) => q.filter(Boolean).join("&");
+const curQ = () => joinQ(pref("mmCurrency") && `currency=${pref("mmCurrency")}`, netOn() && "net=1");
+export const feesSeg = () => `<div class="row seg fees-seg" role="group" aria-label="Frais"><button data-net="" class="${netOn() ? "" : "primary"}">Avec les frais</button><button data-net="1" class="${netOn() ? "primary" : ""}">Sans les frais</button></div>`;
+export function bindFees(root, after) {
+  root.querySelectorAll(".fees-seg [data-net]").forEach(b => b.onclick = async () => {
+    if ((b.dataset.net === "1") === netOn()) return;
+    try { b.dataset.net ? localStorage.setItem("mmNet", "1") : localStorage.removeItem("mmNet"); } catch {}
+    root.querySelectorAll(".fees-seg [data-net]").forEach(x => x.classList.toggle("primary", (x.dataset.net === "1") === netOn()));
+    store.long = null;
+    await store.loading; // une lecture déjà partie garde l'ancien choix : on attend puis on relit
+    await refresh();
+    after?.();
+  });
+}
 /** Devise d'affichage effective : celle choisie, sinon celle de la vue d'ensemble. Ventes et « Aujourd'hui » sont convertis dedans. */
-const dispQ = () => curQ() || (store.overview?.currency ? `currency=${store.overview.currency}` : "");
+const dispQ = () => pref("mmCurrency") ? curQ() : joinQ(store.overview?.currency && `currency=${store.overview.currency}`, netOn() && "net=1");
 const tz = () => pref("mmUTC") ? "UTC" : Intl.DateTimeFormat().resolvedOptions().timeZone;
 const withQ = (path, q) => q ? `${path}${path.includes("?") ? "&" : "?"}${q}` : path;
 
@@ -57,8 +72,8 @@ async function refresh() {
     // Le flux est demandé dans la devise d'affichage : chaque vente porte displayMicros, les totaux ne mélangent jamais € et $.
     const feed = q => h.api(withQ("/v1/feed?limit=120", q)).catch(() => ({ events: [] }));
     let o, f;
-    if (curQ()) [o, f] = await Promise.all([h.api(withQ("/v1/overview?days=30", curQ())), feed(curQ())]);
-    else { o = await h.api("/v1/overview?days=30"); f = await feed(`currency=${o.currency}`); }
+    if (pref("mmCurrency")) [o, f] = await Promise.all([h.api(withQ("/v1/overview?days=30", curQ())), feed(curQ())]);
+    else { o = await h.api(withQ("/v1/overview?days=30", curQ())); f = await feed(joinQ(`currency=${o.currency}`, curQ())); }
     store.overview = o; store.feed = f.events ?? [];
     await refreshToday();
     store.at = Date.now();
@@ -231,6 +246,7 @@ export async function renderHome(main) {
   main.innerHTML = `<div class="page wide">
     <div class="home-head"><button class="iconbtn" id="hMenu" aria-label="Menu">${ic("menu", 22)}</button><img src="/logo.png" alt="MoneyMaker"><button class="iconbtn" id="hGear" aria-label="Réglages">${ic("gear", 20)}</button></div>
     <div class="desk-top"><div class="page-title desk-only">Accueil</div><div class="fan-row" id="fanRow"></div></div>
+    ${feesSeg()}
     <div class="tiles" id="tiles">${store.overview ? "" : skeleton(5)}</div>
     <div class="tiles" id="phTiles"></div>
     <button class="more-btn glass" id="moreBtn"></button>
@@ -244,6 +260,7 @@ export async function renderHome(main) {
   document.getElementById("hMenu").onclick = () => toggleMenu();
   document.getElementById("hGear").onclick = () => h.go({ view: "settings", projectId: null });
   let globe = null, selected = null, first = true;
+  bindFees(main, () => paint());
   const paint = () => {
     const o = scopeOverview(store.overview), t = store.today;
     if (!o || !document.getElementById("tiles")) return;
@@ -892,6 +909,7 @@ function deskTable(events) {
 }
 async function renderDeskHome(main) {
   main.innerHTML = `<div class="dk"><div class="dk-head"><h1>Vue d'ensemble</h1><div class="dk-actions"><span class="dk-upd" id="dkUpd"></span><button class="dk-btn glass" id="dkAll">Toutes les ventes ${ic("right", 11)}</button></div></div>
+    ${feesSeg()}
     <div class="dk-chips" id="dkChips"></div>
     <div class="dk-grid" id="dkGrid">${skeleton(6, 210)}</div>
     <div class="dk-h2"><h2>Transactions récentes</h2><button class="dk-link" id="dkAll2">Tout voir ${ic("right", 11)}</button></div><div id="dkTx"></div>
@@ -899,6 +917,7 @@ async function renderDeskHome(main) {
     <div class="globe-sec" id="dkGlobe"><div class="globe-box"><div id="dkGlobeView" style="position:absolute;inset:0"></div></div><div class="gl-side"><div id="gRank"></div></div></div></div>`;
   document.getElementById("dkPlanet").onclick = () => h.go({ view: "planet", projectId: null });
   document.getElementById("dkAll").onclick = document.getElementById("dkAll2").onclick = () => h.go({ view: "feed", projectId: null });
+  bindFees(main, () => paint());
   const paint = () => {
     const grid = document.getElementById("dkGrid");
     if (!grid || !store.overview) return;

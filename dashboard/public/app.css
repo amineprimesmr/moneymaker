@@ -941,3 +941,5 @@ kbd { background: rgba(255, 255, 255, .08); border-radius: 6px; padding: 1px 6px
 .lp-forgot:hover { color: var(--ink); }
 .lp-consent { margin: 14px 0 0; max-width: 360px; font-size: 12px; color: var(--ink3); text-align: center; }
 .lp-consent a { color: var(--ink2); }
+
+.fees-seg { margin: 0 0 12px; }

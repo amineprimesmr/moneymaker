@@ -1591,12 +1591,12 @@ struct LiveSettingsView: View {
                 SettingsSectionTitle(title: String(localized: "Finances"))
                 SettingsCard {
                     NavigationLink {
-                        ScrollView { FinanceSettingsSection().padding(16) }
+                        ScrollView { FeesPage().padding(16) }
                             .background(MMColor.bg.ignoresSafeArea())
-                            .navigationTitle("Finances").navigationBarTitleDisplayMode(.inline)
+                            .navigationTitle("Frais et virements").navigationBarTitleDisplayMode(.inline)
                             .toolbar(.visible, for: .navigationBar)
                     } label: {
-                        SettingsRow(icon: "building.columns.fill", title: String(localized: "Banque, dépenses et impôts"))
+                        SettingsRow(icon: "building.columns.fill", title: String(localized: "Frais et virements"))
                     }.settingsRowButton()
                 }
 

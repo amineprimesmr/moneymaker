@@ -38,8 +38,8 @@ Version **1.1.1** (app id 6821596839). Textes complets par langue : `submission/
 > • Tous tes business ensemble, ou seulement ceux que tu choisis
 > • La planète des ventes : d'où vient ton argent, pays par pays
 >
-> CE QU'IL TE RESTE VRAIMENT (optionnel)
-> • Du brut au net en poche : TVA, commission App Store, frais Stripe, cotisations et impôts selon ton statut (micro-entreprise, SASU, EURL, LLC américaine, zone franche des Émirats, ou tes propres taux)
+> CE QUI TE REVIENT VRAIMENT
+> • Tes ventes avec ou sans les frais d'Apple et de Stripe, en un geste, et tes prochains virements estimés
 >
 > APP STORE
 > • Classements dans 177 pays, alertes quand ton app grimpe ou entre dans un nouveau pays
@@ -51,7 +51,7 @@ Version **1.1.1** (app id 6821596839). Textes complets par langue : `submission/
 > • Pendant le lancement, tout est gratuit : business illimités, graphiques, notes et santé de l'app
 > • Une idée, un bug ? Écris-nous directement depuis le menu de l'app
 >
-> Crée ton compte directement dans l'app, puis connecte tes sources de revenus en quelques minutes. Les estimations fiscales sont indicatives et ne remplacent pas un expert-comptable.
+> Crée ton compte directement dans l'app, puis connecte tes sources de revenus en quelques minutes.
 
 **Nouveautés 1.1.1**
 > • Nouvel accueil : des cartes plus lisibles et un vrai graphique pour chaque chiffre, jour par jour

@@ -2,6 +2,7 @@ import { computeMetrics, convertMicros, mrrMovements, Purchase } from "./engine"
 import { Project, db } from "./store";
 import { downloadsFor } from "./downloads";
 import { installsFor } from "./store";
+import { FinanceSettings, netPrice, netTx } from "./finance";
 
 const DAY = 86400000;
 /** Téléchargements affichés : chiffres Apple quand ils existent (J+1 à J+2), complétés en direct par les installations
@@ -97,8 +98,8 @@ export function summarizeWindow(txs: Tx[], events: Ev[], currency: string, campa
 }
 
 /** `sinceAt` : début de période imposé (mois calendaire, depuis le 1er à minuit chez l'utilisateur).
- *  La période précédente est alors le mois d'avant, jusqu'au même jour. */
-export async function projectMetrics(project: Project, days = 30, sinceAt?: number) {
+ *  La période précédente est alors le mois d'avant, jusqu'au même jour. `net` : montants sans les frais des stores et de Stripe. */
+export async function projectMetrics(project: Project, days = 30, sinceAt?: number, net?: FinanceSettings) {
   const now = Date.now();
   let since = now - days * DAY, prevSince = now - 2 * days * DAY;
   if (sinceAt && sinceAt < now && now - sinceAt <= 31 * DAY) {
@@ -124,7 +125,8 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
     installsFor(pid, since).catch(() => ({ total: 0, byDay: {}, byPlatform: {} })),
   ]);
   const merged = mergeDownloads(appleDl, inst);
-  const purchases = [...purchasesSnap.docs, ...lifetime.docs].map(d => ({ ...(d.data() as Purchase), appUserId: d.get("appUserId") as string }));
+  const price = <T extends Record<string, any>>(p: T) => net ? netPrice(p, net) : p;
+  const purchases = [...purchasesSnap.docs, ...lifetime.docs].map(d => ({ ...price(d.data() as Purchase), appUserId: d.get("appUserId") as string }));
   const current = computeMetrics(purchases, p => (p as any).appUserId, project.config.currency, now);
   const kind = projectKind([...(project.connections ?? []), ...purchases.filter(p => !p.isSandbox).map(p => p.store)], inst.byPlatform, (project.config as any).kind);
   // Un SaaS web n'a pas de téléchargements : on ne montre que ses clients payants.
@@ -138,7 +140,7 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
     activeByCountry[cc] = (activeByCountry[cc] ?? 0) + 1;
   }
 
-  const txs = txSnap.docs.map(d => d.data() as Tx), evs = eventsSnap.docs.map(d => d.data() as Ev);
+  const txs = txSnap.docs.map(d => net ? netTx(d.data() as Tx, net) : d.data() as Tx), evs = eventsSnap.docs.map(d => price(d.data() as Ev));
   // Apple Search Ads campaigns resolved from AdServices tokens (see appleads.ts).
   const campaignOf: Record<string, string> = {};
   const attributed = await db.collection(`projects/${pid}/customers`).where("appleAds.attribution", "==", true).select("appleAds").get().catch(() => null);

@@ -299,7 +299,7 @@ export function anomalyText(lang: Lang, metric: string, up: boolean, name: strin
   })[lang];
 }
 
-// ── Pilotage (plan.ts) : versements et échéances ────────────────────────────
+// ── Virements attendus (plan.ts) ────────────────────────────
 
 export function payoutLabel(lang: Lang, store: string, at?: number) {
   if (store === "stripe") return "Stripe";
@@ -307,24 +307,6 @@ export function payoutLabel(lang: Lang, store: string, at?: number) {
   const brand = store === "app_store" ? "Apple" : "Google Play";
   return lang === "fr" ? `${brand} · ventes de ${month}` : `${brand} · ${month} sales`;
 }
-
-export const DEADLINE_LABEL: Record<"fr" | "en", Record<"urssaf" | "is" | "vat", string>> = {
-  fr: { urssaf: "Déclaration URSSAF du mois", is: "Acompte d'impôt sur les sociétés", vat: "TVA OSS (ventes Stripe UE) du trimestre" },
-  en: { urssaf: "Monthly URSSAF declaration", is: "Corporate tax installment", vat: "Quarterly OSS VAT (EU Stripe sales)" },
-};
-
-// ── Préréglages fiscaux (finance.ts) ────────────────────────────────────────
-
-export const PRESET_EN: Record<string, { label: string; note: string }> = {
-  micro_services: { label: "Micro-enterprise (services)", note: "URSSAF contributions ≈ 21.2% of revenue (24.6% for BNC liberal professions). VAT exemption. 1.7% flat-rate income tax only if you opted in." },
-  micro_liberal: { label: "Micro-enterprise (BNC liberal)", note: "URSSAF contributions ≈ 24.6% of revenue (liberal professions). VAT exemption. 2.2% flat-rate income tax only if you opted in." },
-  micro_vente: { label: "Micro-enterprise (sales)", note: "URSSAF contributions ≈ 12.3% of revenue. VAT exemption. 1% flat-rate income tax only if you opted in." },
-  sasu_is: { label: "SASU (corporate tax)", note: "Corporate tax 15% up to €42,500 of profit, then 25%; dividends at the 31.4% flat tax (2026)." },
-  eurl_is: { label: "EURL (corporate tax)", note: "Same as SASU; dividends above 10% of share capital are subject to TNS social contributions (not modeled)." },
-  llc_us: { label: "US LLC (non-resident)", note: "0% federal tax with no US activity; you're taxed in your country of residence — set the rates accordingly." },
-  uae_freezone: { label: "UAE Free Zone", note: "0% on qualifying income, otherwise 9% above AED 375,000 (≈ €94,000)." },
-  custom: { label: "Custom", note: "Enter your own rates." },
-};
 
 // ── Étapes de configuration (api.ts › setupSteps) ───────────────────────────
 

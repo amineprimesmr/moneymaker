@@ -378,6 +378,15 @@ struct MoneyMakerClient {
         }
         return MM.read("currency").flatMap { String(data: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 } ?? deviceCurrency
     }
+    /// « Sans les frais » : montants qui te reviennent. Partagé avec les widgets comme la devise.
+    static var displayNet: Bool {
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return MM.read("net") != nil }
+        let v = UserDefaults.standard.bool(forKey: "mm.net")
+        if v != (MM.read("net") != nil) { MM.write("net", v ? Data("1".utf8) : nil) }
+        return v
+    }
+    /// Devise et frais demandés au serveur, à ajouter à toute adresse qui renvoie des montants.
+    static var displayQuery: String { (displayCurrency.map { "&currency=\($0)" } ?? "") + (displayNet ? "&net=1" : "") }
     /// « Auto » = devise de l'iPhone (€ en France), jamais celle d'un business pris au hasard.
     private static var deviceCurrency: String? {
         let c = Locale.current.currency?.identifier ?? "EUR"
@@ -386,7 +395,7 @@ struct MoneyMakerClient {
 
     func overview(days: Int = 28, since: Date? = nil) async throws -> Overview {
         // Devise d'affichage choisie dans les Réglages (sinon celle du compte).
-        let cur = MoneyMakerClient.displayCurrency.map { "&currency=\($0)" } ?? ""
+        let cur = MoneyMakerClient.displayQuery
         let start = since.map { "&since=\(Int($0.timeIntervalSince1970 * 1000))" } ?? ""
         let o: Overview = try await get("overview?days=\(days)\(cur)\(start)")
         // Le cache des widgets reste sur 28 jours glissants.

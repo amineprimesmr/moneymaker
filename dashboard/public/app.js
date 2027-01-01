@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { tabGrowth } from "./growth.js";
 import { ic, money as kitMoney, glowChart, hydrate, ringSvg, deltaBadge, halfOverHalf, projectIcon, storeBadges, eventBadge, tbadge, productLabel } from "./kit.js";
-import { initScreens, leave, renderTabbar, renderSide, closeMenu, toggleMenu, allProjects, ensureStore, invalidateStore, desktop, renderHome, renderMetric, renderFeed, renderTx, renderCustomer, renderApps, renderAppDetail, renderBoard, renderPlanet } from "./screens.js";
+import { initScreens, leave, renderTabbar, renderSide, closeMenu, toggleMenu, allProjects, ensureStore, invalidateStore, desktop, netOn, feesSeg, bindFees, renderHome, renderMetric, renderFeed, renderTx, renderCustomer, renderApps, renderAppDetail, renderBoard, renderPlanet } from "./screens.js";
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -256,7 +256,7 @@ function bindExports() {
 }
 
 async function tabMetrics(el) {
-  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}`);
+  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}${netOn() ? "&net=1" : ""}`);
   const c = m.currency, pv = m.previous ?? {};
   const mrrHistory = m.history.map(h => ({ label: h.date, v: h.mrrMicros }));
   const subsHistory = m.history.map(h => ({ label: h.date, v: (h.activeSubscriptions ?? 0) * 1e6 }));
@@ -321,7 +321,7 @@ async function worldMap(container, values, { color = "#00F19F", fmt = v => v, on
 }
 
 async function tabMap(el) {
-  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}`);
+  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}${netOn() ? "&net=1" : ""}`);
   const c = m.currency;
   const modes = { revenue: ["Revenu", m.revenueByCountry ?? {}, v => money(v, c)], subscribers: ["Abonnés actifs", m.activeByCountry ?? {}, v => `${v} abonnés`] };
   state.mapMode ??= "revenue";
@@ -925,7 +925,9 @@ async function renderSettings(main) {
     <div><p class="set-title">Transactions</p><div class="set-card">
       ${setRow("bolt", "Ouvrir une vente", `<select id="setOpen" aria-label="Ouvrir une vente"><option value="transaction">Transaction</option><option value="customer" ${openAs === "customer" ? "selected" : ""}>Client</option></select>`)}</div></div>
     <div><p class="set-title">Finances</p><div class="set-card set-pane">
-      <p class="muted" style="margin:0 0 12px;font-size:14px">CSV du mois pour ton comptable : chaque transaction avec TVA, HT, commissions stores, frais Stripe et net, plus un récapitulatif par pays (déclaration TVA OSS).</p>
+      ${feesSeg()}
+      <p class="muted" style="margin:10px 0 16px;font-size:14px">« Sans les frais » affiche ce qui te revient, une fois retiré ce que gardent Apple et Stripe.</p>
+      <p class="muted" style="margin:0 0 12px;font-size:14px">Toutes les ventes du mois : payé par le client, gardé par Apple ou Stripe, pour toi.</p>
       <div class="row"><input id="exportMonth" type="month" value="${new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 7)}"><button class="primary" style="flex:0;white-space:nowrap" id="exportCsv">Télécharger le CSV</button></div></div></div>
     <div><p class="set-title">Assistant</p><div class="set-card set-pane" id="assistants"></div></div>
     <div><p class="set-title">Jeton personnel</p><div class="set-card set-pane">
@@ -941,6 +943,7 @@ async function renderSettings(main) {
   $("#logout").onclick = () => signOut(auth);
   $("#delAccount").onclick = deleteAccountDialog;
   const refresh = () => { invalidateStore(); };
+  bindFees(main);
   $("#setCur").onchange = e => { setPref("mmCurrency", e.target.value || null); refresh(); };
   $("#setLang").onchange = e => mmSetLang(e.target.value);
   $("#setTz").onchange = e => { setPref("mmUTC", e.target.value || null); refresh(); };
@@ -1126,7 +1129,7 @@ async function tabCharts(el) {
   benchmarksSection($("#benchOut")).catch(e => $("#benchOut").innerHTML = `<div class="empty error">${esc(e.message)}</div>`);
   ltvSection($("#ltvOut")).catch(e => $("#ltvOut").innerHTML = `<div class="empty error">${esc(e.message)}</div>`);
   const read = () => Object.assign(c, { resolution: $("#chRes").value, store: $("#chStore").value, country: $("#chCountry").value.trim().toUpperCase(), product: $("#chProduct").value.trim() });
-  const qs = (extra = {}) => new URLSearchParams(Object.fromEntries(Object.entries({ days: c.days, resolution: c.resolution, store: c.store, country: c.country, product: c.product, ...extra }).filter(([, v]) => v !== "" && v != null))).toString();
+  const qs = (extra = {}) => new URLSearchParams(Object.fromEntries(Object.entries({ net: netOn() ? 1 : "", days: c.days, resolution: c.resolution, store: c.store, country: c.country, product: c.product, ...extra }).filter(([, v]) => v !== "" && v != null))).toString();
   el.querySelectorAll("select, input").forEach(i => i.onchange = () => { read(); tabCharts(el); });
   $("#chCsv").onclick = async () => {
     const token = await auth.currentUser.getIdToken();

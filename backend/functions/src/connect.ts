@@ -5,7 +5,7 @@ import { JWT } from "google-auth-library";
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpError } from "./engine";
 import { assertAppleKey, verifyIapKey } from "./setup";
-import { Project, ProjectConfig, db, getCredentials, sha256, upsertPurchase } from "./store";
+import { Project, ProjectConfig, db, getCredentials, sha256, upsertPurchase, findTransaction } from "./store";
 import { storeSubscription, stripeOneTimePurchase, oneTimeOwner, isSubscriptionCharge, invoiceSubscription, isAffiliateSale, chargeIsAffiliate } from "./stripe";
 import { toAlpha2 } from "./countries";
 import { convertMicros, minorToMicros } from "./engine";
@@ -65,6 +65,9 @@ export async function importStripeHistory(project: Project, stripe: Stripe) {
     const appUserId = (await db.doc(`projects/${project.id}/index/${sha256(`stripe:${subId}`)}`).get()).get("appUserId")
       ?? (await db.doc(`projects/${project.id}/index/${sha256(`stripe_cus:${inv.customer}`)}`).get()).get("appUserId")
       ?? `$stripe:${inv.customer}`;
+    // Déjà inscrite en direct par le webhook : la réécrire sous un autre identifiant compterait la vente deux fois.
+    if (await findTransaction(project.id, subId, Number(inv.lines.data[0]?.period?.start ?? inv.created) * 1000, `stripe_inv_${inv.id}`)
+      ?? await findTransaction(project.id, subId, inv.created * 1000, `stripe_inv_${inv.id}`)) continue;
     const currency = inv.currency.toUpperCase();
     const amount = minorToMicros(inv.amount_paid, inv.currency);
     batch.set(db.doc(`projects/${project.id}/transactions/stripe_inv_${inv.id}`), {
@@ -85,7 +88,7 @@ export async function importStripeHistory(project: Project, stripe: Stripe) {
     const owner = await oneTimeOwner(project, ch);
     const purchase = { ...stripeOneTimePurchase(ch), affiliate: await chargeIsAffiliate(stripe, ch) };
     await upsertPurchase(project, owner, purchase, [`stripe:${ch.payment_intent ?? ch.id}`, ...(ch.customer ? [`stripe_cus:${ch.customer}`] : [])], { silent: true });
-    if (purchase.priceMicros > 0) {
+    if (purchase.priceMicros > 0 && !await findTransaction(project.id, purchase.id, undefined, `stripe_ch_${ch.id}`)) {
       await db.doc(`projects/${project.id}/transactions/stripe_ch_${ch.id}`).set({
         appUserId: owner, store: "stripe", productId: purchase.productId, purchaseId: purchase.id, kind: "purchase",
         amountMicros: purchase.priceMicros, currency: purchase.currency, amountMicrosProject: convertMicros(purchase.priceMicros, purchase.currency, project.config.currency),

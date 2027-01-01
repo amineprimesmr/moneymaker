@@ -127,30 +127,7 @@ test("icons: normalised to a 256 px PNG from any image", async () => {
   assert.equal(meta.format, "png"); assert.equal(meta.width, 256); assert.equal(meta.height, 256);
 });
 
-test("finance: waterfall from gross to pocket", () => {
-  const { computeWaterfall, DEFAULT_FINANCE, sanitizeFinance } = require("../lib/finance");
-  const txs = [
-    { store: "app_store", amountMicros: 12_000_000, currency: "EUR", country: "FR", kind: "purchase", at: 0 },  // 10 HT, 2 TVA, 1,5 Apple
-    { store: "stripe", amountMicros: 100_000_000, currency: "EUR", country: "US", kind: "purchase", at: 0 },     // pas de TVA, 1,75 Stripe
-    { store: "app_store", amountMicros: 50_000_000, currency: "EUR", country: "FR", kind: "purchase", isSandbox: true, at: 0 },
-  ];
-  const w = computeWaterfall(txs, sanitizeFinance({ structure: "micro_services", vatFranchise: false, incomeTaxRate: 0.017 }), "EUR", 30);
-  assert.equal(w.grossMicros, 112_000_000);
-  assert.equal(w.vatMicros, 2_000_000);
-  assert.equal(w.storeFeesMicros, 1_500_000);
-  assert.equal(w.paymentFeesMicros, 1_750_000);
-  assert.equal(w.netRevenueMicros, 106_750_000);
-  assert.equal(w.socialMicros, Math.round(106_750_000 * 0.229));
-  assert.equal(w.corporateTaxMicros, 0);
-  assert.equal(w.pocketMicros, Math.round(106_750_000 * (1 - 0.229)));
-  const sasu = computeWaterfall(txs, DEFAULT_FINANCE, "EUR", 365);
-  const profit = 106_750_000 * 0.95;
-  assert.equal(sasu.corporateTaxMicros, Math.round(profit * 0.15));
-  assert.equal(sasu.pocketMicros, Math.round(profit * 0.85 * (1 - 0.314)));
-  assert.throws(() => sanitizeFinance({ socialRate: 2 }), /invalid_socialRate/);
-});
-
-test("plan: payouts, deadlines, goal, insights, expenses", () => {
+test("plan: payouts, goal, insights", () => {
   const plan = require("../lib/plan");
   const { DEFAULT_FINANCE } = require("../lib/finance");
   const now = Date.UTC(2026, 9, 9);
@@ -161,10 +138,7 @@ test("plan: payouts, deadlines, goal, insights, expenses", () => {
   ], DEFAULT_FINANCE, "EUR", now);
   assert.equal(p.length, 3);
   assert.equal(p[0].store, "stripe"); assert.equal(p[0].date, Date.UTC(2026, 9, 15));
-  assert.equal(p[1].date, Date.UTC(2026, 9, 1) + 33 * 86400000); assert.equal(p[1].amountMicros, 8_500_000);
-  const dl = plan.deadlines("sasu_is", { social: 0, corporate: 100e6, vat: 50e6 }, now);
-  assert.equal(dl[0].kind, "is"); assert.equal(dl.find(d => d.kind === "vat").date, Date.UTC(2027, 0, 31)); // T4 → 31/01
-  assert.equal(dl.find(d => d.kind === "is").date, Date.UTC(2026, 11, 15));
+  assert.equal(p[1].date, Date.UTC(2026, 10 - 1, 29)); assert.equal(p[1].amountMicros, 8_500_000);
   const hist = Array.from({ length: 30 }, (_, i) => ({ t: now - (29 - i) * 86400000, mrr: 1000e6 + i * 10e6 }));
   const g = plan.goalProjection(hist, 1600e6, now);
   assert.ok(g.etaDate > now); assert.equal(Math.round((g.etaDate - now) / 86400000), 31);
@@ -174,19 +148,6 @@ test("plan: payouts, deadlines, goal, insights, expenses", () => {
   // Une très bonne journée ne produit plus rien (« Journée record » supprimée).
   assert.deepEqual(plan.detectInsights({ id: "p", name: "App" }, { revenue: 900e6, refunds: 0, billing: 0, countries: ["FR"] },
     { revenuePerDay: 40e6, refundsPerDay: 0.5, billingPerDay: 0, knownCountries: new Set(["FR"]) }, "EUR", now), []);
-  assert.equal(plan.expensesOverPeriod([{ id: "a", name: "Serveur", amountMicros: 30.44e6, currency: "EUR", every: "month" }], 30.44, "EUR"), 30_440_000);
-});
-
-test("finance: franchise en base — no VAT on Stripe, stores still net of VAT", () => {
-  const { computeWaterfall, sanitizeFinance } = require("../lib/finance");
-  const s = sanitizeFinance({ structure: "micro_services" });
-  assert.equal(s.vatFranchise, true); assert.equal(s.incomeTaxRate, 0);
-  const w = computeWaterfall([
-    { store: "stripe", amountMicros: 59e6, currency: "EUR", country: "DE", kind: "purchase", at: 0 },
-    { store: "app_store", amountMicros: 12e6, currency: "EUR", country: "FR", kind: "purchase", at: 0 },
-  ], s, "EUR", 30);
-  assert.equal(w.vatMicros, 2_000_000); // seulement la TVA collectée par Apple
-  assert.equal(w.socialMicros, Math.round(w.netRevenueMicros * 0.212));
 });
 
 test("notifications: refund request, trial cancel and cancellation hint", () => {
