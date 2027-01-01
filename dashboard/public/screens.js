@@ -237,14 +237,13 @@ function extraStats(o, t) {
   }
   return out;
 }
-const pctText = v => v == null ? "—" : `${Math.round(v * 100)} %`;
+const pctText = v => v == null ? "—" : `${(v * 100).toLocaleString(MM_LANG, { maximumFractionDigits: v < .1 ? 1 : 0 })} %`;
 function posthogStats(s) {
   const rate = (a, b) => { const x = s.funnel?.find(f => f.step === a)?.users, y = s.funnel?.find(f => f.step === b)?.users; return x > 0 && y != null ? y / x : null; };
   const mau = s.mau || 0, out = [["doc", "Conversion paywall", pctText(s.paywallConversion), s.paywallConversion ?? 0], ["download", "Installation → payant", pctText(s.installToPaid), s.installToPaid ?? 0]];
   const onb = rate("open", "onboarding");
   if (onb != null) out.push(["list", "Onboarding terminé", pctText(onb), onb]);
   const more = [];
-  for (const [icon, title, a, b] of [["logout", "Onboarding → paywall", "onboarding", "paywall"], ["hourglass", "Paywall → essai", "paywall", "trial"], ["card", "Essai → achat", "trial", "purchase"]]) { const r = rate(a, b); if (r != null) more.push([icon, title, pctText(r), r]); }
   if (s.newUsers != null) more.push(["sparkles", `Nouveaux utilisateurs · ${s.days} j`, int(s.newUsers), mau ? s.newUsers / mau : 0]);
   more.push(["person", "Utilisateurs actifs · jour", int(s.dau), mau ? s.dau / mau : 0], ["people", "Utilisateurs actifs · semaine", int(s.wau), mau ? s.wau / mau : 0], ["people", "Utilisateurs actifs · mois", int(mau), 1]);
   for (const [t, v] of [["Rétention J1", s.retentionD1], ["Rétention J7", s.retentionD7], ["Rétention J30", s.retentionD30]]) if (v != null) more.push(["undo", t, pctText(v), v]);
@@ -299,7 +298,7 @@ export async function renderHome(main) {
     posthogExtra = "";
     if (box) box.innerHTML = "";
     if (ids.length !== 1 || !box) return;
-    const { summary } = await h.api(`/v1/projects/${ids[0]}/posthog/summary`).catch(() => ({ summary: null }));
+    const { summary } = await h.api(`/v1/projects/${ids[0]}/posthog/summary?${tzQ()}`).catch(() => ({ summary: null }));
     if (!summary || viewIds()[0] !== ids[0] || !document.getElementById("phTiles")) return;
     const { head, more } = posthogStats(summary);
     box.innerHTML = head.map((s, i) => extraTile(s, i, 20)).join("");

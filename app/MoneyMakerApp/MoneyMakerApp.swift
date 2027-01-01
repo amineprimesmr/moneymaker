@@ -332,6 +332,7 @@ final class Store: ObservableObject {
         SetupCache.shared.reset()
         FinanceModel.shared.reset()
         PosthogStore.shared.reset()
+        ConversionStore.shared.reset()
         ProPaywall.shared.reset()
         Analytics.reset()
         loading = false

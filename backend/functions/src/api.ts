@@ -1549,7 +1549,15 @@ route("GET", "/v1/projects/:pid/posthog/events", async (req, _res, [pid]) => {
 route("GET", "/v1/projects/:pid/posthog/summary", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
   const { posthogSummary } = await import("./posthog");
-  return { summary: await posthogSummary(project.id, req.query.force === "1") };
+  return { summary: await posthogSummary(project.id, req.query.force === "1", 30, parseTz(req.query.tz) ?? "UTC") };
+});
+
+/** Installation → paywall → abonnement, par version et par jour d'installation. */
+route("GET", "/v1/projects/:pid/conversion", async (req, _res, [pid]) => {
+  const project = await projectFor(await authenticate(req), pid);
+  const { posthogConversion } = await import("./posthog");
+  const days = Math.min(365, Math.max(1, Math.round(Number(req.query.days ?? 30)) || 30));
+  return { conversion: await posthogConversion(project.id, days, parseTz(req.query.tz) ?? "UTC", req.query.force === "1") };
 });
 
 // ── iOS devices, today, live feed ──────────────────────────────────────────

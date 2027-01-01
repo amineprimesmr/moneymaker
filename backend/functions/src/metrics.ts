@@ -176,7 +176,8 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
     totalCustomers: totalCustomers.data().count,
     newSubscriptions: (cur.eventCounts.INITIAL_PURCHASE ?? 0) + converted,
     trialsStarted: started,
-    trialConversionRate: ratio(converted, started),
+    // Un essai encore en cours n'est ni gagné ni perdu : il ne compte pas.
+    trialConversionRate: ratio(converted, Math.max(started - current.activeTrials, converted)),
     churnRate,
     monthlyChurnRate: monthlyChurn,
     arpuMicros: totalCustomers.data().count ? Math.round(cur.revenueMicros / totalCustomers.data().count) : 0,

@@ -57,7 +57,8 @@ struct ProHealthCard: View {
         return (p.shownRevenueMicros / n).money(p.currency)
     }
     private var installToPaid: Double? {
-        guard let d = p.downloads, d > 0, let n = p.payingCustomers else { return nil }
+        // Nouveaux payants de la période : tous les payants du passé gonflaient ce taux.
+        guard let d = p.downloads, d > 0, let n = p.newPayingCustomers else { return nil }
         return Double(n) / Double(d)
     }
 

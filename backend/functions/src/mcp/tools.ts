@@ -160,6 +160,9 @@ export const TOOLS: Tool[] = [
       if (!state.connected) return state;
       return { ...state, ...(await call("GET", `${P(a)}/posthog/summary`, { query: { force: a.refresh ? "1" : undefined } })) };
     } },
+  { name: "get_conversion", title: "Conversion par version", description: "Part des installations qui voient le paywall, lancent un achat, démarrent un essai et paient, par version de l'app et par jour d'installation, avec les écrans d'onboarding où les gens partent (PostHog).",
+    props: { projectId, days: { type: "number", description: "7 à 365, défaut 30" }, tz: { type: "string", description: "Fuseau, par exemple Europe/Paris" } }, required: ["projectId"],
+    run: (a, call) => call("GET", `${P(a)}/conversion`, { query: { days: a.days, tz: a.tz } }) },
   { name: "list_posthog_events", title: "Événements PostHog", description: "Événements PostHog disponibles et proposition d'entonnoir (rôle admin).",
     props: { projectId }, required: ["projectId"], run: (a, call) => call("GET", `${P(a)}/posthog/events`) },
 

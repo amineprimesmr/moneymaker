@@ -45,7 +45,10 @@ struct AppConversionSection: View {
     @ObservedObject private var history = LongHistory.shared
     let project: ProjectSummary
 
+    @ObservedObject private var conv = ConversionStore.shared
     @State private var range: ChartRange = .month
+    /// Version choisie ; nil = toutes.
+    @State private var version: String?
     @State private var paywall: PaywallStats?
     @State private var ltv: LTVPrediction?
     @State private var loaded = false
@@ -75,6 +78,14 @@ struct AppConversionSection: View {
         VStack(alignment: .leading, spacing: RecoveryTileTheme.gridSpacing) {
             MMLabel(text: String(localized: "Conversion")).padding(.horizontal, 4).padding(.top, 8)
             MMSegmented(options: ChartRange.allCases.map { ($0, $0.label) }, selection: $range)
+            if let c = conv.data[ConversionStore.key(pid, days)], let g = c.groups.first(where: { $0.version == version }) ?? c.groups.first {
+                ConversionReport(conversion: c, group: g, applePaying: newPaying.map { Int($0.reduce(0, +)) }, version: $version)
+                if offers.count > 1 { offerList(offers) }
+                value(revenue: revenue, downloads: downloads, paywall: all, showPaywall: false)
+                storeRows()
+            } else if conv.waiting(pid, days) {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 220)
+            } else {
             headline(all, downloads: downloads, newPaying: newPaying, started: started, converted: converted)
             if all.impressions > 0 {
                 funnel(all)
@@ -87,8 +98,9 @@ struct AppConversionSection: View {
                 note(paywall == nil ? String(localized: "Chiffres du paywall indisponibles pour le moment.")
                                     : String(localized: "Aucun paywall vu sur cette période. Ces chiffres viennent du SDK MoneyMaker installé dans l'app."))
             }
-            value(revenue: revenue, downloads: downloads, newPaying: newPaying, paywall: all)
+            value(revenue: revenue, downloads: downloads, paywall: all, showPaywall: true)
             rows(byDay, keys, downloads: downloads, newPaying: newPaying, started: started, converted: converted)
+            }
         }
         .animation(.smooth(duration: 0.3), value: range)
         .task {
@@ -101,6 +113,13 @@ struct AppConversionSection: View {
             ltv = await l
             _ = await (e, h)
         }
+        // En direct tant que la page est ouverte.
+        .task(id: range) {
+            while !Task.isCancelled {
+                await conv.load(pid, range.days, client: store.client)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     // MARK: Les taux qui comptent
@@ -111,7 +130,7 @@ struct AppConversionSection: View {
         var items: [Rate] = []
         // Vrais payants (ventes réelles, tests exclus) : le SDK, lui, compte aussi les achats de test.
         if let n = newPaying.map({ realPaying($0) }), let r = PaywallCounts.ratio(n, c.impressions) {
-            items.append(Rate(id: String(localized: "Paywall → payant"), symbol: "creditcard.fill", value: percentText(r),
+            items.append(Rate(id: String(localized: "Payants par affichage"), symbol: "creditcard.fill", value: percentText(r),
                               detail: String(localized: "\(n) payants / \(c.impressions) affichages")))
         }
         if let r = PaywallCounts.ratio(c.cancels, c.starts) {
@@ -241,7 +260,7 @@ struct AppConversionSection: View {
     // MARK: Ce que ça rapporte
 
     @ViewBuilder
-    private func value(revenue: Int?, downloads: [Double]?, newPaying: [Double]?, paywall c: PaywallCounts) -> some View {
+    private func value(revenue: Int?, downloads: [Double]?, paywall c: PaywallCounts, showPaywall: Bool) -> some View {
         let d = downloads?.reduce(0, +) ?? 0
         let items: [Rate] = {
             var out: [Rate] = []
@@ -257,7 +276,7 @@ struct AppConversionSection: View {
                                     detail: String(localized: "Estimée sur 12 mois, \(n) clients")))
                 }
             }
-            if d > 0, c.impressions > 0, paywallCoversRange {
+            if showPaywall, d > 0, c.impressions > 0, paywallCoversRange {
                 out.append(Rate(id: String(localized: "Affichages du paywall"), symbol: "eye.fill", value: (Double(c.impressions) / d).formatted(.number.precision(.fractionLength(1))),
                                 detail: String(localized: "Par téléchargement")))
             }
@@ -312,6 +331,26 @@ struct AppConversionSection: View {
         let shown = items.compactMap { $0 }
         return VStack(alignment: .leading, spacing: RecoveryTileTheme.gridSpacing) {
             if !shown.isEmpty { MMLabel(text: String(localized: "Évolution")).padding(.horizontal, 4).padding(.top, 8) }
+            ForEach(shown) { r in
+                EvolutionRow(value: r.value, spark: r.spark) { RecoveryTileHeader(symbol: r.symbol, title: r.id) }
+            }
+        }
+    }
+
+    /// Après l'achat : ce qu'Apple et Stripe ont vraiment enregistré.
+    private func storeRows() -> some View {
+        let shown: [Row] = [
+            ("trials_converted", String(localized: "Essais convertis"), "checkmark.seal.fill"),
+            ("renewals", String(localized: "Renouvellements"), "arrow.clockwise"),
+            ("cancellations", String(localized: "Annulations"), "xmark.circle"),
+            ("refunds", String(localized: "Remboursements"), "arrow.uturn.backward"),
+            ("billing_issues", String(localized: "Problèmes de paiement"), "exclamationmark.triangle"),
+        ].compactMap { name, title, symbol in
+            guard let v = evo.sum(name, [pid], days: range.days), v.contains(where: { $0 > 0 }) else { return nil }
+            return Row(id: title, symbol: symbol, value: Int(v.reduce(0, +)).formatted(), spark: .bars(v))
+        }
+        return VStack(alignment: .leading, spacing: RecoveryTileTheme.gridSpacing) {
+            if !shown.isEmpty { MMLabel(text: String(localized: "Après l'achat")).padding(.horizontal, 4).padding(.top, 8) }
             ForEach(shown) { r in
                 EvolutionRow(value: r.value, spark: r.spark) { RecoveryTileHeader(symbol: r.symbol, title: r.id) }
             }

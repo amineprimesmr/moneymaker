@@ -149,7 +149,7 @@ enum HomeMetric: String, CaseIterable, Hashable, Identifiable {
         case .trials: return .arc(conversion(o) ?? 0)
         case .downloads:
             let d = Double(o.downloads ?? 0)
-            return .gauge(d > 0 ? Double(o.newCustomers) / d : 0)
+            return .gauge(d > 0 ? Double(o.appNewPaying) / d : 0)
         case .paying, .newCustomers:
             return .bars(perProject.count > 1 ? Array(perProject.suffix(16)) : [perProject.first ?? 0])
         }
