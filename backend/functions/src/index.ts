@@ -23,7 +23,8 @@ import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { importRevenueCat } from "./revenuecat";
 import { FieldValue } from "firebase-admin/firestore";
 import { markChanged } from "./freshness";
-import { scanRankings, scanRatings, scanReviews, countriesForRun, PRIORITY_COUNTRIES } from "./appstore";
+import { scanRankings, scanFeedback, refreshOwnApps, countriesForRun, PRIORITY_COUNTRIES } from "./appstore";
+import { ALL_COUNTRIES } from "./countries";
 
 setGlobalOptions({ region: "europe-west1", maxInstances: 20 });
 
@@ -108,10 +109,11 @@ export const deliverAlert = onDocumentCreated({ document: "projects/{pid}/alerts
   await pushRanking(project, data).catch(e => console.error("push ranking", e));
   const creds = await getCredentials(project.id);
   const integrations = await fanOut(project, creds, data, "alert");
-  const body = JSON.stringify({ id: event.params.aid, projectId: project.id, ...data, type: `RANKING_${data.type}`, delivered: undefined });
+  const hook = `${data.chart === "ratings" ? "APP" : "RANKING"}_${data.type}`;
+  const body = JSON.stringify({ id: event.params.aid, projectId: project.id, ...data, type: hook, delivered: undefined });
   const t = Math.floor(Date.now() / 1000);
   const signature = createHmac("sha256", creds.webhookSigningSecret).update(`${t}.${body}`).digest("hex");
-  await Promise.all(project.config.webhooks.filter(h => !h.events?.length || h.events.includes(`RANKING_${data.type}`)).map(h =>
+  await Promise.all(project.config.webhooks.filter(h => !h.events?.length || h.events.includes(hook)).map(h =>
     fetch(h.url, { method: "POST", body, redirect: "error", signal: AbortSignal.timeout(10000),
       headers: { "Content-Type": "application/json", "MoneyMaker-Signature": `t=${t},v1=${signature}` } }).catch(() => null)));
   await event.data!.ref.update({ delivered: true, integrations });
@@ -189,15 +191,17 @@ export const downloadsBackfill = onDocumentUpdated({ document: "projects/{pid}",
 
 const heavy = { timeoutSeconds: 540, memory: "1GiB" as const };
 
-export const rankingsScan = onSchedule({ schedule: "every 60 minutes", ...heavy }, async () => {
+export const rankingsScan = onSchedule({ schedule: "every 60 minutes", ...heavy, timeoutSeconds: 1200 }, async () => {
   const run = Math.floor(Date.now() / 3600000);
-  console.log("rankings", await scanRankings(undefined, countriesForRun(run)));
+  const countries = countriesForRun(run);
+  console.log("rankings", await scanRankings(undefined, countries));
+  console.log("own apps", JSON.stringify(await refreshOwnApps(countries)));
 });
 
 export const ratingsAndReviewsScan = onSchedule({ schedule: "every 6 hours", ...heavy }, async () => {
   const apps = (await db.collection("apps").get()).docs.filter(d => (d.get("trackers") ?? []).length);
   for (const a of apps) {
-    try { await scanRatings(a.id); await scanReviews(a.id); } catch (e) { console.error("ratings/reviews", a.id, e); }
+    try { await scanFeedback(a.id); } catch (e) { console.error("ratings/reviews", a.id, e); }
   }
 });
 
@@ -207,8 +211,14 @@ export const scanOnRequest = onDocumentCreated({ document: "scanRequests/{rid}",
   if (!appIds.length) return;
   // Fast first look on the biggest markets; the hourly rotation fills in every other storefront.
   const rankings = await scanRankings(appIds, PRIORITY_COUNTRIES);
-  for (const id of appIds) { await scanRatings(id).catch(() => null); await scanReviews(id).catch(() => null); }
-  await event.data!.ref.update({ doneAt: Date.now(), rankings });
+  const full: unknown[] = [];
+  // App suivie jamais parcourue en entier : tous les autres pays tout de suite, sans attendre les 6 heures de rotation.
+  for (const d of await db.getAll(...appIds.map(id => db.doc(`apps/${id}`)))) {
+    const seen: string[] = d.get("scannedCountries") ?? [];
+    if ((d.get("trackers") ?? []).length && seen.length < 150) full.push({ id: d.id, ...await scanRankings([d.id], ALL_COUNTRIES.filter(c => !seen.includes(c))) });
+  }
+  for (const id of appIds) await scanFeedback(id).catch(e => console.error("feedback", id, e));
+  await event.data!.ref.update({ doneAt: Date.now(), rankings, full });
 });
 
 export const runImportJob = onDocumentCreated({ document: "importJobs/{jid}", timeoutSeconds: 540, memory: "512MiB" }, async event => {

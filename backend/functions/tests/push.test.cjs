@@ -61,7 +61,7 @@ test("notification: sale is loud, time-sensitive, grouped, with today subtitle",
   const trial = eventNotification(project, { ...sale, type: "TRIAL_STARTED", isTrial: true }, DEFAULT_PREFS);
   assert.equal(trial.aps.alert.title, "🇫🇷 Essai démarré 🚀");
   assert.equal(trial.aps.sound, undefined);
-  assert.equal(rankingNotification(project, { type: "TOP_1", rank: 1, cc: "FR", chart: "free", appName: "X" }).aps.alert.body, "#1 🇫🇷 FR · Gratuites");
+  assert.equal(rankingNotification(project, { type: "TOP_1", rank: 1, cc: "FR", chart: "free", appName: "X" }).aps.alert.body, "#1 🇫🇷 France · Gratuites");
 });
 
 test("today: local day start, hourly cumulative, refunds, sandbox ignored", () => {

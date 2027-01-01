@@ -13,7 +13,7 @@ import { createPrivateKey, sign, KeyObject } from "crypto";
 import { FinanceSettings, financeSettings, netPrice, netTx } from "./finance";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, isKnownEnd, isRankingNews, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine } from "./i18n";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, feedbackText } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -26,7 +26,8 @@ export interface PushPrefs {
   churn: boolean;       // CANCELLATION, EXPIRATION sans résiliation avant (isKnownEnd)
   billing: boolean;     // BILLING_ISSUE, BILLING_RECOVERED
   refunds: boolean;     // REFUND, REVOKED
-  rankings: boolean;    // premier top 10 ou première place App Store (isRankingNews)
+  rankings: boolean;    // App Store : nouveau pays, retour, premier top 10, première place (isRankingNews)
+  ratings: boolean;     // App Store : nouvelles notes et nouveaux avis
   sandbox: boolean;     // also notify for sandbox purchases (testing)
   sound: boolean;       // cha-ching vs default sound (legacy, = saleSound !== "none")
   saleSound: string;    // son des ventes : cash | coin | chime | levelup | pop | default | none
@@ -35,7 +36,7 @@ export interface PushPrefs {
 }
 
 export const DEFAULT_PREFS: PushPrefs = {
-  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true,
+  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true, ratings: true,
   sandbox: false, sound: true, saleSound: "cash", liveActivityAuto: true, mutedProjects: [],
 };
 
@@ -209,9 +210,10 @@ export function withIcon<T extends { aps: object }>(payload: T, icon: string | n
 
 export function rankingNotification(project: Project, a: Record<string, any>, lang: Lang = "fr") {
   const titles = RANK_TITLES[lang], charts = CHART_NAMES[lang];
+  const name = a.appName ?? project.name;
   return {
     aps: {
-      alert: { title: `${titles[a.type] ?? a.type} · ${a.appName ?? project.name}`, body: `#${a.rank ?? "–"} ${flag(a.cc)} ${a.cc} · ${charts[a.chart] ?? a.chart}${a.scope === "genre" ? ` · ${categoryLabel(lang)}` : ""}${a.prevRank ? ` (${previousRank(lang, a.prevRank)})` : ""}` },
+      alert: a.chart === "ratings" ? feedbackText(lang, a as any, name) : { title: `${titles[a.type] ?? a.type} · ${name}`, body: `#${a.rank ?? "–"} ${flag(a.cc)} ${countryName(lang, a.cc)} · ${a.platform === "mac" ? "Mac · " : ""}${charts[a.chart] ?? a.chart}${a.scope === "genre" ? ` · ${categoryLabel(lang)}` : ""}${a.prevRank ? ` (${previousRank(lang, a.prevRank)})` : ""}` },
       sound: "default",
       "thread-id": `rankings-${project.id}`, "interruption-level": "active", category: "RANKING",
     },
@@ -472,7 +474,7 @@ export async function pushRanking(project: Project, a: Record<string, any>): Pro
   const devices = await devicesFor(project.members);
   const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
-  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.rankings && !(d.prefs?.mutedProjects ?? []).includes(project.id))
+  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }[a.chart === "ratings" ? "ratings" : "rankings"] && !(d.prefs?.mutedProjects ?? []).includes(project.id))
     .map(async d => { const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon(rankingNotification(project, a, normLang(d.lang)), icon)); if (r.status === 200) sent++; await prune(d, "apnsToken", r); }));
   return sent;
 }

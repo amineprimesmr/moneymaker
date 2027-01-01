@@ -119,7 +119,7 @@ export const TOOLS: Tool[] = [
   // ── Alertes, anomalies, insights ─────────────────────────────────────────
   { name: "list_alerts", title: "Alertes", description: "Alertes (ventes, classements, avis, problèmes de facturation…) d'un business, ou de tous si projectId est omis.",
     props: { projectId: { type: "string", description: "Optionnel : un seul business" }, limit: limit(100, 300) },
-    run: (a, call) => a.projectId ? call("GET", `${P(a)}/alerts`, { query: { limit: a.limit } }) : call("GET", "/v1/alerts") },
+    run: (a, call) => a.projectId ? call("GET", `${P(a)}/alerts`, { query: { limit: a.limit, all: 1 } }) : call("GET", "/v1/alerts", { query: { all: 1 } }) },
   { name: "list_anomalies", title: "Anomalies", description: "Problèmes détectés le matin (chute de revenu ou de nouveaux abonnés, hausse des remboursements, des paiements en échec ou des abonnements perdus) avec leur écart statistique. Jamais notifiés.",
     props: { projectId, limit: limit(50, 200) }, required: ["projectId"], run: (a, call) => call("GET", `${P(a)}/anomalies`, { query: { limit: a.limit } }) },
   { name: "list_insights", title: "Insights", description: "Constats du matin pour tous les business : ventes en baisse, pic de remboursements, paiements en échec, nouveau pays. Jamais notifiés.",

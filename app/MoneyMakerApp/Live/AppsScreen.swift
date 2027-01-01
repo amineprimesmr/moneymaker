@@ -1,14 +1,12 @@
 //
 //  AppsScreen.swift
-//  MoneyMaker — fiche App Store de chaque app, façon Toplify : planète des classements,
-//  meilleures positions, score, évolution, notes et avis.
+//  MoneyMaker — liste des apps suivies sur l'App Store ; la fiche d'une app est dans AppStorePage.swift.
 //
 
 import SwiftUI
-import Charts
 
 /// Fiche publique de l'App Store : complète ce que le serveur n'a pas encore (logo, nom, note).
-private struct StoreInfo: Codable, Hashable {
+struct StoreInfo: Codable, Hashable {
     let trackId: Int?
     let trackName: String?
     let artworkUrl512: String?
@@ -39,7 +37,7 @@ private struct StoreInfo: Codable, Hashable {
     }
 }
 
-private struct OwnedApp: Identifiable, Hashable {
+struct OwnedApp: Identifiable, Hashable {
     var project: ProjectSummary? = nil
     let app: TrackedAppSummary
     let store: StoreInfo?
@@ -80,7 +78,7 @@ private struct RecentSearch: Codable, Hashable {
     }
 }
 
-private struct AppLogo: View {
+struct AppLogo: View {
     let item: OwnedApp
     var size: CGFloat
     var body: some View {
@@ -155,9 +153,10 @@ struct AppsScreen: View {
         }
         .scrollIndicators(.hidden)
         .mmPage()
-        .navigationDestination(for: OwnedApp.self) { AppDetailView(item: $0) }
+        .navigationDestination(for: OwnedApp.self) { AppStorePage(item: $0) }
         .scrollDismissesKeyboard(.interactively)
         .task(id: store.overview?.projects.map(\.projectId)) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .mmTrackedAppsChanged)) { _ in Task { await load() } }
         .task(id: trimmed) { await runSearch() }
         .onChange(of: isSearching) { _, s in
             // Disparaît d'un coup, avant que le clavier ne monte ; revient en fondu.
@@ -322,346 +321,6 @@ struct AppsScreen: View {
         withAnimation(.easeOut(duration: 0.3)) {
             apps = found.sorted { $0.ratingCount > $1.ratingCount }
             loaded = true
-        }
-    }
-}
-
-// MARK: - Fiche
-
-private struct AppDetailView: View {
-    @EnvironmentObject var store: Store
-    let item: OwnedApp
-    @State private var ranks: [AppRank] = []
-    @State private var ratings: [AppRating] = []
-    @State private var reviews: [AppReview] = []
-    @State private var showAll = false
-    @ObservedObject private var paywall = ProPaywall.shared
-
-    /// Une ligne par pays : sa meilleure position, tous classements confondus.
-    private var countries: [AppRank] {
-        Dictionary(grouping: ranks.filter { $0.bestRank != nil }, by: \.cc).values
-            .compactMap { $0.min { $0.bestRank! < $1.bestRank! } }
-            .sorted { $0.bestRank! < $1.bestRank! }
-    }
-    private var trackedDays: Int {
-        let first = ranks.compactMap(\.firstRankedAt).min() ?? Date().timeIntervalSince1970 * 1000
-        return max(1, Int((Date().timeIntervalSince1970 * 1000 - first) / 86_400_000))
-    }
-    /// Score maison sur 100 : chaque pays compte d'autant plus que l'app y est haut.
-    private var score: Double {
-        let live = Dictionary(grouping: ranks.filter { $0.rank != nil }, by: \.cc).values.compactMap { $0.compactMap(\.rank).min() }
-        return min(100, live.reduce(0) { $0 + Double(201 - min($1, 200)) / 100 })
-    }
-    private var timeline: [(day: Date, count: Int)] {
-        var days: [Date: Set<String>] = [:]
-        let cal = Calendar.current
-        for r in ranks { for h in r.history ?? [] where h.r != nil {
-            days[cal.startOfDay(for: Date(timeIntervalSince1970: h.t / 1000)), default: []].insert(r.cc)
-        } }
-        return days.map { (day: $0.key, count: $0.value.count) }.sorted { $0.day < $1.day }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                // Seul le bas de la planète dépasse sous le haut de l'écran ; elle rétrécit au défilement.
-                Color.clear.frame(height: 390)
-                    .overlay(alignment: .bottom) { GlobeView(spots: []).frame(width: 620, height: 620) }
-                    .visualEffect { content, proxy in
-                        content.scaleEffect(max(0.68, 1 + min(0, proxy.frame(in: .scrollView).minY) / 520), anchor: .bottom)
-                    }
-                storeLine
-                header.mmAppear(1)
-                if let p = item.project, item.app.own != false {
-                    AppConversionSection(project: p).proLocked("Conversion et paywall").mmAppear(2)
-                }
-                positions.mmAppear(2)
-                VStack(alignment: .leading, spacing: 14) {
-                    if timeline.count > 1 { evolution }
-                    if !countries.isEmpty { scoreCard }
-                    if let p = item.project { PosthogAppSection(project: p) }
-                    ratingCard
-                    if !ratings.isEmpty { ratingsByCountry }
-                }
-                .proLocked("Score, évolution, notes et avis")
-                if let at = item.app.rankedAt {
-                    Text("Mis à jour le \(Date(timeIntervalSince1970: at / 1000).formatted(date: .abbreviated, time: .shortened))")
-                        .font(MMFont.system(12)).foregroundStyle(MMColor.ink3).frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal, 16).padding(.bottom, 110)
-        }
-        .scrollIndicators(.hidden)
-        .ignoresSafeArea(edges: .top)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let url = item.link {
-                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: url) { Image(systemName: "square.and.arrow.up") } }
-            }
-        }
-        .mmPage()
-        .task { await load() }
-    }
-
-    private var storeLine: some View {
-        HStack {
-            if let price = item.store?.formattedPrice {
-                Label { Text(price) } icon: { Circle().frame(width: 7, height: 7) }
-                    .font(MMFont.system(13, .medium)).foregroundStyle(MMColor.ink2)
-            }
-            Spacer()
-            if let url = item.link {
-                Link(destination: url) {
-                    Label("Ouvrir dans l'App Store", systemImage: "arrow.up.right").labelStyle(TrailingIconLabel())
-                        .font(MMFont.system(13, .medium)).foregroundStyle(MMColor.ink2)
-                }
-            }
-        }
-        .padding(.horizontal, 6)
-    }
-
-    private var header: some View {
-        MMCard(padding: 14, radius: 22) {
-            HStack(spacing: 12) {
-                AppLogo(item: item, size: 58)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.name).font(MMFont.system(16, .semibold)).lineLimit(2)
-                    if let d = item.developer { Text(d).font(MMFont.system(13)).foregroundStyle(MMColor.ink3).lineLimit(1) }
-                }
-                Spacer(minLength: 8)
-                Rectangle().fill(MMColor.hairline).frame(width: 1, height: 48)
-                VStack(spacing: 3) {
-                    Text("\(countries.count)").font(MMFont.number(18, .semibold))
-                        .frame(width: 40, height: 40).background(MMColor.fg(0.10), in: Circle())
-                    Text("Pays").font(MMFont.system(11)).foregroundStyle(MMColor.ink3)
-                }
-            }
-        }
-    }
-
-    private var positions: some View {
-        MMCard(padding: 18, radius: 22) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("HISTORIQUE ET MEILLEURES POSITIONS").font(MMFont.system(11, .semibold)).tracking(1).foregroundStyle(MMColor.ink3)
-                if countries.isEmpty {
-                    Text("Pas encore classée dans un top.").font(MMFont.system(20, .semibold))
-                } else {
-                    Text("Sur les \(trackedDays) derniers jours, classée dans \(countries.count) pays.").font(MMFont.system(20, .semibold))
-                    VStack(spacing: 0) {
-                        ForEach(Array((showAll ? countries : Array(countries.prefix(paywall.locksContent ? 3 : 8))).enumerated()), id: \.element.cc) { i, r in
-                            if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 42) }
-                            rankRow(r)
-                        }
-                    }
-                    if countries.count > (paywall.locksContent ? 3 : 8) {
-                        Button {
-                            if paywall.locksContent { paywall.isPresented = true } else { withAnimation(.smooth) { showAll.toggle() } }
-                        } label: {
-                            HStack {
-                                Text(showAll ? "Réduire" : "Voir les \(countries.count) pays").font(MMFont.system(14, .semibold))
-                                Spacer()
-                                Image(systemName: showAll ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .semibold))
-                            }
-                            .foregroundStyle(MMColor.ink)
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func rankRow(_ r: AppRank) -> some View {
-        HStack(spacing: 12) {
-            Text(flagEmoji(r.cc)).font(.system(size: 22)).frame(width: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(GlobeData.name(r.cc)).font(MMFont.system(14, .medium)).lineLimit(1)
-                if let at = r.bestAt {
-                    Text(Date(timeIntervalSince1970: at / 1000).formatted(.dateTime.day().month(.abbreviated)))
-                        .font(MMFont.system(11)).foregroundStyle(MMColor.ink3)
-                }
-            }
-            Spacer()
-            if let now = r.rank, now != r.bestRank {
-                Text("Actuel \(now)").font(MMFont.system(11)).foregroundStyle(MMColor.ink3)
-            }
-            if let prev = r.prevRank, let now = r.rank, prev != now {
-                Image(systemName: now < prev ? "arrow.up" : "arrow.down").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(now < prev ? MMColor.accent : MMColor.ink3)
-            }
-            Text("\(r.bestRank ?? 0)").font(MMFont.number(14, .semibold)).monospacedDigit()
-                .frame(minWidth: 36).padding(.vertical, 6)
-                .background(MMColor.fg(0.10), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        }
-        .padding(.vertical, 9)
-    }
-
-    private var evolution: some View {
-        MMCard(padding: 18, radius: 22) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Pays classés par jour").font(MMFont.system(15, .semibold))
-                Chart(timeline, id: \.day) { p in
-                    AreaMark(x: .value("Jour", p.day), y: .value("Pays", p.count))
-                        .foregroundStyle(MMColor.accent.opacity(0.15)).interpolationMethod(.monotone)
-                    LineMark(x: .value("Jour", p.day), y: .value("Pays", p.count))
-                        .foregroundStyle(MMColor.accent).interpolationMethod(.monotone)
-                }
-                .frame(height: 130)
-            }
-        }
-    }
-
-    private var scoreCard: some View {
-        MMCard(padding: 18, radius: 22) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Score").font(MMFont.system(15, .semibold))
-                    Spacer()
-                    Text(score.formatted(.number.precision(.fractionLength(1)))).font(MMFont.number(22, .semibold))
-                }
-                HStack(spacing: 3) {
-                    ForEach(0..<20, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 3).fill(Double(i) * 5 < score ? MMColor.accent : MMColor.fg(0.10)).frame(height: 18)
-                    }
-                }
-                Text(score < 20 ? "Présence émergente" : score < 60 ? "Présence solide" : "Présence mondiale")
-                    .font(MMFont.system(12)).foregroundStyle(MMColor.ink3)
-            }
-        }
-    }
-
-    private var ratingCard: some View {
-        MMCard(padding: 18, radius: 22) {
-            VStack(alignment: .leading, spacing: 14) {
-                if let r = item.rating {
-                    HStack(spacing: 14) {
-                        Text(r.formatted(.number.precision(.fractionLength(1)))).font(MMFont.number(40, .semibold))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Stars(value: r).scaleEffect(1.3, anchor: .leading)
-                            Text("Basé sur \(item.ratingCount.formatted()) notes").font(MMFont.system(12)).foregroundStyle(MMColor.ink3)
-                        }
-                    }
-                } else {
-                    Text("Pas encore de notes").font(MMFont.system(15, .semibold))
-                }
-                Rectangle().fill(MMColor.hairline).frame(height: 1)
-                NavigationLink { AppReviewsView(name: item.name, reviews: reviews) } label: {
-                    HStack {
-                        Label("Avis écrits", systemImage: "text.bubble.fill").font(MMFont.system(14, .medium))
-                        Spacer()
-                        Text("\(reviews.count)").font(MMFont.system(13)).foregroundStyle(MMColor.ink3)
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(MMColor.ink3)
-                    }
-                    .foregroundStyle(MMColor.ink)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var ratingsByCountry: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            MMLabel(text: String(localized: "Notes par pays"), trailing: "\(ratings.count)").padding(.horizontal, 4).padding(.top, 6)
-            MMCard(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(ratings.prefix(15).enumerated()), id: \.element.cc) { i, r in
-                        if i > 0 { Rectangle().fill(MMColor.hairline).frame(height: 1).padding(.leading, 52) }
-                        HStack(spacing: 12) {
-                            Text(flagEmoji(r.cc)).font(.system(size: 20)).frame(width: 26)
-                            Text(GlobeData.name(r.cc)).font(MMFont.system(14, .medium)).lineLimit(1)
-                            Spacer()
-                            Stars(value: r.average)
-                            Text(r.average.formatted(.number.precision(.fractionLength(1)))).font(MMFont.number(14, .medium))
-                            Text(r.count.formatted()).font(MMFont.number(12, .regular)).foregroundStyle(MMColor.ink3).frame(minWidth: 34, alignment: .trailing)
-                        }
-                        .padding(.horizontal, 16).padding(.vertical, 11)
-                    }
-                }
-            }
-        }
-    }
-
-    private func load() async {
-        // Premier passage sur une app : le scan du serveur prend quelques dizaines de secondes.
-        for attempt in 0..<4 {
-            guard let sheet = try? await store.client.appSheet(appId: item.app.appId) else { return }
-            withAnimation(.easeOut(duration: 0.3)) {
-                ranks = sheet.ranks
-                ratings = sheet.ratings
-                reviews = sheet.reviews
-            }
-            guard sheet.scanning || (attempt > 0 && ranks.isEmpty) else { return }
-            try? await Task.sleep(for: .seconds(20))
-            if Task.isCancelled { return }
-        }
-    }
-}
-
-private struct TrailingIconLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) { configuration.title; configuration.icon }
-    }
-}
-
-// MARK: - Avis
-
-private struct AppReviewsView: View {
-    let name: String
-    let reviews: [AppReview]
-    @State private var stars: Int?
-
-    private var shown: [AppReview] { stars.map { s in reviews.filter { $0.rating == s } } ?? reviews }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Avis écrits").font(MMFont.system(28, .bold)).tracking(-0.6)
-                Text(name).font(MMFont.system(13)).foregroundStyle(MMColor.ink3)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        chip(String(localized: "Tous"), nil)
-                        ForEach([5, 4, 3, 2, 1], id: \.self) { chip("\($0) ★", $0) }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .mmRail()
-                if shown.isEmpty {
-                    MMCard { Text("Aucun avis pour l'instant.").font(MMFont.system(14)).foregroundStyle(MMColor.ink2) }
-                }
-                ForEach(shown) { card($0) }
-            }
-            .padding(.horizontal, 16).padding(.bottom, 110)
-        }
-        .scrollIndicators(.hidden)
-        .navigationBarTitleDisplayMode(.inline)
-        .mmPage()
-    }
-
-    private func chip(_ title: String, _ value: Int?) -> some View {
-        Button { withAnimation(.snappy) { stars = value } } label: {
-            Text(title).font(MMFont.system(13, .medium))
-                .foregroundStyle(stars == value ? Color.black : MMColor.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(stars == value ? Color.white : MMColor.fg(0.08), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func card(_ r: AppReview) -> some View {
-        MMCard(padding: 16, radius: 22) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Stars(value: Double(r.rating))
-                    Text(flagEmoji(r.country)).font(.system(size: 13))
-                    Spacer()
-                    Text(Date(timeIntervalSince1970: r.at / 1000).formatted(.dateTime.day().month(.abbreviated).year()))
-                        .font(MMFont.system(12)).foregroundStyle(MMColor.ink3)
-                }
-                if !r.title.isEmpty { Text(r.title).font(MMFont.system(15, .semibold)) }
-                Text(r.content).font(MMFont.system(14)).foregroundStyle(MMColor.ink2).fixedSize(horizontal: false, vertical: true)
-                if !r.author.isEmpty { Text(r.author).font(MMFont.system(12)).foregroundStyle(MMColor.ink3) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

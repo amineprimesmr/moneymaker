@@ -471,11 +471,11 @@ async function reviewCard(app, r, node) {
   openModal(`<h2>Avis à partager</h2><img src="${url}" alt="" style="width:100%;border-radius:12px"><div class="row" style="margin-top:12px"><a class="btnlink primary" download="avis-${esc(r.id)}.png" href="${url}">Télécharger le PNG</a><button>Fermer</button></div>`);
 }
 
-const ALERT = { NEW_COUNTRY: "🌍 Nouveau pays", TOP_100: "📈 Retour dans le top 100", TOP_10: "🏆 Top 10", TOP_1: "🥇 Numéro 1", JUMP: "🚀 Forte hausse", DROP: "📉 Forte baisse", LEFT_CHART: "Sortie du classement" };
+const ALERT = { NEW_COUNTRY: "🌍 Nouveau pays", TOP_100: "📈 Retour dans le top 100", TOP_10: "🏆 Top 10", TOP_1: "🥇 Numéro 1", JUMP: "🚀 Forte hausse", DROP: "📉 Forte baisse", LEFT_CHART: "Sortie du classement", NEW_RATING: "⭐️ Nouvelle note", NEW_REVIEW: "💬 Nouvel avis" };
 const alertRow = a => `<tr><td>${ALERT[a.type] ?? esc(a.type)}</td><td>${a.appIcon ? `<img src="${esc(a.appIcon)}" class="appicon xs" alt=""> ` : ""}<bdi>${esc(a.appName ?? a.appId)}</bdi>${a.own === false ? ' <span class="pill">concurrent</span>' : ""}${a.projectName ? ` <span class="muted">· <bdi>${esc(a.projectName)}</bdi></span>` : ""}</td>
-  <td>${flag(a.cc)} ${esc(countryName(a.cc))}</td><td>${CHART[a.chart] ?? ""}${a.scope === "genre" ? " · catégorie" : ""}</td><td><b>${a.rank ? "#" + a.rank : "—"}</b>${a.prevRank ? ` <span class="muted">(avant #${a.prevRank})</span>` : ""}</td><td>${date(a.at)}</td></tr>`;
+  <td>${flag(a.cc)} ${esc(countryName(a.cc))}</td><td>${a.platform === "mac" ? "Mac · " : ""}${CHART[a.chart] ?? ""}${a.scope === "genre" ? " · catégorie" : ""}</td><td><b>${a.chart === "ratings" ? (a.stars ? "★".repeat(Math.round(a.stars)) : "+" + a.count) : a.rank ? "#" + a.rank : "—"}</b>${a.prevRank ? ` <span class="muted">(avant #${a.prevRank})</span>` : ""}</td><td>${date(a.at)}</td></tr>`;
 async function tabAlerts(el) {
-  const { alerts } = await api(`/v1/projects/${state.projectId}/alerts?limit=200`);
+  const { alerts } = await api(`/v1/projects/${state.projectId}/alerts?limit=200&all=1`);
   el.innerHTML = `<div class="card">${alerts.length ? `<table><thead><tr><th>Alerte</th><th>App</th><th>Pays</th><th>Classement</th><th>Rang</th><th>Date</th></tr></thead><tbody>${alerts.map(alertRow).join("")}</tbody></table>`
     : `<div class="empty">Aucune alerte pour l'instant. Tu seras prévenu ici (et sur Slack/Discord/webhooks si connectés) quand une app entre dans un nouveau pays, le top 10, le top 1 ou bouge fortement.</div>`}</div>`;
 }

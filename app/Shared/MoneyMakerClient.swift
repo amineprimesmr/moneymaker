@@ -187,13 +187,15 @@ struct RankingAlert: Codable, Identifiable, Hashable {
 
     var title: String {
         ["NEW_COUNTRY": String(localized: "Nouveau pays"), "TOP_100": String(localized: "Retour dans le top 100"), "TOP_10": String(localized: "Top 10"), "TOP_1": String(localized: "Numéro 1"),
-         "JUMP": String(localized: "Forte hausse"), "DROP": String(localized: "Forte baisse"), "LEFT_CHART": String(localized: "Sortie du classement")][type] ?? type
+         "JUMP": String(localized: "Forte hausse"), "DROP": String(localized: "Forte baisse"), "LEFT_CHART": String(localized: "Sortie du classement"), "NEW_RATING": String(localized: "Nouvelle note"), "NEW_REVIEW": String(localized: "Nouvel avis")][type] ?? type
     }
     var symbol: String {
         switch type {
         case "TOP_1": return "crown.fill"
         case "TOP_10": return "trophy.fill"
         case "NEW_COUNTRY": return "globe.europe.africa.fill"
+        case "NEW_RATING": return "star.fill"
+        case "NEW_REVIEW": return "text.bubble.fill"
         case "JUMP": return "arrow.up.right"
         case "DROP": return "arrow.down.right"
         default: return "chart.line.uptrend.xyaxis"
@@ -219,8 +221,11 @@ struct TrackedAppSummary: Codable, Identifiable, Hashable {
     var id: String { appId }
 }
 
-struct AppSheet: Decodable {
+struct AppSheet: Codable {
+    struct Info: Codable { let rating: Double?; let ratingCount: Int?; let rankedAt: Double?; let ratingsAt: Double? }
     let scanning: Bool
+    var live: Bool? = nil
+    var app: Info? = nil
     let ranks: [AppRank]
     let ratings: [AppRating]
     let reviews: [AppReview]
@@ -230,6 +235,8 @@ struct AppRank: Codable, Hashable {
     struct Point: Codable, Hashable { let t: Double; let r: Int? }
     let cc: String
     let chart: String
+    /// « mac » pour les classements Mac ; absent pour l'iPhone.
+    var platform: String? = nil
     let scope: String
     let rank: Int?
     let prevRank: Int?
@@ -237,6 +244,8 @@ struct AppRank: Codable, Hashable {
     let bestAt: Double?
     let firstRankedAt: Double?
     let history: [Point]?
+    /// Meilleure place de chaque jour, sur 31 jours.
+    var daily: [Point]? = nil
 }
 
 struct AppRating: Codable, Hashable {
@@ -375,11 +384,11 @@ struct MoneyMakerClient {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    func get<T: Decodable>(_ path: String) async throws -> T {
+    func get<T: Decodable>(_ path: String, timeout: TimeInterval = 20) async throws -> T {
         guard let token, !token.isEmpty else { throw APIError(message: String(localized: "Ajoute ton jeton personnel (mm_pat_…).")) }
         var req = URLRequest(url: URL(string: "\(MM.baseURL.absoluteString)/\(path)")!)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        req.timeoutInterval = 20
+        req.timeoutInterval = timeout
         let (data, res) = try await URLSession.shared.data(for: req)
         guard let http = res as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw APIError.server(data, status: (res as? HTTPURLResponse)?.statusCode ?? 0)
@@ -449,8 +458,16 @@ struct MoneyMakerClient {
         return r.apps
     }
 
-    func appSheet(appId: String) async throws -> AppSheet {
-        try await get("appstore/\(appId)/sheet")
+    /// `live` : le serveur relit classements, notes et avis chez Apple avant de répondre (quelques secondes).
+    func appSheet(appId: String, live: Bool = false) async throws -> AppSheet {
+        try await get("appstore/\(appId)/sheet" + (live ? "?live=1" : ""), timeout: live ? 50 : 20)
+    }
+
+    /// Retire une app du suivi App Store d'un business (ses ventes restent).
+    func untrackApp(projectId: String, appId: String) async throws {
+        struct R: Decodable {}
+        let kept = try await trackedApps(projectId: projectId).filter { $0.appId != appId }
+        let _: R = try await send("PUT", "projects/\(projectId)/appstore", body: ["apps": kept.map { ["appId": $0.appId, "own": $0.own ?? true] as [String: Any] }])
     }
 
     static var cachedAlerts: [RankingAlert] {

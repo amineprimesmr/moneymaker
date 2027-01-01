@@ -36,7 +36,7 @@ import { audit, listAudit, listMembers, createInvite, deleteInvite, peekInvite, 
 import { projectChart, projectEvolution } from "./chartsLoader";
 import { chartToCsv, CHART_NAMES } from "./charts";
 import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, activeExperiments, aggregateResults, PAYWALL_EVENT_TYPES, Context } from "./growth";
-import { searchApps, syncTrackers, translateReview, lookupApp, TrackedApp } from "./appstore";
+import { searchApps, syncTrackers, translateReview, lookupApp, refreshLive, TrackedApp } from "./appstore";
 import { sanitizeAudiences, sanitizeFilters, audienceCsv, customerStatus } from "./audiences";
 import { sanitizeAdmobConfig, sanitizeAdEvent, recordAdEvent, handleSsv } from "./ads";
 import { projectBenchmarks } from "./benchmarks";
@@ -1363,7 +1363,7 @@ route("GET", "/v1/projects/:pid/appstore", async (req, _res, [pid]) => {
   const apps = await Promise.all(tracked.map(async t => {
     const [app, ranks] = await Promise.all([db.doc(`apps/${t.appId}`).get(), db.collection(`apps/${t.appId}/ranks`).where("rank", "!=", null).get()]);
     const live = ranks.docs.map(d => d.data());
-    const top = live.sort((a, b) => a.rank - b.rank).slice(0, 8).map(r => ({ cc: r.cc, chart: r.chart, scope: r.scope, rank: r.rank, prevRank: r.prevRank }));
+    const top = live.sort((a, b) => a.rank - b.rank).slice(0, 8).map(r => ({ cc: r.cc, chart: r.chart, scope: r.scope, rank: r.rank, prevRank: r.prevRank, ...(r.platform ? { platform: r.platform } : {}) }));
     return { ...t, ...app.data(), trackers: undefined, liveRankings: live.length, topRankings: top };
   }));
   return { apps };
@@ -1384,6 +1384,7 @@ route("GET", "/v1/appstore/:appId/sheet", async (req, _res, [appId]) => {
   const app = await ref.get();
   const last = Math.max(app.get("rankedAt") ?? 0, app.get("scanRequestedAt") ?? 0);
   const who = caller.kind === "user" ? caller.uid : caller.kind === "secret" ? `key:${caller.projectId}` : null;
+  const live = req.query.live === "1" && who !== null && who !== DEMO_UID && app.exists && await refreshLive(appId).catch(() => false);
   const scanning = Date.now() - last > 86400000 && who !== null && who !== DEMO_UID && mayScan(who);
   if (scanning) {
     const meta = app.get("genreId") ? {} : (await lookupApp(appId, "fr").catch(() => null) ?? await lookupApp(appId, "us").catch(() => null) ?? {});
@@ -1395,8 +1396,10 @@ route("GET", "/v1/appstore/:appId/sheet", async (req, _res, [appId]) => {
     db.collection(`apps/${appId}/ratings`).where("count", ">", 0).get(),
     db.collection(`apps/${appId}/reviews`).orderBy("at", "desc").limit(50).get(),
   ]);
+  const fiche = (live ? await ref.get() : app).data() ?? {};
   return {
-    scanning,
+    scanning, live,
+    app: { rating: fiche.rating ?? null, ratingCount: fiche.ratingCount ?? 0, rankedAt: fiche.rankedAt ?? null, ratingsAt: fiche.ratingsAt ?? null, genreName: fiche.genreName ?? null },
     ranks: ranks.docs.map(d => d.data()),
     ratings: ratings.docs.map(d => d.data()).sort((a, b) => b.count - a.count),
     reviews: reviews.docs.map(d => d.data()),
@@ -1433,10 +1436,12 @@ route("POST", "/v1/projects/:pid/appstore/:appId/reviews/:rid/translate", async 
   return translateReview(appId, cleanId(rid), String(req.body?.target ?? req.query.target ?? "fr"));
 });
 
+/** Notes et avis : les versions de l'app déjà publiées ne savent pas les afficher, il faut les demander (`?all=1`). */
+const knownAlert = (req: any) => (a: any) => req.query.all === "1" || a.chart !== "ratings";
 route("GET", "/v1/projects/:pid/alerts", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
   const snap = await db.collection(`projects/${project.id}/alerts`).orderBy("at", "desc").limit(Math.min(300, (Number(req.query.limit ?? 100) || 100))).get();
-  return { alerts: snap.docs.map(d => ({ id: d.id, ...d.data() })) };
+  return { alerts: snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(knownAlert(req)) };
 });
 
 route("GET", "/v1/alerts", async req => {
@@ -1444,7 +1449,7 @@ route("GET", "/v1/alerts", async req => {
   const projects = await db.collection("projects").where("members", "array-contains", uid).get();
   const all = (await Promise.all(projects.docs.map(async p =>
     (await db.collection(`projects/${p.id}/alerts`).orderBy("at", "desc").limit(50).get()).docs.map(d => { const e = d.data(); return { id: d.id, projectId: p.id, projectName: p.get("name"), ...e, productId: readableProductId(e.productId) }; }),
-  ))).flat().sort((a: any, b: any) => b.at - a.at).slice(0, 100);
+  ))).flat().filter(knownAlert(req)).sort((a: any, b: any) => b.at - a.at).slice(0, 100);
   return { alerts: all };
 });
 

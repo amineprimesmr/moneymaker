@@ -56,8 +56,23 @@ struct GlobeSpot: Identifiable, Hashable {
 
 // MARK: - Vue
 
+/// Apparence de la planète : celle des ventes, ou la version bleu-gris de la fiche d'une app.
+struct GlobeStyle {
+    var land = GlobePalette.land
+    /// Multiplie l'opacité des terres.
+    var strength = 1.0
+    var atmosphere = true
+    /// Vitesse de rotation (rad/s).
+    var cruise = -0.09
+    var startSpin = -0.35
+    static let sales = GlobeStyle()
+    /// Asie et Océanie de face, rotation presque immobile, sans halo violet.
+    static let app = GlobeStyle(land: Color(red: 0.56, green: 0.74, blue: 0.80), strength: 1.15, atmosphere: false, cruise: -0.006, startSpin: 2.69)
+}
+
 struct GlobeView: View {
     var spots: [GlobeSpot]
+    var style = GlobeStyle.sales
     var interactive = true
     var highlight: String? = nil
     var onSelect: ((String?) -> Void)? = nil
@@ -82,7 +97,7 @@ struct GlobeView: View {
                 draw(&ctx, size: size, now: tl.date)
             }
         }
-        .background { if !PerfProbe.isOff("atmo") { GlobeAtmosphere() } }
+        .background { if style.atmosphere, !PerfProbe.isOff("atmo") { GlobeAtmosphere() } }
         .contentShape(Circle())
         .modifier(GlobeDragModifier(enabled: interactive, legacy: drag, changed: panChanged, ended: panEnded))
         .simultaneousGesture(interactive ? SpatialTapGesture().onEnded { tap($0.location) } : nil)
@@ -94,11 +109,12 @@ struct GlobeView: View {
 
     /// Avance la rotation — appelé depuis le dessin, sans toucher à l'état SwiftUI.
     private func advance(to now: Date) {
+        if !motion.placed { motion.placed = true; motion.spin = style.startSpin }
         let dt = min(0.05, now.timeIntervalSince(motion.lastTick))
         motion.lastTick = now
         guard !dragging else { return }
         // Rotation automatique douce + inertie qui retombe vers elle.
-        let cruise = reduceMotion ? 0 : -0.09   // d'ouest en est, comme la Terre
+        let cruise = reduceMotion ? 0 : style.cruise   // d'ouest en est, comme la Terre
         motion.velocity += (cruise - motion.velocity) * min(1, dt * 1.6)
         motion.spin += motion.velocity * dt
         // Crans pendant l'inertie, qui s'estompent avec la vitesse (rien pendant la croisière).
@@ -164,7 +180,7 @@ struct GlobeView: View {
         advance(to: now)
         if tapSize != size { DispatchQueue.main.async { tapSize = size } }
         GlobeRender.draw(&ctx, size: size, now: now, spots: spots, heat: heat.values(for: spots),
-                         cam: GlobeCamera(spin: spin, tilt: tilt), highlight: highlight)
+                         cam: GlobeCamera(spin: spin, tilt: tilt), highlight: highlight, land: style.land, strength: style.strength)
     }
 }
 
@@ -195,7 +211,7 @@ enum GlobeRender {
     }
 
     static func draw(_ ctx: inout GraphicsContext, size: CGSize, now: Date, spots: [GlobeSpot], heat: [Double],
-                     cam: GlobeCamera, highlight: String?) {
+                     cam: GlobeCamera, highlight: String?, land landColor: Color = GlobePalette.land, strength: Double = 1) {
         let r = radius(size, cam)
         let c = CGPoint(x: size.width / 2, y: size.height / 2 + cam.offsetY)
 
@@ -239,7 +255,7 @@ enum GlobeRender {
         for (i, path) in buckets.enumerated() where !path.isEmpty {
             let depth = (Double(i) + 0.5) / Double(levels)
             let edge = min(1, depth / 0.22)            // 0 au bord → 1 dès 22 % de profondeur
-            ctx.fill(path, with: .color(GlobePalette.land.opacity((0.10 + 0.40 * depth) * edge * edge)))
+            ctx.fill(path, with: .color(landColor.opacity(min(1, (0.10 + 0.40 * depth) * strength) * edge * edge)))
         }
         for (i, path) in heated.enumerated() where !path.isEmpty {
             let w = (Double(i / 8) + 0.5) / Double(hot), depth = (Double(i % 8) + 0.5) / 8
@@ -696,6 +712,7 @@ struct HorizonGlow: View {
 /// État de rotation mutable hors du système de mise à jour de SwiftUI.
 final class GlobeMotion {
     var spin = -0.35          // rad — Europe/Afrique de face au départ
+    var placed = false
     var velocity = 0.0
     var lastTick = Date()
 }

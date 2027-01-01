@@ -2,6 +2,7 @@
 import { Project, Credentials } from "./store";
 import * as C from "./connectors";
 import { isKnownEnd, isRankingNews } from "./engine";
+import { feedbackText } from "./i18n";
 
 export interface IntegrationSecrets {
   slackWebhookUrl?: string;
@@ -38,6 +39,7 @@ const LABELS: Record<string, string> = {
   BILLING_RECOVERED: "✅ Paiement récupéré", REFUND: "↩️ Remboursement", PRODUCT_CHANGE: "🔀 Changement d'offre", NON_RENEWING_PURCHASE: "💰 Achat",
   REVOKED: "⛔ Révoqué", PAUSED: "⏸️ En pause", GRANT: "🎁 Accès offert", CUSTOMER_CENTER_FEEDBACK: "📝 Retour Customer Center", TEST: "🧪 Test",
   NEW_COUNTRY: "🌍 Nouveau pays", TOP_100: "📈 Entrée dans le top 100", TOP_10: "🏆 Top 10", TOP_1: "🥇 Numéro 1", JUMP: "🚀 Forte hausse", DROP: "📉 Forte baisse",
+  NEW_RATING: "⭐️ Nouvelle note", NEW_REVIEW: "💬 Nouvel avis",
 };
 const CHART_LABEL: Record<string, string> = { free: "Gratuites", paid: "Payantes", grossing: "Revenus" };
 
@@ -47,6 +49,10 @@ const money = (micros: number, currency: string) =>
 /** Human one-liner used by Slack / Discord. Pure — unit-tested. */
 export function describe(project: Project, e: Record<string, any>): string {
   const label = LABELS[e.type] ?? e.type;
+  if (e.chart === "ratings") {
+    const t = feedbackText("fr", e as any, e.appName ?? e.appId);
+    return `${t.title} — ${t.body}`;
+  }
   if (e.cc && e.chart) {
     const where = `${e.cc} · ${CHART_LABEL[e.chart] ?? e.chart}${e.scope === "genre" ? " (catégorie)" : ""}`;
     const move = e.prevRank ? ` (avant #${e.prevRank})` : "";
