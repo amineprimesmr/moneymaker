@@ -413,4 +413,26 @@ export function aggregateResults(
   }));
 }
 
+/**
+ * À la connexion, l'inscription au test passe au compte mais la vente reste sous l'identifiant anonyme qui a payé :
+ * sans ce suivi, 57 acheteurs sur 67 disparaissaient du résultat (constaté le 2 janv. 2027).
+ * `mergedInto` renvoie, pour une liste d'identifiants, le compte dans lequel chacun a été fusionné (ou null).
+ */
+export async function followMergedBuyers<T extends { appUserId: string }>(
+  enrollments: { appUserId: string }[], transactions: T[], mergedInto: (ids: string[]) => Promise<(string | null)[]>,
+): Promise<T[]> {
+  const enrolled = new Set(enrollments.map(e => e.appUserId)), target = new Map<string, string>();
+  const origins = new Map([...new Set(transactions.map(t => t.appUserId))].filter(id => !enrolled.has(id)).map(id => [id, id]));
+  for (let hop = 0; hop < 5 && origins.size; hop++) {
+    const list = [...origins], next = await mergedInto(list.map(([, current]) => current));
+    list.forEach(([origin], i) => {
+      const to = next[i];
+      if (to && !enrolled.has(to)) { origins.set(origin, to); return; }
+      if (to) target.set(origin, to);
+      origins.delete(origin);
+    });
+  }
+  return transactions.map(t => target.has(t.appUserId) ? { ...t, appUserId: target.get(t.appUserId)! } : t);
+}
+
 export const PAYWALL_EVENT_TYPES = ["impression", "close", "purchase_start", "purchase", "cancel"];

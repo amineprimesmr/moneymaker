@@ -105,6 +105,17 @@ test("results attribution and stats", () => {
   assert.ok(b.probabilityToBeBest > a.probabilityToBeBest);
 });
 
+test("results follow buyers merged into an account", async () => {
+  const variants = [{ id: "a", offeringId: "default", weight: 1 }, { id: "b", offeringId: "b", weight: 1 }];
+  const enrollments = [{ appUserId: "u1", variant: "a", at: 100 }, { appUserId: "u2", variant: "b", at: 100 }];
+  const tx = ["$anon:1", "$anon:2", "$anon:lost", "$anon:loop"].map(appUserId => ({ appUserId, at: 150, kind: "purchase", amountMicrosProject: 10e6 }));
+  const merged = { "$anon:1": "u1", "$anon:2": "mid", mid: "u2", "$anon:loop": "$anon:loop" };
+  const followed = await g.followMergedBuyers(enrollments, tx, async ids => ids.map(id => merged[id] ?? null));
+  const [a, b] = g.aggregateResults(variants, enrollments, followed);
+  assert.deepEqual([a.conversions, a.revenueMicros, b.conversions, b.revenueMicros], [1, 10e6, 1, 10e6]);
+  assert.deepEqual(followed.slice(2).map(t => t.appUserId), ["$anon:lost", "$anon:loop"]);
+});
+
 test("probability to be best", () => {
   const eq = g.probabilityToBeBest([{ enrolled: 1000, conversions: 50 }, { enrolled: 1000, conversions: 50 }]);
   assert.ok(Math.abs(eq[0] - 0.5) < 0.01);

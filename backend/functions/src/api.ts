@@ -35,7 +35,7 @@ import { Role, roleOf, atLeast, defaultRequired } from "./roles";
 import { audit, listAudit, listMembers, createInvite, deleteInvite, peekInvite, acceptInvite, setMemberRole, removeMember } from "./team";
 import { projectChart, projectEvolution } from "./chartsLoader";
 import { chartToCsv, CHART_NAMES } from "./charts";
-import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, activeExperiments, aggregateResults, PAYWALL_EVENT_TYPES, Context } from "./growth";
+import { sanitizeOfferings, sanitizeTargeting, sanitizeExperiments, resolveOfferings, activeExperiments, aggregateResults, followMergedBuyers, PAYWALL_EVENT_TYPES, Context } from "./growth";
 import { searchApps, syncTrackers, translateReview, lookupApp, refreshLive, TrackedApp } from "./appstore";
 import { sanitizeAudiences, sanitizeFilters, audienceCsv, customerStatus } from "./audiences";
 import { sanitizeAdmobConfig, sanitizeAdEvent, recordAdEvent, handleSsv } from "./ads";
@@ -1831,7 +1831,15 @@ route("GET", "/v1/projects/:pid/experiments/:eid/results", async (req, _res, [pi
   const since = Math.min(exp.startedAt ?? Date.now(), ...enrollments.map(e => e.at));
   let txQuery = db.collection(`projects/${project.id}/transactions`).where("at", ">=", since);
   if (exp.stoppedAt) txQuery = txQuery.where("at", "<=", exp.stoppedAt);
-  const tx = enrollments.length ? (await txQuery.limit(100000).get()).docs.map(d => d.data() as any) : [];
+  const raw = enrollments.length ? (await txQuery.limit(100000).get()).docs.map(d => d.data() as any) : [];
+  const tx = await followMergedBuyers(enrollments, raw, async ids => {
+    const out: (string | null)[] = [];
+    for (let i = 0; i < ids.length; i += 300) {
+      const refs = ids.slice(i, i + 300).map(id => db.doc(`projects/${project.id}/customers/${id}`));
+      out.push(...(await db.getAll(...refs, { fieldMask: ["mergedInto"] })).map(s => s.get("mergedInto") ?? null));
+    }
+    return out;
+  });
   const impressions = Object.fromEntries(Object.entries<any>(stats.get("variants") ?? {}).map(([v, c]) => [v, c.impression ?? 0]));
   return { experiment: exp, currency: project.config.currency, variants: aggregateResults(exp.variants, enrollments, tx, impressions), paywallEvents: stats.get("variants") ?? {} };
 });
