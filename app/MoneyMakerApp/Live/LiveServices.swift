@@ -99,7 +99,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let client = MoneyMakerClient.stored
         async let t = try? client.today()
         async let f = try? client.feed(limit: 20)
-        _ = await (t, f)
+        async let o = try? client.overview(days: 28)  // MRR et abonnés changent aussi
+        _ = await (t, f, o)
         WidgetCenter.shared.reloadAllTimelines()
         await LiveEventBus.post()
         return .newData
@@ -144,7 +145,7 @@ final class PushManager: ObservableObject {
 
     func upload(apnsToken: String) async {
         let obj = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(MMShared.prefs))) ?? [:]
-        do { try await MoneyMakerClient.stored.registerDevice(["apnsToken": apnsToken, "prefs": obj, "currency": MoneyMakerClient.cachedOverview?.currency ?? "EUR"]) }
+        do { try await MoneyMakerClient.stored.registerDevice(["apnsToken": apnsToken, "prefs": obj]) }
         catch { lastError = error.localizedDescription }
     }
 

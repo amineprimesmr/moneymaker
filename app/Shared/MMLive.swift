@@ -46,10 +46,15 @@ struct Today: Codable, Hashable {
     /// Données d'aujourd'hui (un cache d'hier ne doit pas passer pour la journée en cours).
     var isForToday: Bool { Calendar.current.isDateInToday(Date(timeIntervalSince1970: dayStart / 1000)) }
 
+    /// Ce que le widget affiche à `date` : passé minuit, la journée repart de zéro sans attendre que le widget se recharge.
+    func shown(at date: Date) -> Today {
+        Calendar.current.isDate(date, inSameDayAs: Date(timeIntervalSince1970: dayStart / 1000)) ? self : .empty(currency: currency, at: date)
+    }
+
     /// Journée sans donnée : zéro honnête, jamais de faux chiffres hors des aperçus de la galerie.
-    static func empty(currency: String? = nil) -> Today {
+    static func empty(currency: String? = nil, at date: Date = Date()) -> Today {
         Today(currency: currency ?? MoneyMakerClient.displayCurrency ?? "EUR", tz: TimeZone.current.identifier,
-              dayStart: Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000, revenueMicros: 0, refundsMicros: 0,
+              dayStart: Calendar.current.startOfDay(for: date).timeIntervalSince1970 * 1000, revenueMicros: 0, refundsMicros: 0,
               sales: 0, renewals: 0, trials: 0, newSubscribers: 0, hourly: Array(repeating: 0, count: 24), last: nil, generatedAt: nil)
     }
 
@@ -236,16 +241,25 @@ enum MMShared {
     }
 
     static var cachedToday: Today? {
-        MM.read("today").flatMap { try? JSONDecoder().decode(Today.self, from: $0) }
+        MMCache.get("today")
     }
 
     static var cachedFeed: [FeedEvent] {
-        MM.read("feed").flatMap { try? JSONDecoder().decode([FeedEvent].self, from: $0) } ?? []
+        MMCache.get("feed") ?? []
     }
 
     /// Le jour en cache s'il date bien d'aujourd'hui, sinon une journée à zéro.
     static var todayOrEmpty: Today {
         cachedToday.flatMap { $0.isForToday ? $0 : nil } ?? .empty()
+    }
+
+    /// Le jour en cache s'il date bien d'aujourd'hui ; nil = on ne sait pas (un widget n'affiche alors aucun chiffre, pas un faux zéro).
+    static var todayIfCurrent: Today? { cachedToday.flatMap { $0.isForToday ? $0 : nil } }
+
+    /// Jeton de push des widgets : gardé pour que l'app le renvoie si le premier envoi a échoué (réseau coupé).
+    static var widgetPushToken: String? {
+        get { MM.read("widgetPushToken").flatMap { String(data: $0, encoding: .utf8) } }
+        set { MM.write("widgetPushToken", newValue.map { Data($0.utf8) }) }
     }
 
     /// Déconnexion ou sortie de la démo : plus rien de l'ancien compte dans le trousseau partagé
@@ -290,16 +304,17 @@ extension MoneyMakerClient {
     /// Revenus du jour dans le fuseau de l'appareil. Mis en cache pour les widgets.
     /// Revenus du jour (tous les business, ou un seul). Seule la vue « tous » alimente le cache des widgets.
     func today(projectIds: [String]? = nil) async throws -> Today {
-        let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC"
-        let t: Today = try await get("today?tz=\(tz)" + MoneyMakerClient.displayQuery + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
-        if projectIds == nil, ownsSharedCache, let data = try? JSONEncoder().encode(t) { MM.write("today", data) }
+        let q = MoneyMakerClient.displayQuery
+        let t: Today = try await get("today?" + MoneyMakerClient.tzQuery.dropFirst() + q + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
+        if projectIds == nil, ownsSharedCache { MMCache.put("today", t, query: q) }
         return t
     }
 
     func feed(limit: Int = 30, projectIds: [String]? = nil, sandbox: Bool = false) async throws -> [FeedEvent] {
         struct R: Decodable { let events: [FeedEvent] }
-        let r: R = try await get("feed?limit=\(limit)" + (sandbox ? "&sandbox=1" : "") + MoneyMakerClient.displayQuery + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
-        if projectIds == nil, ownsSharedCache, let data = try? JSONEncoder().encode(Array(r.events.prefix(20))) { MM.write("feed", data) }
+        let q = MoneyMakerClient.displayQuery
+        let r: R = try await get("feed?limit=\(limit)" + (sandbox ? "&sandbox=1" : "") + q + (projectIds.map { "&projectIds=\($0.joined(separator: ","))" } ?? ""))
+        if projectIds == nil, !sandbox, ownsSharedCache { MMCache.put("feed", Array(r.events.prefix(20)), query: q) }
         return r.events
     }
 
@@ -318,6 +333,8 @@ extension MoneyMakerClient {
         body["env"] = MMShared.apnsEnvironment
         body["lang"] = MMLang.code
         body["net"] = MoneyMakerClient.displayNet  // notifications : mêmes montants que dans l'app
+        if let c = MoneyMakerClient.displayCurrency { body["currency"] = c }
+        if body["widgetPushToken"] == nil, let t = MMShared.widgetPushToken { body["widgetPushToken"] = t }
         let _: Ack = try await send("PUT", "devices/\(MMShared.deviceId)", body: body)
     }
 

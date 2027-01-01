@@ -124,7 +124,7 @@ enum RCMetric: String, CaseIterable {
     func value(_ o: Overview, today t: Today?) -> String {
         switch self {
         case .trials: return o.activeTrials.formatted()
-        case .today: return (t?.shownMicros ?? 0).money(t?.currency ?? o.currency)
+        case .today: return t.map { $0.shownMicros.money($0.currency) } ?? "—"
         case .mrr: return o.mrrMicros.money(o.currency)
         case .revenue: return o.shownRevenueMicros.money(o.currency)
         case .newCustomers: return o.newCustomers.formatted()
@@ -139,7 +139,7 @@ enum RCMetric: String, CaseIterable {
         struct R: Decodable { let series: [P] }
         var total: [Double] = []
         for p in o.projects {
-            guard let r: R = try? await client.get("projects/\(p.projectId)/charts/\(name)?days=28" + MoneyMakerClient.displayQuery) else { continue }
+            guard let r: R = try? await client.get("projects/\(p.projectId)/charts/\(name)?days=28" + MoneyMakerClient.displayQuery + MoneyMakerClient.tzQuery) else { return nil } // un business manquant : pas de total faux
             let v = r.series.map { $0.value ?? 0 }
             if total.isEmpty { total = v } else { for i in 0..<min(total.count, v.count) { total[i] += v[i] } }
         }
@@ -147,18 +147,18 @@ enum RCMetric: String, CaseIterable {
     }
 }
 
-/// Courbes des six données, chargées ensemble toutes les 15 minutes pour qu'un changement soit instantané.
+/// Courbes des six données, chargées ensemble à chaque rechargement pour qu'un changement soit instantané.
 enum RCSeriesCache {
     private static let d = UserDefaults.standard
-    private static var mode: String { MoneyMakerClient.displayNet ? ".net" : "" }
-    static var fetchedAt: Date { Date(timeIntervalSince1970: d.double(forKey: "widget.rc.fetchedAt\(mode)")) }
+    /// Une courbe par devise et par choix de frais.
+    private static var mode: String { MoneyMakerClient.displayQuery }
     static func series(_ m: RCMetric) -> [Double]? { m.chartName.flatMap { d.array(forKey: "widget.rc.s\(mode).\($0)") as? [Double] } }
     static func refresh(_ o: Overview, client: MoneyMakerClient) async {
+        let mode = mode
         await withTaskGroup(of: (String, [Double]?).self) { g in
             for m in RCMetric.allCases { if let n = m.chartName { g.addTask { (n, await m.series(o, client: client)) } } }
             for await (n, v) in g { if let v { d.set(v, forKey: "widget.rc.s\(mode).\(n)") } }
         }
-        d.set(Date.now.timeIntervalSince1970, forKey: "widget.rc.fetchedAt\(mode)")
     }
 }
 
@@ -173,7 +173,7 @@ struct SelectRCMetricIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         if let m = RCMetric(rawValue: metric) { RCMetric.current = m }
-        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "widget.rc.tapAt")
+        MMShared.widgetTapped()
         return .result()
     }
 }
@@ -185,24 +185,26 @@ struct RCOverviewEntry: TimelineEntry { let date: Date; let overview: Overview?;
 struct RCOverviewProvider: TimelineProvider {
     func placeholder(in context: Context) -> RCOverviewEntry { RCOverviewEntry(date: .now, overview: nil, signedIn: true) }
     func getSnapshot(in context: Context, completion: @escaping (RCOverviewEntry) -> Void) {
-        completion(RCOverviewEntry(date: .now, overview: context.isPreview ? .rcSample : MoneyMakerClient.cachedOverview, signedIn: context.isPreview || MoneyMakerClient.stored.token != nil))
+        completion(RCOverviewEntry(date: .now, overview: context.isPreview ? .rcSample : MoneyMakerClient.cachedOverview, signedIn: context.isPreview || MoneyMakerClient.stored.token != nil,
+                                   metric: context.family == .systemLarge && !context.isPreview ? RCMetric.current : .revenue, series: context.isPreview ? nil : RCSeriesCache.series(RCMetric.current),
+                                   today: context.isPreview ? .placeholder : MMShared.todayIfCurrent))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<RCOverviewEntry>) -> Void) {
         Task {
             let client = MoneyMakerClient.stored
             // Après une touche sur une case : tout vient du cache, rien n'attend le réseau.
             // Une vente (push) ou l'échéance recharge toujours les chiffres ; seule une touche récente s'en passe.
-            let tapped = Date.now.timeIntervalSince1970 - UserDefaults.standard.double(forKey: "widget.rc.tapAt") < 5
+            let tapped = MMShared.justTapped && MoneyMakerClient.cachedOverview != nil
             async let fetched = tapped ? nil : try? client.overview(days: 28)
             async let fetchedToday = tapped ? nil : try? client.today()
             let o = await fetched ?? MoneyMakerClient.cachedOverview
-            let today = await fetchedToday ?? MMShared.cachedToday.flatMap { $0.isForToday ? $0 : nil }
+            let today = await fetchedToday ?? MMShared.todayIfCurrent
             let metric = context.family == .systemLarge ? RCMetric.current : .revenue
             if !tapped, context.family == .systemLarge, let o { await RCSeriesCache.refresh(o, client: client) }
             let series = RCSeriesCache.series(metric)
-            let next = Date.now.addingTimeInterval(15 * 60)
+            let next = wNextRefresh()
             completion(Timeline(entries: wTimelineDates(until: next).map {
-                RCOverviewEntry(date: $0, overview: o, signedIn: client.token != nil, metric: metric, series: series, today: today)
+                RCOverviewEntry(date: $0, overview: o, signedIn: client.token != nil, metric: metric, series: series, today: today?.shown(at: $0))
             },
                                 policy: .after(next)))
         }
@@ -250,7 +252,7 @@ struct RCOverviewView: View {
                         .transition(.opacity)
                 }
             }
-        }
+        } else { WNoData() }
     }
 
     private func tile(_ m: RCMetric, _ o: Overview, selected: Bool = false) -> RCTile {
@@ -288,11 +290,11 @@ struct RCMRRView: View {
     var body: some View {
         if !entry.signedIn { SignedOutView() } else if let o = entry.overview {
             VStack(alignment: .leading, spacing: 0) {
-                WLine(values: dailySeries(o.revenueByDay, days: 28).cumulative, lineWidth: 1.8)
+                WLine(values: o.mrrSeries(days: 28) ?? dailySeries(o.revenueByDay, days: 28).values, lineWidth: 1.8)
                     .padding(.bottom, 8)
                 WValue(text: o.mrrMicros.money(o.currency), size: 36)
             }
-        }
+        } else { WNoData() }
     }
 }
 
@@ -331,7 +333,7 @@ struct RCTransactionsProvider: TimelineProvider {
             let client = MoneyMakerClient.stored
             let events = ((try? await client.feed(limit: 20)) ?? MMShared.cachedFeed).filter(\.isRevenue)
             let icons = await WIconCache.load(events.prefix(3).map(\.projectId), overview: MoneyMakerClient.cachedOverview)
-            let next = Date.now.addingTimeInterval(15 * 60)
+            let next = wNextRefresh()
             completion(Timeline(entries: wTimelineDates(until: next).map { RCTransactionsEntry(date: $0, events: events, signedIn: client.token != nil, icons: icons) },
                                 policy: .after(next)))
         }

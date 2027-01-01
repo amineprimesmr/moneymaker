@@ -39691,6 +39691,46 @@
           }
         }
       }
+    },
+    "Retirer les frais Apple et Stripe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deduct Apple and Stripe fees"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer les frais Apple et Stripe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar las comisiones de Apple y Stripe"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple- und Stripe-Gebühren abziehen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descontar as taxas da Apple e da Stripe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppleとStripeの手数料を差し引く"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

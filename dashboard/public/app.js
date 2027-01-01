@@ -4,8 +4,8 @@ import {
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, connectAuthEmulator,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { tabGrowth } from "./growth.js";
-import { ic, money as kitMoney, glowChart, hydrate, ringSvg, deltaBadge, halfOverHalf, projectIcon, storeBadges, eventBadge, tbadge, productLabel } from "./kit.js";
-import { initScreens, leave, renderTabbar, renderSide, closeMenu, toggleMenu, allProjects, ensureStore, invalidateStore, desktop, netOn, feesSeg, bindFees, renderHome, renderMetric, renderFeed, renderTx, renderCustomer, renderApps, renderAppDetail, renderBoard, renderPlanet } from "./screens.js";
+import { dayKey, ic, money as kitMoney, glowChart, hydrate, ringSvg, deltaBadge, halfOverHalf, projectIcon, storeBadges, eventBadge, tbadge, productLabel } from "./kit.js";
+import { initScreens, leave, renderTabbar, renderSide, closeMenu, toggleMenu, allProjects, ensureStore, invalidateStore, desktop, netOn, tzQ, feesSeg, bindFees, renderHome, renderMetric, renderFeed, renderTx, renderCustomer, renderApps, renderAppDetail, renderBoard, renderPlanet } from "./screens.js";
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -192,7 +192,7 @@ function lineChart(points, cur, color = "var(--accent)", fmt = null) {
 function barChart(byDay, days, cur) {
   const id = `c${++chartSeq}`;
   const out = [];
-  for (let i = days - 1; i >= 0; i--) { const k = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); out.push({ label: k, v: byDay[k] ?? 0 }); }
+  for (let i = days - 1; i >= 0; i--) { const k = dayKey(Date.now() - i * 864e5); out.push({ label: k, v: byDay[k] ?? 0 }); }
   const W = 600, H = 220, max = Math.max(1, ...out.map(p => p.v)), bw = W / out.length;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="revenus par jour">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00F19F"/><stop offset="1" stop-color="#2E8BFF" stop-opacity=".25"/></linearGradient></defs>
@@ -256,7 +256,7 @@ function bindExports() {
 }
 
 async function tabMetrics(el) {
-  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}${netOn() ? "&net=1" : ""}`);
+  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}&${tzQ()}${netOn() ? "&net=1" : ""}`);
   const c = m.currency, pv = m.previous ?? {};
   const mrrHistory = m.history.map(h => ({ label: h.date, v: h.mrrMicros }));
   const subsHistory = m.history.map(h => ({ label: h.date, v: (h.activeSubscriptions ?? 0) * 1e6 }));
@@ -321,7 +321,7 @@ async function worldMap(container, values, { color = "#00F19F", fmt = v => v, on
 }
 
 async function tabMap(el) {
-  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}${netOn() ? "&net=1" : ""}`);
+  const m = await api(`/v1/projects/${state.projectId}/metrics?days=${state.days}&${tzQ()}${netOn() ? "&net=1" : ""}`);
   const c = m.currency;
   const modes = { revenue: ["Revenu", m.revenueByCountry ?? {}, v => money(v, c)], subscribers: ["Abonnés actifs", m.activeByCountry ?? {}, v => `${v} abonnés`] };
   state.mapMode ??= "revenue";
@@ -1129,7 +1129,7 @@ async function tabCharts(el) {
   benchmarksSection($("#benchOut")).catch(e => $("#benchOut").innerHTML = `<div class="empty error">${esc(e.message)}</div>`);
   ltvSection($("#ltvOut")).catch(e => $("#ltvOut").innerHTML = `<div class="empty error">${esc(e.message)}</div>`);
   const read = () => Object.assign(c, { resolution: $("#chRes").value, store: $("#chStore").value, country: $("#chCountry").value.trim().toUpperCase(), product: $("#chProduct").value.trim() });
-  const qs = (extra = {}) => new URLSearchParams(Object.fromEntries(Object.entries({ net: netOn() ? 1 : "", days: c.days, resolution: c.resolution, store: c.store, country: c.country, product: c.product, ...extra }).filter(([, v]) => v !== "" && v != null))).toString();
+  const qs = (extra = {}) => new URLSearchParams(Object.fromEntries(Object.entries({ net: netOn() ? 1 : "", tz: decodeURIComponent(tzQ().slice(3)), days: c.days, resolution: c.resolution, store: c.store, country: c.country, product: c.product, ...extra }).filter(([, v]) => v !== "" && v != null))).toString();
   el.querySelectorAll("select, input").forEach(i => i.onchange = () => { read(); tabCharts(el); });
   $("#chCsv").onclick = async () => {
     const token = await auth.currentUser.getIdToken();

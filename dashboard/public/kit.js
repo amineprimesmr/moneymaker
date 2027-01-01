@@ -89,7 +89,8 @@ export const int = v => new Intl.NumberFormat(MM_LOCALE).format(Math.round(v ?? 
 export const flag = cc => cc && cc.length === 2 && cc !== "??" ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1f1a5 + c.charCodeAt(0))) : "🌐";
 
 // ── Séries (dailySeries, halfOverHalf) ───────────────────────────────────────────────────
-const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** Jour d'un instant, dans le fuseau des réglages (UTC si choisi), comme celui envoyé au serveur. */
+export const dayKey = t => { const d = new Date(t); try { if (localStorage.getItem("mmUTC")) return d.toISOString().slice(0, 10); } catch {} return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export function dailySeries(byDay, days) {
   const out = [];
   for (let i = days - 1; i >= 0; i--) { const t = Date.now() - i * 864e5, k = dayKey(t); out.push({ t, key: k, v: (byDay?.[k] ?? 0) / 1e6 }); }

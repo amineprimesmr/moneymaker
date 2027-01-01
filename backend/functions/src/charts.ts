@@ -1,5 +1,6 @@
 // Pure chart computation (RevenueCat "Charts" parity). No Firestore here: unit-tested against lib/.
 import { convertMicros, isPaidEveryMonth, mrrMovements } from "./engine";
+import { dayIndex, dayName, dayStart, wallTime } from "./days";
 
 const DAY = 86400000;
 
@@ -26,6 +27,8 @@ export interface ChartFilters { store?: string; country?: string; product?: stri
 export interface ChartOptions {
   start: number; end: number; resolution: Resolution; currency: string; now: number;
   filters?: ChartFilters; conversionDays?: number; retentionPeriods?: number;
+  /** Fuseau des jours ; absent = jours UTC. */
+  tz?: string;
 }
 export interface ChartPoint { date: string; value: number | null; [k: string]: number | string | null }
 export interface ChartResult { name: string; unit: Unit; resolution: Resolution; currency: string; series: ChartPoint[]; summary: Record<string, number | string | null>; note?: string }
@@ -57,8 +60,13 @@ function nextBucket(t: number, r: Resolution): number {
 }
 export interface Bucket { date: string; start: number; end: number }
 /** Buckets covering [start, end]; `end` of each bucket is exclusive. */
-export function buckets(start: number, end: number, r: Resolution): Bucket[] {
+export function buckets(start: number, end: number, r: Resolution, tz?: string): Bucket[] {
   const out: Bucket[] = [];
+  if (tz) {
+    const at = (wall: number) => dayStart(wall / DAY, tz);
+    for (let w = bucketStart(wallTime(start, tz), r); at(w) <= end && out.length < 2000; w = nextBucket(w, r)) out.push({ date: iso(w), start: at(w), end: at(nextBucket(w, r)) });
+    return out;
+  }
   for (let s = bucketStart(start, r); s <= end && out.length < 2000; s = nextBucket(s, r)) out.push({ date: iso(s), start: s, end: nextBucket(s, r) });
   return out;
 }
@@ -142,7 +150,7 @@ export function chartInCurrency<T extends { unit: string; currency: string; seri
 // ── Main ───────────────────────────────────────────────────────────────────
 export function computeChart(name: string, data: ChartData, o: ChartOptions): ChartResult {
   if (!(CHART_NAMES as readonly string[]).includes(name)) throw new Error("unknown_chart");
-  const bs = buckets(o.start, o.end, o.resolution);
+  const bs = buckets(o.start, o.end, o.resolution, o.tz);
   const d = clean(data, o.filters);
   const cur = o.currency;
   const res = (unit: Unit, series: ChartPoint[], summary: Record<string, number | string | null>, note?: string): ChartResult =>
@@ -154,7 +162,7 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
   if (!hasFilters(o.filters)) for (const s of data.daily ?? []) snap.set(s.date, s);
   // L'instantané est pris à 00 h 05 UTC : celui daté du lendemain est l'état à la fin de la journée.
   // Aujourd'hui n'en a pas encore : il est recalculé en direct depuis les achats.
-  const snapFor = (b: Bucket) => snap.get(iso(pointAt(b, o.now) + DAY));
+  const snapFor = (b: Bucket) => b.end > o.now ? undefined : snap.get(dayName(dayIndex(b.end - 1, o.tz) + 1));
 
   const subs = d.purchases.filter(p => isSub(p));
   const activeCount = (t: number) => subs.reduce((n, p) => n + (paidActiveAt(p, t) ? 1 : 0), 0);
@@ -403,7 +411,7 @@ export function computeChart(name: string, data: ChartData, o: ChartOptions): Ch
 /** Évolution jour par jour des chiffres affichés dans les pages de l'app, calculée sur un seul chargement de données. */
 export function evolutionSeries(data: ChartData, o: Omit<ChartOptions, "resolution">) {
   const opt: ChartOptions = { ...o, resolution: "day" };
-  const bs = buckets(o.start, o.end, "day");
+  const bs = buckets(o.start, o.end, "day", o.tz);
   const d = clean(data, o.filters);
   const of = (name: ChartName, field = "value") => computeChart(name, data, opt).series.map(p => (typeof p[field] === "number" ? p[field] as number : 0));
   const perDay = (pick: (e: ChartEvent) => boolean) => {

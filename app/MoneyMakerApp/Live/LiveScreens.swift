@@ -1505,6 +1505,7 @@ struct LiveSettingsView: View {
     @Environment(\.requestReview) private var requestReview
     @ObservedObject private var push = PushManager.shared
     @AppStorage(AppPrefs.currencyKey) private var currency = ""
+    @AppStorage(AppPrefs.netKey) private var net = false
     @AppStorage(AppPrefs.utcKey) private var utc = false
     @AppStorage(AppPrefs.openAsKey) private var openAs = "transaction"
     @AppStorage(AppPrefs.perBusinessKey) private var perBusiness = true
@@ -1590,6 +1591,8 @@ struct LiveSettingsView: View {
 
                 SettingsSectionTitle(title: String(localized: "Finances"))
                 SettingsCard {
+                    SettingsToggleRow(icon: "percent", title: String(localized: "Retirer les frais Apple et Stripe"), isOn: $net)
+                    SettingsRowDivider()
                     NavigationLink {
                         ScrollView { FeesPage().padding(16) }
                             .background(MMColor.bg.ignoresSafeArea())
@@ -1599,6 +1602,8 @@ struct LiveSettingsView: View {
                         SettingsRow(icon: "building.columns.fill", title: String(localized: "Frais et virements"))
                     }.settingsRowButton()
                 }
+                SettingsFootnote(text: net ? String(localized: "Toute l'app affiche ce qui te revient, une fois retiré ce que gardent Apple et Stripe.")
+                                          : String(localized: "Toute l'app affiche ce que tes clients ont payé."))
 
                 SettingsSectionTitle(title: String(localized: "Assistance"))
                 SettingsCard {
@@ -1644,7 +1649,8 @@ struct LiveSettingsView: View {
                 Text("La langue sera appliquée au prochain lancement de l'app.")
             }
             .task { await push.refreshAuthorization() }
-            .onChange(of: currency) { _, _ in Task { await store.reformat() } }
+            .onChange(of: currency) { _, _ in store.currencyChanged() }
+            .onChange(of: net) { _, _ in store.feesChanged() }
             .mmSettingFeedback(currency)
             .mmSettingFeedback(utc)
             .mmSettingFeedback(openAs)

@@ -121,6 +121,11 @@ export function parseAnalyticsDownloads(tsv: string, appAppleId?: string | numbe
   return days;
 }
 
+/** `next` remplace-t-il `prev` pour un même jour ? Le plus récent des rapports Apple ; à date égale, le plus complet. Pure, testée. */
+export function newerReport(prev: { units: number; processed: string } | undefined, next: { units: number; processed: string }): boolean {
+  return !prev || next.processed > prev.processed || (next.processed === prev.processed && next.units > prev.units);
+}
+
 /** Lit les instances quotidiennes pas encore traitées et remplit projects/{pid}/downloads. */
 export async function syncAnalyticsDownloads(project: Project): Promise<{ synced: number; pending?: boolean; skipped?: string }> {
   const appId = project.config.apple?.appAppleId;
@@ -130,7 +135,8 @@ export async function syncAnalyticsDownloads(project: Project): Promise<{ synced
   const requests = await ensureAnalyticsRequests(creds, appId);
   const doneCol = db.collection(`projects/${project.id}/downloadsInstances`);
   const done = new Set((await doneCol.select().get()).docs.map(d => d.id));
-  const merged: Record<string, { units: number; byCountry: Record<string, number> }> = {};
+  const merged: Record<string, { units: number; byCountry: Record<string, number>; processed: string }> = {};
+  const read: { id: string; processingDate: string | null }[] = [];
   let instancesRead = 0, reportsFound = 0;
   for (const rid of requests) {
     const reports = await ascGet(creds, `/analyticsReportRequests/${rid}/reports?filter[name]=App%20Downloads%20Standard&limit=10`).catch(() => ({ data: [] }));
@@ -143,11 +149,12 @@ export async function syncAnalyticsDownloads(project: Project): Promise<{ synced
           if (done.has(inst.id)) continue;
           const segs = await ascGet(creds, `/analyticsReportInstances/${inst.id}/segments?limit=50`);
           const inInstance: Record<string, { units: number; byCountry: Record<string, number> }> = {};
+          let complete = true;
           for (const seg of segs.data ?? []) {
             const url = seg.attributes?.url;
             if (!url) continue;
-            const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
-            if (!res.ok) continue;
+            const res = await fetch(url, { signal: AbortSignal.timeout(60000) }).catch(() => null);
+            if (!res?.ok) { complete = false; break; }
             const buf = Buffer.from(await res.arrayBuffer());
             const text = (buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf) : buf).toString("utf8");
             for (const [date, v] of Object.entries(parseAnalyticsDownloads(text, appId))) {
@@ -156,24 +163,31 @@ export async function syncAnalyticsDownloads(project: Project): Promise<{ synced
               for (const [cc, n] of Object.entries(v.byCountry)) m.byCountry[cc] = (m.byCountry[cc] ?? 0) + n;
             }
           }
-          for (const [date, v] of Object.entries(inInstance)) if (!merged[date] || v.units > merged[date].units) merged[date] = v;
-          await doneCol.doc(inst.id).set({ at: Date.now(), processingDate: inst.attributes?.processingDate ?? null });
-          done.add(inst.id); instancesRead++;
+          instancesRead++;
+          // Un morceau manque : le jour serait sous-compté. L'instance n'est pas marquée lue, elle sera relue au prochain passage.
+          if (!complete) { console.error("downloads", project.id, "segment illisible", inst.id); continue; }
+          const processed = String(inst.attributes?.processingDate ?? "");
+          for (const [date, v] of Object.entries(inInstance)) if (newerReport(merged[date], { ...v, processed })) merged[date] = { ...v, processed };
+          read.push({ id: inst.id, processingDate: inst.attributes?.processingDate ?? null });
+          done.add(inst.id);
         }
         next = page.links?.next ?? null;
       }
     }
   }
-  // Une journée peut figurer dans plusieurs instances (historique + quotidien) : on additionne dans l'instance,
-  // puis on garde la valeur la plus haute par jour (jamais un double comptage entre rapports).
+  // Une journée figure dans plusieurs instances (Apple la republie le lendemain, parfois corrigée) : on additionne dans
+  // l'instance, puis le rapport le plus récent l'emporte (jamais un double comptage entre rapports).
   const col = db.collection(`projects/${project.id}/downloads`);
   let synced = 0;
   for (const [date, v] of Object.entries(merged)) {
     const prev = (await col.doc(date).get()).data();
-    if (prev?.source === "sales" || (prev && prev.units >= v.units)) continue; // le rapport de ventes (numéro de fournisseur) prime
-    await col.doc(date).set({ date, units: v.units, byCountry: v.byCountry, source: "analytics", syncedAt: Date.now() });
+    if (prev?.source === "sales") continue; // le rapport de ventes (numéro de fournisseur) prime
+    if (prev && !newerReport({ units: prev.units, processed: prev.processed ?? "" }, v)) continue;
+    await col.doc(date).set({ date, units: v.units, byCountry: v.byCountry, source: "analytics", processed: v.processed, syncedAt: Date.now() });
     synced++;
   }
+  // Marquées lues seulement une fois les jours enregistrés : une panne en cours de route ne perd plus rien.
+  for (const r of read) await doneCol.doc(r.id).set({ at: Date.now(), processingDate: r.processingDate });
   return { synced, ...(reportsFound ? {} : { pending: true }) };
 }
 

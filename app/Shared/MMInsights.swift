@@ -18,15 +18,19 @@ import WidgetKit
 
 struct MMHistory: Codable, Hashable {
     let currency: String
-    /// Revenu net par jour `yyyy-MM-dd` (UTC), micros.
+    /// Revenu net par jour `yyyy-MM-dd` (ventes − remboursements, comme « Aujourd'hui »), micros.
     let byDay: [String: Int]
+    /// Ventes par jour, sans les remboursements : une vente remboursée reste un jour avec vente (série).
+    var salesByDay: [String: Int]? = nil
     /// Revenu par pays (ISO alpha-2) sur la période de l'aperçu, micros.
     let byCountry: [String: Int]
     let fetchedAt: Double
 
     init(_ o: Overview) {
         currency = o.currency
-        byDay = o.revenueByDay
+        let sales = o.revenueByDay
+        salesByDay = sales
+        byDay = o.projects.reduce(into: sales) { acc, p in p.refundsByDay?.forEach { acc[$0.key, default: 0] -= $0.value } }
         byCountry = o.projects.reduce(into: [:]) { acc, p in p.revenueByCountry?.forEach { acc[$0.key.uppercased(), default: 0] += $0.value } }
         fetchedAt = Date().timeIntervalSince1970
     }
@@ -59,22 +63,24 @@ struct MMHistory: Codable, Hashable {
 
 extension MMShared {
     static var history: MMHistory? {
-        get { MM.read("history365").flatMap { try? JSONDecoder().decode(MMHistory.self, from: $0) } }
+        get { MMCache.get("history365") }
         set {
-            MM.write("history365", newValue.flatMap { try? JSONEncoder().encode($0) })
-            if let h = newValue { updateLiveExtras(history: h) }
+            guard let h = newValue else { MM.write("history365", nil); return }
+            MMCache.put("history365", h, query: MoneyMakerClient.displayQuery)
+            updateLiveExtras(history: h)
         }
     }
 }
 
 extension MoneyMakerClient {
     /// Historique 365 j mis en cache ; rechargé au plus toutes les `maxAge` secondes.
-    func history(maxAge: TimeInterval = 3 * 3600) async -> MMHistory? {
-        let cached = MMShared.history
-        if let c = cached, Date().timeIntervalSince1970 - c.fetchedAt < maxAge { return c }
+    /// Relu aussi au changement de jour : la dernière vente d'hier soir doit y être.
+    func history(maxAge: TimeInterval = 3600) async -> MMHistory? {
+        let cached = MMShared.history, query = MoneyMakerClient.displayQuery
+        if let c = cached, Date().timeIntervalSince1970 - c.fetchedAt < maxAge, Calendar.current.isDateInToday(Date(timeIntervalSince1970: c.fetchedAt)) { return c }
         guard let o = try? await overview(days: 365) else { return cached }
         let h = MMHistory(o)
-        if ownsSharedCache { MMShared.history = h }
+        if ownsSharedCache, query == MoneyMakerClient.displayQuery { MMShared.history = h }
         return h
     }
 }
@@ -106,7 +112,8 @@ struct MMStreak: Hashable {
 
     init(history h: MMHistory, today: Today?) {
         let keys = DayKeys.last(365)
-        var days = keys.map { (h.byDay[$0.0] ?? 0) > 0 }
+        let sales = h.salesByDay ?? h.byDay
+        var days = keys.map { (sales[$0.0] ?? 0) > 0 }
         if let t = today, t.transactions > 0 || t.shownMicros > 0 { days[days.count - 1] = true }
         todayDone = days.last ?? false
         // Série en cours : aujourd'hui compte s'il y a déjà une vente, sinon on part d'hier (pas encore cassée).
@@ -140,13 +147,14 @@ struct MMMonthProjection: Hashable {
     var vsLastMonth: Double? { lastMonthMicros > 0 ? Double(projectedMicros - lastMonthMicros) / Double(lastMonthMicros) : nil }
 
     init(history h: MMHistory, today: Today?, now: Date = .now) {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX")
+        let cal = DayKeys.calendar
+        func day(_ i: Int, from d: Date) -> String { DayKeys.key(cal.date(byAdding: .day, value: i, to: d) ?? d, cal) }
         let start = cal.date(from: cal.dateComponents([.year, .month], from: now))!
         let dim = cal.range(of: .day, in: .month, for: now)?.count ?? 30
         let dayIndex = cal.component(.day, from: now) // 1…dim
-        var daily: [Int] = (0..<dayIndex).map { h.byDay[f.string(from: start.addingTimeInterval(Double($0) * 86400))] ?? 0 }
-        if let t = today { daily[daily.count - 1] = max(daily[daily.count - 1], t.shownMicros) }
+        var daily: [Int] = (0..<dayIndex).map { h.byDay[day($0, from: start)] ?? 0 }
+        // Le chiffre du jour vient du direct, y compris quand un remboursement l'a fait baisser.
+        if let t = today { daily[daily.count - 1] = t.shownMicros }
         let soFar = daily.reduce(0, +)
         // Rythme : moyenne du mois pondérée avec les 7 derniers jours complets (60 % récents).
         let complete = Array(daily.dropLast())
@@ -167,7 +175,7 @@ struct MMMonthProjection: Hashable {
         // Mois précédent complet.
         let prevStart = cal.date(byAdding: .month, value: -1, to: start)!
         let prevDim = cal.range(of: .day, in: .month, for: prevStart)?.count ?? 30
-        lastMonthMicros = (0..<prevDim).reduce(0) { $0 + (h.byDay[f.string(from: prevStart.addingTimeInterval(Double($1) * 86400))] ?? 0) }
+        lastMonthMicros = (0..<prevDim).reduce(0) { $0 + (h.byDay[day($1, from: prevStart)] ?? 0) }
     }
 }
 
@@ -220,6 +228,13 @@ extension MMShared {
 // MARK: - Business affiché par les widgets (bouton « suivant »)
 
 extension MMShared {
+    /// Une touche sur un widget (business suivant, autre courbe) : la réponse vient du cache, sans attendre le réseau.
+    static func widgetTapped() { MM.write("widgetTap", Data(String(Date().timeIntervalSince1970).utf8)) }
+    static var justTapped: Bool {
+        let t = MM.read("widgetTap").flatMap { String(data: $0, encoding: .utf8) }.flatMap(Double.init) ?? 0
+        return Date().timeIntervalSince1970 - t < 3
+    }
+
     /// Identifiant du business affiché ; nil = tous.
     static var widgetProjectId: String? {
         get { MM.read("widgetProject").flatMap { String(data: $0, encoding: .utf8) } }
@@ -252,6 +267,7 @@ struct CycleProjectIntent: AppIntent {
         let order: [String?] = [nil] + ids
         let i = order.firstIndex(where: { $0 == MMShared.widgetProjectId }) ?? 0
         MMShared.widgetProjectId = order[(i + 1) % order.count]
+        MMShared.widgetTapped()
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

@@ -13,12 +13,15 @@ struct MRRSlice: Hashable {
     let subscribers: Int
     let trials: Int
     let byDay: [String: Int]
+    /// Vraie courbe du MRR (28 j) ; nil si le serveur n'a pas encore d'historique.
+    let mrrCurve: [Double]?
     let projects: [ProjectSummary]
     /// Business seul affiché (nil = tous).
     var projectId: String? = nil
 
     init?(_ o: Overview?, projectId: String?) {
         guard let o else { return nil }
+        mrrCurve = o.focused(on: projectId).mrrSeries(days: 28)
         if let id = projectId, id != "*", let p = o.projects.first(where: { $0.projectId == id }) {
             name = p.name; currency = p.currency; mrrMicros = p.mrrMicros; revenueMicros = p.shownRevenueMicros
             subscribers = p.activeSubscriptions; trials = p.activeTrials; byDay = p.revenueByDay; projects = []; self.projectId = p.projectId
@@ -57,15 +60,17 @@ struct Provider: AppIntentTimelineProvider {
 
     func timeline(for configuration: MRRWidgetIntent, in context: Context) async -> Timeline<Entry> {
         let client = MoneyMakerClient.stored
-        let fresh = try? await client.overview(days: 28)
         let p = mrrProject(configuration)
-        let o = fresh ?? MoneyMakerClient.cachedOverview
+        // Après une touche (« business suivant ») : réponse immédiate, depuis le cache.
+        let tapped = MMShared.justTapped ? MoneyMakerClient.cachedOverview : nil
+        var o = tapped
+        if o == nil { o = (try? await client.overview(days: 28)) ?? MoneyMakerClient.cachedOverview }
         let slice = MRRSlice(o, projectId: p.id)
         var ids: [String?] = []
         if context.family == .systemMedium || context.family == .systemLarge { ids.append(slice?.projectId) }
         if context.family == .systemLarge { ids += (slice?.projects ?? []).prefix(4).map(\.projectId) }
         let icons = await WIconCache.load(ids, overview: o)
-        let next = Date.now.addingTimeInterval(15 * 60)
+        let next = wNextRefresh()
         let entries = wTimelineDates(until: next).map {
             Entry(date: $0, slice: slice, goal: configuration.goal ?? MMShared.mrrGoal, signedIn: client.token != nil, cyclable: p.cyclable, icons: icons)
         }
@@ -102,12 +107,12 @@ struct WidgetBody: View {
                     Text("MRR").font(.system(size: 10, weight: .semibold)).tracking(1.2).widgetAccentable()
                     Text(mrr).font(.system(size: 19, weight: .medium)).minimumScaleFactor(0.6).lineLimit(1)
                     if let progress { ProgressView(value: min(1, progress)).widgetAccentable() }
-                    else { WLine(values: pts.values, lineWidth: 1.4, area: false, endDot: false).frame(height: 12) }
+                    else { WLine(values: o.mrrCurve ?? pts.values, lineWidth: 1.4, area: false, endDot: false).frame(height: 12) }
                 }
             case .systemSmall:
                 VStack(alignment: .leading, spacing: 0) {
                     WValue(text: mrr, size: 32)
-                    WLine(values: pts.cumulative, lineWidth: 1.8).padding(.vertical, 6)
+                    WLine(values: o.mrrCurve ?? pts.values, lineWidth: 1.8).padding(.vertical, 6)
                     if let progress, let g = goalMicros {
                         WProgress(value: progress)
                         Text("\(Int(progress * 100)) % de \(g.money(o.currency, compact: true))")
@@ -134,10 +139,10 @@ struct WidgetBody: View {
                     HStack(alignment: .bottom, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             WValue(text: mrr, size: 32)
-                            WDelta(value: halfOverHalf(pts))
+                            if let c = o.mrrCurve, let a = c.first, let b = c.last, a > 0 { WDelta(value: (b - a) / a) }
                         }
                         .fixedSize()
-                        WLine(values: pts.cumulative, lineWidth: 1.8)
+                        WLine(values: o.mrrCurve ?? pts.values, lineWidth: 1.8)
                     }
                     .padding(.top, 6)
                     .frame(maxHeight: family == .systemLarge ? 110 : .infinity)
@@ -180,7 +185,7 @@ struct WidgetBody: View {
                 }
             }
         } else {
-            Text("—").foregroundStyle(MMColor.ink3)
+            WNoData()
         }
     }
 }

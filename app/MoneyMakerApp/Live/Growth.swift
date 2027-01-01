@@ -34,7 +34,7 @@ struct ChartRow: Decodable, Hashable {
     }
     static let parser: DateFormatter = {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"; return f
+        f.timeZone = .current; f.dateFormat = "yyyy-MM-dd"; return f  // jours de l'iPhone, comme demandé au serveur
     }()
 }
 
@@ -133,7 +133,7 @@ extension MoneyMakerClient {
     }
 
     func chart(projectId: String, name: String, days: Int, resolution: String) async throws -> ChartData {
-        try await cached("projects/\(projectId)/charts/\(name)?days=\(days)&resolution=\(resolution)" + MoneyMakerClient.displayQuery)
+        try await cached("projects/\(projectId)/charts/\(name)?days=\(days)&resolution=\(resolution)" + MoneyMakerClient.displayQuery + MoneyMakerClient.tzQuery)
     }
 
     func ltvPrediction(projectId: String) async throws -> LTVPrediction {

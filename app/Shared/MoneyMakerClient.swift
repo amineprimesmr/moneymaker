@@ -17,12 +17,31 @@ enum MM {
     static func write(_ key: String, _ data: Data?) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "io.moneymaker",
                                 kSecAttrAccount as String: key, kSecAttrAccessGroup as String: accessGroup]
-        SecItemDelete(q as CFDictionary)
-        guard let data else { return }
+        guard let data else { SecItemDelete(q as CFDictionary); return }
+        // Remplacé en une fois : effacer puis recréer laissait un instant sans valeur, et un widget qui lisait
+        // à ce moment-là se croyait déconnecté ou affichait zéro.
+        let new: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        if SecItemUpdate(q as CFDictionary, new as CFDictionary) == errSecSuccess { return }
         var add = q
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+/// Chiffres gardés pour les widgets, avec la devise, le choix des frais et l'heure de lecture : une valeur lue dans une
+/// autre devise (ou avec les frais alors qu'on affiche sans) n'est jamais montrée.
+enum MMCache {
+    private struct Box<T: Codable>: Codable { let query: String; let at: Double; let value: T }
+
+    /// `query` : celle envoyée au serveur, pas celle du moment (le réglage a pu changer pendant la requête).
+    static func put<T: Codable>(_ key: String, _ value: T, query: String) {
+        guard query == MoneyMakerClient.displayQuery else { return }
+        MM.write(key, try? JSONEncoder().encode(Box(query: query, at: Date().timeIntervalSince1970, value: value)))
+    }
+    static func get<T: Codable>(_ key: String, as type: T.Type = T.self) -> T? {
+        guard let d = MM.read(key), let b = try? JSONDecoder().decode(Box<T>.self, from: d), b.query == MoneyMakerClient.displayQuery else { return nil }
+        return b.value
     }
 }
 
@@ -68,6 +87,8 @@ struct ProjectSummary: Codable, Identifiable, Hashable {
     var refundsMicros: Int? = nil
     /// Remboursements par jour, à côté de `revenueByDay` (qui ne contient plus que les ventes).
     var refundsByDay: [String: Int]? = nil
+    /// MRR à la fin de chaque jour (aujourd'hui = en direct) ; absent d'un ancien serveur.
+    var mrrByDay: [String: Int]? = nil
     var id: String { projectId }
 
     /// Business avec une app mobile : seuls ceux-là ont des téléchargements.
@@ -385,6 +406,8 @@ struct MoneyMakerClient {
         if v != (MM.read("net") != nil) { MM.write("net", v ? Data("1".utf8) : nil) }
         return v
     }
+    /// Fuseau de l'iPhone : le serveur range ventes et téléchargements dans tes jours à toi.
+    static var tzQuery: String { "&tz=" + (TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC") }
     /// Devise et frais demandés au serveur, à ajouter à toute adresse qui renvoie des montants.
     static var displayQuery: String { (displayCurrency.map { "&currency=\($0)" } ?? "") + (displayNet ? "&net=1" : "") }
     /// « Auto » = devise de l'iPhone (€ en France), jamais celle d'un business pris au hasard.
@@ -397,10 +420,10 @@ struct MoneyMakerClient {
         // Devise d'affichage choisie dans les Réglages (sinon celle du compte).
         let cur = MoneyMakerClient.displayQuery
         let start = since.map { "&since=\(Int($0.timeIntervalSince1970 * 1000))" } ?? ""
-        let o: Overview = try await get("overview?days=\(days)\(cur)\(start)")
+        let o: Overview = try await get("overview?days=\(days)\(cur)\(MoneyMakerClient.tzQuery)\(start)")
         // Le cache des widgets reste sur 28 jours glissants.
-        if days == 28, since == nil, ownsSharedCache, let data = try? JSONEncoder().encode(o) {
-            MM.write("overview", data)
+        if days == 28, since == nil, ownsSharedCache {
+            MMCache.put("overview", o, query: cur)
             // Un widget charge aussi cet aperçu : s'il relançait les widgets, ils se relanceraient sans fin.
             if !Bundle.main.bundlePath.hasSuffix(".appex") { WidgetCenter.shared.reloadAllTimelines() }
         }
@@ -435,7 +458,7 @@ struct MoneyMakerClient {
     }
 
     static var cachedOverview: Overview? {
-        MM.read("overview").flatMap { try? JSONDecoder().decode(Overview.self, from: $0) }
+        MMCache.get("overview")
     }
 }
 

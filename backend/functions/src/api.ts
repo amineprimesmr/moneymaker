@@ -40,7 +40,9 @@ import { searchApps, syncTrackers, translateReview, lookupApp, TrackedApp } from
 import { sanitizeAudiences, sanitizeFilters, audienceCsv, customerStatus } from "./audiences";
 import { sanitizeAdmobConfig, sanitizeAdEvent, recordAdEvent, handleSsv } from "./ads";
 import { projectBenchmarks } from "./benchmarks";
-import { widgetCached } from "./widgetCache";
+import { widgetCached, WIDGET_TTL_MS } from "./widgetCache";
+import { changedAt } from "./freshness";
+import { parseTz } from "./days";
 import { sanitizeVirtualCurrencies, readWallet, moveWallet, parseAmount, parseIdempotencyKey } from "./wallet";
 import { projectLtv, audienceById, audienceCustomers, loadCustomerRows } from "./segmentsLoader";
 import { isMcpPath, handleMcp } from "./mcp/server";
@@ -96,6 +98,9 @@ const projectNet = (req: Request, project: Project) => {
   const actor = requestCtx.getStore()?.actor;
   return netSettings(req.query as Record<string, unknown>, !actor || actor.startsWith("key:") ? project.ownerUid : actor);
 };
+
+/** Personne à l'origine de l'appel ; undefined pour une clé de business. */
+const actorUid = () => { const a = requestCtx.getStore()?.actor; return a && !a.startsWith("key:") ? a : undefined; };
 
 /** Resolves a project the caller may access. Role enforcement: `required` if given, otherwise
  *  viewer for GET and developer for writes. Secret keys act as admin; owner-only actions need a user. */
@@ -632,11 +637,12 @@ route("GET", "/v1/overview", async req => {
   const sinceAt = Number(req.query.since) || undefined;
   let days = Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30)));
   if (sinceAt && sinceAt < Date.now() && Date.now() - sinceAt <= 31 * 86400000) days = Math.max(1, Math.ceil((Date.now() - sinceAt) / 86400000));
+  const tz = parseTz(req.query.tz); // jours du téléphone ; absent (anciennes versions) : jours UTC
   const net = await netSettings(req.query, uid); // ?net=1 : montants sans les frais des stores et de Stripe
   const snap = await db.collection("projects").where("members", "array-contains", uid).get();
   const projects = await Promise.all(snap.docs.map(async d => {
     const pr = await getProject(d.id);
-    const m = await projectMetrics(pr, days, sinceAt, net);
+    const m = await projectMetrics(pr, days, sinceAt, net, tz);
     // Logo hébergé par MoneyMaker (icons.ts) : toujours un PNG 256 px lisible par l'app, versionné.
     const v = d.get("iconVersion") as number | null | undefined;
     return { ...m, iconUrl: v ? `${PUBLIC_BASE}/v1/icons/${d.id}?v=${v}` : null, stores: Object.keys((d.get("connections") as Record<string, unknown> | undefined) ?? {}) };
@@ -666,7 +672,7 @@ route("GET", "/v1/overview", async req => {
     hasWeb: projects.some(p => p.kind === "web" || p.kind === "hybrid"),
     hasTrials: projects.some(p => p.hasTrials),
     // Montants de chaque business convertis dans la devise d'affichage : l'app peut les additionner sans mélanger € et $.
-    projects: projects.map(({ history, revenueByDay, refundsByDay, downloadsByDay, ...p }) => { const cv = (m: number) => convertMicros(m, p.currency, currency);
+    projects: projects.map(({ history, mrrByDay, revenueByDay, refundsByDay, downloadsByDay, ...p }) => { const cv = (m: number) => convertMicros(m, p.currency, currency);
       const cvMap = (o?: Record<string, number> | null) => o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, cv(v)])) : o;
       return {
       projectId: p.projectId, name: p.name, currency, sourceCurrency: p.currency, mrrMicros: cv(p.mrrMicros), netRevenueMicros: cv(p.netRevenueMicros),
@@ -675,11 +681,11 @@ route("GET", "/v1/overview", async req => {
       adRevenueMicros: p.adRevenueMicros == null ? p.adRevenueMicros : cv(p.adRevenueMicros), revenueInclAdsMicros: p.revenueInclAdsMicros == null ? p.revenueInclAdsMicros : cv(p.revenueInclAdsMicros),
       churnRate: p.churnRate, billingIssues: p.billingIssues, payingCustomers: p.payingCustomers, newPayingCustomers: p.newPayingCustomers, downloads: p.downloads,
       kind: p.kind, downloadsSource: p.downloadsSource, installs: p.installs, installsByPlatform: p.installsByPlatform,
-      hasTrials: p.hasTrials, revenueByCountry: cvMap(p.revenueByCountry), iconUrl: p.iconUrl, stores: p.stores, downloadsByDay, revenueByDay: cvMap(revenueByDay), refundsByDay: cvMap(refundsByDay),
+      hasTrials: p.hasTrials, revenueByCountry: cvMap(p.revenueByCountry), iconUrl: p.iconUrl, stores: p.stores, downloadsByDay, revenueByDay: cvMap(revenueByDay), refundsByDay: cvMap(refundsByDay), mrrByDay: cvMap(mrrByDay),
     }; }),
     generatedAt: Date.now(),
   };
-  });
+  }, WIDGET_TTL_MS, Date.now(), () => changedAt(uid));
 });
 
 // ── Project management (secret key or member) ──────────────────────────────
@@ -803,7 +809,7 @@ route("POST", "/v1/projects/:pid/keys", async (req, _res, [pid]) => {
 
 route("GET", "/v1/projects/:pid/metrics", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
-  return projectMetrics(project, Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30))), undefined, await projectNet(req, project));
+  return projectMetrics(project, Math.min(365, Math.max(1, (Number(req.query.days ?? 30) || 30))), undefined, await projectNet(req, project), parseTz(req.query.tz));
 });
 
 route("GET", "/v1/projects/:pid/customers", async (req, _res, [pid]) => {
@@ -1707,7 +1713,7 @@ route("GET", "/v1/today", async req => {
   return widgetCached(req.headers["user-agent"], `today|${uid}|${req.originalUrl}`, async () => {
     const t = await todayFor(uid, tz, cur, projectIdsParam(req), await netSettings(req.query, uid));
     return { ...t, liveActivity: liveActivityState(t), generatedAt: Date.now() };
-  }, 60 * 1000);
+  }, 60 * 1000, Date.now(), () => changedAt(uid));
 });
 
 route("GET", "/v1/feed", async req => {
@@ -1952,7 +1958,7 @@ route("GET", "/v1/charts", async () => ({ charts: CHART_NAMES }));
 route("GET", "/v1/projects/:pid/evolution", async (req, _res, [pid]) => {
   const project = await projectFor(await authenticate(req), pid);
   const net = await projectNet(req, project);
-  return widgetCached(req.headers["user-agent"], `evolution|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectEvolution(project, req.query as Record<string, unknown>, net));
+  return widgetCached(req.headers["user-agent"], `evolution|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectEvolution(project, req.query as Record<string, unknown>, net), WIDGET_TTL_MS, Date.now(), () => changedAt(actorUid()));
 });
 
 route("GET", "/v1/projects/:pid/charts/:name", async (req, res, [pid, name]) => {
@@ -1960,7 +1966,7 @@ route("GET", "/v1/projects/:pid/charts/:name", async (req, res, [pid, name]) => 
   const net = await projectNet(req, project);
   const csvOut = /\.csv$/.test(name) || req.query.format === "csv";
   if (!csvOut) {
-    const chart = await widgetCached(req.headers["user-agent"], `chart|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectChart(project, name, req.query as Record<string, unknown>, net));
+    const chart = await widgetCached(req.headers["user-agent"], `chart|${project.id}|${net ? JSON.stringify(net) : ""}|${req.originalUrl}`, () => projectChart(project, name, req.query as Record<string, unknown>, net), WIDGET_TTL_MS, Date.now(), () => changedAt(actorUid()));
     return chart.note ? { ...chart, note: errorMessage(chart.note, req.get("accept-language")) } : chart;
   }
   const chart = await projectChart(project, name.replace(/\.csv$/, ""), req.query as Record<string, unknown>, net);

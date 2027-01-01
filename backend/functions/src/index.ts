@@ -22,6 +22,7 @@ import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 
 import { importRevenueCat } from "./revenuecat";
 import { FieldValue } from "firebase-admin/firestore";
+import { markChanged } from "./freshness";
 import { scanRankings, scanRatings, scanReviews, countriesForRun, PRIORITY_COUNTRIES } from "./appstore";
 
 setGlobalOptions({ region: "europe-west1", maxInstances: 20 });
@@ -42,6 +43,8 @@ export const deliverEvent = onDocumentCreated({ document: "projects/{pid}/events
   const project = await getProject(event.params.pid);
   // iOS push first: it is what the founder feels instantly. Isolated so it never blocks webhooks.
   if (!data.pushed) {
+    // Avant de réveiller les widgets : leurs réponses gardées en mémoire datent d'avant cette vente.
+    await markChanged(project.members).catch(() => undefined);
     const push = await pushEvent(project, { id: event.params.eid, ...data }).catch(e => ({ error: (e as Error).message }));
     await event.data!.ref.update({ pushed: push });
   }

@@ -54,3 +54,12 @@ test("an error is not kept", async () => {
   await new Promise(setImmediate);
   assert.equal(await widgetCached(WIDGET, "k", async () => "ok", WIDGET_TTL_MS, 1000), "ok");
 });
+
+test("a sale makes an older answer invalid at once, later widgets share the new one", async () => {
+  clearWidgetCache();
+  const f = counter(), sale = async () => 1500;
+  await widgetCached(WIDGET, "k", f, WIDGET_TTL_MS, 1000, sale);
+  const r = await Promise.all([1, 2, 3].map(() => widgetCached(WIDGET, "k", f, WIDGET_TTL_MS, 2000, sale)));
+  assert.deepEqual(r, [2, 2, 2]);
+  assert.equal(f.calls, 2);
+});

@@ -368,7 +368,6 @@ struct OverviewView: View {
                             .mmAppear(1)
                     } else if let o = store.scoped {
                         let scope = store.viewIds
-                        FeesToggle().mmAppear(1)
                         // Grille de tuiles reprise de la page Effort de V2 ; toucher ouvre le détail.
                         Group { if !PerfProbe.isOff("tiles") { HomeTiles(o: o, today: store.today).mmDataSwap(scope) } }
                             .task(id: scope) { await EvolutionStore.shared.load(Array(scope), client: store.client) }

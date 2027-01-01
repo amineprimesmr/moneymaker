@@ -54,12 +54,9 @@ struct AppConversionSection: View {
     private var long: ProjectSummary? { history.overview?.projects.first { $0.projectId == pid } }
     private var currency: String { long?.currency ?? project.currency }
 
-    /// Jours UTC de la période, du plus ancien à aujourd'hui (même découpage que le serveur).
+    /// Jours de la période, du plus ancien à aujourd'hui (même découpage que le serveur).
     private func dayKeys(_ n: Int) -> [String] {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"
-        return (0..<n).reversed().map { f.string(from: Date().addingTimeInterval(-86_400 * Double($0))) }
+        DayKeys.last(n).map(\.0)
     }
 
     var body: some View {

@@ -99,8 +99,29 @@ struct WBizIcon: View {
 
 /// Entrées d'une timeline : maintenant, puis chaque début de minute jusqu'au prochain rechargement,
 /// pour que les anciennetés (« 2h14 ») restent exactes. Les données ne changent pas, seule la date.
+/// iOS recharge parfois bien après l'heure demandée : quelques entrées de plus suivent, et toujours une à minuit,
+/// pour que les ventes d'hier ne s'affichent jamais comme celles d'aujourd'hui.
 func wTimelineDates(until next: Date, now: Date = .now) -> [Date] {
     var d = [now], t = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60 + 60)
     while t < next && d.count < 31 { d.append(t); t.addTimeInterval(60) }
-    return d
+    for i in 1...6 { d.append(next.addingTimeInterval(Double(i) * 15 * 60)) }
+    d.append(wMidnight(now))
+    return Array(Set(d)).sorted()
+}
+
+private func wMidnight(_ now: Date) -> Date {
+    let cal = Calendar.current
+    return cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
+}
+
+/// Prochain rechargement demandé à iOS. Les ventes arrivent par push : 30 min suffisent entre deux, et économisent le
+/// quota quotidien d'iOS (à 15 min il était épuisé dans la journée, et les widgets se figeaient).
+func wNextRefresh(_ now: Date = .now) -> Date { min(wMidnight(now), now.addingTimeInterval(30 * 60)) }
+
+/// Aucune donnée fiable à montrer (premier lancement hors ligne) : le dire, plutôt qu'un faux zéro.
+struct WNoData: View {
+    var body: some View {
+        Text("Données indisponibles").font(MMFont.system(13)).foregroundStyle(MMColor.ink3)
+            .multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }

@@ -83,7 +83,7 @@ final class FinanceModel: ObservableObject {
     }
 }
 
-// MARK: - Le choix, visible sur l'Accueil et dans la page Frais
+// MARK: - Le choix, dans la page Frais (aussi dans les Réglages)
 
 struct FeesToggle: View {
     @EnvironmentObject var store: Store

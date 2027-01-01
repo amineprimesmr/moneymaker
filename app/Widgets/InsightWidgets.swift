@@ -2,7 +2,7 @@
 //  InsightWidgets.swift
 //  MoneyMaker — widgets « wow » : projection du mois, mini-planisphère des ventes,
 //  série de jours avec vente. Tous lisent l'historique 365 j mis en cache (MMHistory,
-//  rechargé au plus toutes les 3 h) : aucun calcul lourd dans les vues.
+//  rechargé au plus toutes les heures) : aucun calcul lourd dans les vues.
 //
 
 import WidgetKit
@@ -33,7 +33,7 @@ struct InsightProvider: TimelineProvider {
     }
     func getSnapshot(in context: Context, completion: @escaping (InsightEntry) -> Void) {
         if context.isPreview { completion(preview()); return }
-        completion(InsightEntry(date: .now, history: MMShared.history, today: MMShared.todayOrEmpty,
+        completion(InsightEntry(date: .now, history: MMShared.history, today: MMShared.todayIfCurrent,
                                 overview: MoneyMakerClient.cachedOverview, feed: MMShared.cachedFeed, signedIn: MoneyMakerClient.stored.token != nil))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<InsightEntry>) -> Void) {
@@ -41,14 +41,16 @@ struct InsightProvider: TimelineProvider {
             let client = MoneyMakerClient.stored
             async let h = client.history()
             async let t = try? client.today()
-            let (history, today) = await (h, t)
-            let entry = InsightEntry(date: .now, history: history, today: today ?? MMShared.todayOrEmpty,
-                                     overview: wantsMap ? MoneyMakerClient.cachedOverview : nil,
-                                     feed: wantsMap ? MMShared.cachedFeed : [], signedIn: client.token != nil)
-            let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400))
-            let next = min(midnight, .now.addingTimeInterval(30 * 60))
+            // Le planisphère relit aussi l'aperçu et les ventes : il affichait ceux du dernier passage d'un autre widget.
+            async let o = wantsMap ? try? client.overview(days: 28) : nil
+            async let f = wantsMap ? try? client.feed(limit: 20) : nil
+            let (history, today, overview, feed) = await (h, t, o, f)
+            let entry = InsightEntry(date: .now, history: history, today: today ?? MMShared.todayIfCurrent,
+                                     overview: wantsMap ? overview ?? MoneyMakerClient.cachedOverview : nil,
+                                     feed: wantsMap ? feed ?? MMShared.cachedFeed : [], signedIn: client.token != nil)
+            let next = wNextRefresh()
             completion(Timeline(entries: wTimelineDates(until: next).map { d in
-                InsightEntry(date: d, history: entry.history, today: entry.today, overview: entry.overview, feed: entry.feed, signedIn: entry.signedIn)
+                InsightEntry(date: d, history: entry.history, today: entry.today?.shown(at: d), overview: entry.overview, feed: entry.feed, signedIn: entry.signedIn)
             }, policy: .after(next)))
         }
     }

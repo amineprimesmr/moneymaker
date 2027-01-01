@@ -193,18 +193,19 @@ export async function touchCustomer(pid: string, appUserId: string, ctx: { insta
   if (first) await recordInstall(pid, ctx.platform ?? "other", first).catch(e => console.error("install", pid, e));
 }
 
-/** Installations depuis `since` (graphiques) ; jours UTC. */
+/** Installations depuis `since` (graphiques) ; jours UTC, avec le détail par heure pour les ranger dans un autre fuseau. */
 export async function installsFor(projectId: string, since: number) {
   const snap = await db.collection(`projects/${projectId}/installs`).where("date", ">=", new Date(since).toISOString().slice(0, 10)).get();
-  const byDay: Record<string, number> = {}, byPlatform: Record<string, number> = {};
+  const byDay: Record<string, number> = {}, byPlatform: Record<string, number> = {}, byHour: Record<string, Record<string, number>> = {};
   let total = 0;
   for (const d of snap.docs) {
     const x = d.data();
+    if (x.byHour) byHour[x.date] = x.byHour;
     const n = Math.max(0, (x.units ?? 0) - (x.byPlatform?.web ?? 0)); // visites web : pas des téléchargements
     byDay[x.date] = n; total += n;
     for (const [k, v] of Object.entries(x.byPlatform ?? {})) if (k !== "web") byPlatform[k] = (byPlatform[k] ?? 0) + (v as number);
   }
-  return { total, byDay, byPlatform };
+  return { total, byDay, byPlatform, byHour };
 }
 
 /** Installations depuis `since` à la milliseconde près (« aujourd'hui » dans le fuseau de l'utilisateur). */

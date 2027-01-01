@@ -44,6 +44,7 @@ struct SelectDashboardChartIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         if let c = WChart(rawValue: chart) { WChart.current = c }
+        MMShared.widgetTapped()
         return .result()
     }
 }
@@ -77,7 +78,7 @@ struct DashProvider: TimelineProvider {
             completion(DashEntry(date: .now, overview: .placeholderDashboard, last: FeedEvent.samples.first, today: .placeholder, chart: WChart.current, signedIn: true))
             return
         }
-        let today = MMShared.todayOrEmpty
+        let today = MMShared.widgetProjectId == nil ? MMShared.todayIfCurrent : nil
         completion(DashEntry(date: .now, overview: MoneyMakerClient.cachedOverview,
                              last: MMShared.cachedFeed.first(where: \.isRevenue),
                              today: today, chart: WChart.current, signedIn: MoneyMakerClient.stored.token != nil,
@@ -87,26 +88,32 @@ struct DashProvider: TimelineProvider {
         Task {
             let client = MoneyMakerClient.stored
             let chart = WChart.current
-            async let o = try? client.overview(days: 28)
-            async let f = try? client.feed(limit: 10)
-            // Le jour n'est chargé que pour le grand format quand il est affiché.
-            let wantsToday = context.family == .systemLarge && chart == .today
-            async let t: Today? = wantsToday ? (try? await client.today()) : nil
-            async let h = client.history()
-            let (overview, feed, today, history) = await (o, f, t, h)
             let pid = MMShared.widgetProjectId
+            let cached = MoneyMakerClient.cachedOverview
+            // Après une touche (autre courbe, business suivant) : réponse immédiate, depuis le cache.
+            let tapped = MMShared.justTapped && cached != nil
+            async let o = tapped ? nil : try? client.overview(days: 28)
+            async let f = tapped ? nil : try? client.feed(limit: 20)
+            async let h = tapped ? MMShared.history : client.history()
+            // Le jour affiché est celui du business suivi, pas celui de tous.
+            async let t: Today? = {
+                if let pid { return context.family == .systemLarge && chart == .today ? try? await client.today(projectIds: [pid]) : nil }
+                if tapped, let c = MMShared.todayIfCurrent { return c }
+                return (try? await client.today()) ?? MMShared.todayIfCurrent
+            }()
+            let (overview, feed, today, history) = await (o, f, t, h)
             // Le record se calcule sur tous les business (l'historique est global).
-            let record = pid == nil ? MMRecord(today: today ?? MMShared.todayOrEmpty, history: history) : nil
+            let record = pid == nil ? MMRecord(today: today, history: history) : nil
             let last = (feed ?? MMShared.cachedFeed).first { $0.isRevenue && (pid == nil || $0.projectId == pid) }
-            let ov = overview ?? MoneyMakerClient.cachedOverview
+            let ov = overview ?? cached
             // Logos : business suivi, dernière vente, puis (grand format) le classement par business.
             var ids: [String?] = context.family == .systemSmall ? [] : [pid, last?.projectId]
             if context.family == .systemLarge { ids += (ov?.projects ?? []).sorted { $0.shownRevenueMicros > $1.shownRevenueMicros }.prefix(4).map(\.projectId) }
             let icons = await WIconCache.load(ids, overview: ov)
-            let next = Date.now.addingTimeInterval(15 * 60)
+            let next = wNextRefresh()
             completion(Timeline(entries: wTimelineDates(until: next).map {
-                                    DashEntry(date: $0, overview: ov, last: last, today: today ?? MMShared.todayOrEmpty, chart: chart,
-                                              signedIn: client.token != nil, projectId: pid, record: record, icons: icons)
+                                    DashEntry(date: $0, overview: ov, last: last, today: today?.shown(at: $0), chart: chart,
+                                              signedIn: client.token != nil, projectId: pid, record: $0 < next ? record : nil, icons: icons)
                                 },
                                 policy: .after(next)))
         }
@@ -189,7 +196,7 @@ struct DashboardWidgetView: View {
                 large(o, pts: pts)
             }
         } else {
-            Text("—").foregroundStyle(MMColor.ink3)
+            WNoData()
         }
     }
 
@@ -266,7 +273,7 @@ struct DashboardWidgetView: View {
     }
 
     private func headline(_ c: WChart, _ o: Overview) -> String {
-        if c == .today, let t = entry.today { return t.shownMicros.money(t.currency, compact: true) }
+        if c == .today { return entry.today.map { $0.shownMicros.money($0.currency, compact: true) } ?? "—" }
         return o.shownRevenueMicros.money(o.currency, compact: true)
     }
 

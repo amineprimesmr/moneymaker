@@ -3,6 +3,7 @@ import { Project, db } from "./store";
 import { downloadsFor } from "./downloads";
 import { installsFor } from "./store";
 import { FinanceSettings, netPrice, netTx } from "./finance";
+import { dayIndex, dayName, dayStart, localDate, splitByLocalDay } from "./days";
 
 const DAY = 86400000;
 /** Téléchargements affichés : chiffres Apple quand ils existent (J+1 à J+2), complétés en direct par les installations
@@ -11,11 +12,9 @@ export function mergeDownloads(
   apple: { total: number; byDay: Record<string, number>; byCountry: Record<string, number>; available: boolean },
   installs: { total: number; byDay: Record<string, number> },
 ) {
-  const appleDays = Object.keys(apple.byDay).sort();
-  const lastApple = appleDays[appleDays.length - 1];
   const byDay: Record<string, number> = { ...apple.byDay };
   let live = false;
-  for (const [d, n] of Object.entries(installs.byDay)) if (!n) continue; else if (!lastApple || d > lastApple) { byDay[d] = n; live = true; }
+  for (const [d, n] of Object.entries(installs.byDay)) if (!n) continue; else if (!(d in apple.byDay)) { byDay[d] = n; live = true; } // pas encore publié, ou jour qu'Apple a sauté
   const total = Object.values(byDay).reduce((a, b) => a + b, 0);
   const available = apple.available || installs.total > 0;
   const source: "apple" | "live" | "mixed" | null = !available ? null : !apple.available ? "live" : live ? "mixed" : "apple";
@@ -44,7 +43,8 @@ interface Tx { appUserId: string; store: string; productId: string; kind: string
 interface Ev { type: string; appUserId: string; productId: string; store: string; priceMicros?: number; currency?: string; periodMonths?: number; isSandbox?: boolean; isTrial?: boolean; wasRenewing?: boolean | null; country?: string | null; at: number }
 
 /** Pure aggregation over one window of transactions/events — unit-tested. */
-export function summarizeWindow(txs: Tx[], events: Ev[], currency: string, campaignOf: Record<string, string> = {}) {
+export function summarizeWindow(txs: Tx[], events: Ev[], currency: string, campaignOf: Record<string, string> = {}, tz?: string) {
+  const dayKey = (t: number) => localDate(t, tz);
   let revenue = 0, refunds = 0, newRevenue = 0, renewalRevenue = 0;
   const payers = new Set<string>();
   const revenueByDay: Record<string, number> = {}, revenueByCountry: Record<string, number> = {};
@@ -99,9 +99,11 @@ export function summarizeWindow(txs: Tx[], events: Ev[], currency: string, campa
 
 /** `sinceAt` : début de période imposé (mois calendaire, depuis le 1er à minuit chez l'utilisateur).
  *  La période précédente est alors le mois d'avant, jusqu'au même jour. `net` : montants sans les frais des stores et de Stripe. */
-export async function projectMetrics(project: Project, days = 30, sinceAt?: number, net?: FinanceSettings) {
+export async function projectMetrics(project: Project, days = 30, sinceAt?: number, net?: FinanceSettings, tz?: string) {
   const now = Date.now();
   let since = now - days * DAY, prevSince = now - 2 * days * DAY;
+  // Avec un fuseau : `days` jours entiers chez la personne, aujourd'hui compris. Le total est la somme exacte des barres.
+  if (tz) { since = dayStart(dayIndex(now, tz) - (days - 1), tz); prevSince = since - (now - since); }
   if (sinceAt && sinceAt < now && now - sinceAt <= 31 * DAY) {
     since = sinceAt;
     days = Math.max(1, Math.ceil((now - since) / DAY));
@@ -122,11 +124,18 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
   const ads = await import("./ads").then(a => a.adRevenueSince(pid, since)).catch(() => ({ revenueMicros: 0, impressions: 0 }));
   const [appleDl, inst] = await Promise.all([
     downloadsFor(pid, since).catch(() => ({ total: 0, byDay: {}, byCountry: {}, available: false })),
-    installsFor(pid, since).catch(() => ({ total: 0, byDay: {}, byPlatform: {} })),
+    installsFor(pid, since).catch(() => ({ total: 0, byDay: {}, byPlatform: {}, byHour: {} })),
   ]);
-  const merged = mergeDownloads(appleDl, inst);
+  const mergedUtc = mergeDownloads(appleDl, inst);
+  const firstDay = localDate(since, tz);
+  const local = (byDay: Record<string, number>) => Object.fromEntries(Object.entries(splitByLocalDay(byDay, inst.byHour, tz)).filter(([d]) => d >= firstDay));
+  const total = (byDay: Record<string, number>) => Object.values(byDay).reduce((a, b) => a + b, 0);
+  const merged = tz ? { ...mergedUtc, byDay: local(mergedUtc.byDay) } : mergedUtc;
+  if (tz) { merged.total = total(merged.byDay); inst.byDay = local(inst.byDay); inst.total = total(inst.byDay); }
   const price = <T extends Record<string, any>>(p: T) => net ? netPrice(p, net) : p;
-  const purchases = [...purchasesSnap.docs, ...lifetime.docs].map(d => ({ ...price(d.data() as Purchase), appUserId: d.get("appUserId") as string }));
+  const purchaseDocs = [...purchasesSnap.docs, ...lifetime.docs];
+  const mrrShare = net ? netMrrShare(purchaseDocs.map(d => d.data() as Purchase), net, project.config.currency, now) : 1;
+  const purchases = purchaseDocs.map(d => ({ ...price(d.data() as Purchase), appUserId: d.get("appUserId") as string }));
   const current = computeMetrics(purchases, p => (p as any).appUserId, project.config.currency, now);
   const kind = projectKind([...(project.connections ?? []), ...purchases.filter(p => !p.isSandbox).map(p => p.store)], inst.byPlatform, (project.config as any).kind);
   // Un SaaS web n'a pas de téléchargements : on ne montre que ses clients payants.
@@ -145,8 +154,8 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
   const campaignOf: Record<string, string> = {};
   const attributed = await db.collection(`projects/${pid}/customers`).where("appleAds.attribution", "==", true).select("appleAds").get().catch(() => null);
   attributed?.docs.forEach(d => { const c = d.get("appleAds"); if (c?.campaignId) campaignOf[d.id] = `apple_ads:${c.campaignName ?? c.campaignId}`; });
-  const cur = summarizeWindow(txs.filter(t => t.at >= since), evs.filter(e => e.at >= since), project.config.currency, campaignOf);
-  const prev = summarizeWindow(txs.filter(t => t.at < since), evs.filter(e => e.at < since), project.config.currency, campaignOf);
+  const cur = summarizeWindow(txs.filter(t => t.at >= since), evs.filter(e => e.at >= since), project.config.currency, campaignOf, tz);
+  const prev = summarizeWindow(txs.filter(t => t.at < since), evs.filter(e => e.at < since), project.config.currency, campaignOf, tz);
 
   const started = cur.eventCounts.TRIAL_STARTED ?? 0, converted = cur.eventCounts.TRIAL_CONVERTED ?? 0;
   // Un essai gratuit qui se termine sans paiement n'est pas un abonné perdu : seules les expirations payantes comptent.
@@ -191,8 +200,30 @@ export async function projectMetrics(project: Project, days = 30, sinceAt?: numb
     /** Trials exist for this project (offer has a free trial or trials happened recently). */
     hasTrials: current.activeTrials > 0 || started > 0 || (prev.eventCounts.TRIAL_STARTED ?? 0) > 0,
     history: dailySnap.docs.map(d => d.data()).reverse(),
+    /** MRR à la fin de chaque jour ; aujourd'hui = en direct. */
+    mrrByDay: mrrByDay(dailySnap.docs.map(d => d.data() as any), current.mrrMicros, project.config.currency, mrrShare, now, tz),
     generatedAt: now,
   };
+}
+
+/** Part du MRR qui reste une fois les frais retirés (1 sans abonnement mensuel). Pure, testée. */
+export function netMrrShare(purchases: Purchase[], net: FinanceSettings, currency: string, now = Date.now()): number {
+  const mrr = (ps: Purchase[]) => computeMetrics(ps, p => (p as any).appUserId, currency, now).mrrMicros;
+  const gross = mrr(purchases);
+  return gross > 0 ? mrr(purchases.map(p => netPrice(p as any, net) as Purchase)) / gross : 1;
+}
+
+/** L'instantané daté du lendemain (pris à 00 h 05 UTC) donne le MRR de fin de journée. Pure, testée. */
+export function mrrByDay(snaps: { date: string; mrrMicros?: number; currency?: string }[], liveMicros: number, currency: string, share = 1, now = Date.now(), tz?: string): Record<string, number> {
+  const today = localDate(now, tz);
+  const out: Record<string, number> = {};
+  for (const s of snaps) {
+    if (typeof s.mrrMicros !== "number") continue;
+    const day = dayName(dayIndex(Date.parse(`${s.date}T00:00:00Z`)) - 1);
+    if (day < today) out[day] = Math.round(convertMicros(s.mrrMicros, s.currency ?? currency, currency) * share);
+  }
+  out[today] = liveMicros;
+  return out;
 }
 
 /** Monthly cohorts by first payment: retention (share of payers paying again in month k) and cumulative revenue. */

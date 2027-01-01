@@ -1,5 +1,5 @@
 // Écrans repris de l'app iPhone : Accueil, détail d'une carte, Ventes, fiche de vente, Client, Apps, Classement, Planète.
-import { esc, ic, money, int, flag, dotsCanvas, dailySeries, halfOverHalf, deltaBadge, projectIcon, platformMark, storeBadges, logoFan, wideTile, sliderTrack, vline, neon, tileHead, hydrate, paintDots, eventBadge, tbadge, storeLabel, isRevenueEvent, isRefundEvent, productLabel, stars, skeleton, ago, glowChart } from "./kit.js";
+import { esc, ic, money, int, flag, dotsCanvas, dailySeries, dayKey, halfOverHalf, deltaBadge, projectIcon, platformMark, storeBadges, logoFan, wideTile, sliderTrack, vline, neon, tileHead, hydrate, paintDots, eventBadge, tbadge, storeLabel, isRevenueEvent, isRefundEvent, productLabel, stars, skeleton, ago, glowChart } from "./kit.js";
 import { mountGlobe, globeSpots } from "./globe.js";
 
 let h; // { api, state, go, back, toast, openModal, newProjectDialog, assistantCard, countryName, alertRow, openProject }
@@ -16,6 +16,8 @@ const pref = key => { try { return localStorage.getItem(key); } catch { return n
 // « Sans les frais » : montants qui te reviennent, calculés par le serveur (?net=1).
 export const netOn = () => pref("mmNet") === "1";
 const joinQ = (...q) => q.filter(Boolean).join("&");
+/** Fuseau des jours : ventes et téléchargements sont rangés par le serveur dans les mêmes jours que l'écran. */
+export const tzQ = () => `tz=${encodeURIComponent(tz())}`;
 const curQ = () => joinQ(pref("mmCurrency") && `currency=${pref("mmCurrency")}`, netOn() && "net=1");
 export const feesSeg = () => `<div class="row seg fees-seg" role="group" aria-label="Frais"><button data-net="" class="${netOn() ? "" : "primary"}">Avec les frais</button><button data-net="1" class="${netOn() ? "primary" : ""}">Sans les frais</button></div>`;
 export function bindFees(root, after) {
@@ -60,6 +62,16 @@ function scopeOverview(o, ids = viewIds()) {
     downloadsLive: projects.some(p => p.downloadsSource === "live" || p.downloadsSource === "mixed"),
   };
 }
+/** Vraie courbe du MRR (relevé de fin de journée, aujourd'hui en direct) ; un jour sans relevé garde la valeur de la veille. */
+function mrrSeries(o, days) {
+  const out = dailySeries({}, days);
+  for (const p of o.projects) {
+    const m = p.mrrByDay ?? {}, before = Object.keys(m).filter(k => k < out[0].key).sort().pop();
+    let level = before ? m[before] : 0;
+    for (const d of out) { level = m[d.key] ?? level; d.v += level / 1e6; }
+  }
+  return out;
+}
 const mergedByDay = o => { const acc = {}; for (const p of o.projects) for (const [k, v] of Object.entries(p.revenueByDay ?? {})) acc[k] = (acc[k] ?? 0) + v; return acc; };
 // « Aujourd'hui » : ventes brutes (jamais négatives), les remboursements sont affichés à part.
 // Solde net (ventes − remboursements) : négatif si les remboursements dépassent les ventes.
@@ -72,8 +84,8 @@ async function refresh() {
     // Le flux est demandé dans la devise d'affichage : chaque vente porte displayMicros, les totaux ne mélangent jamais € et $.
     const feed = q => h.api(withQ("/v1/feed?limit=120", q)).catch(() => ({ events: [] }));
     let o, f;
-    if (pref("mmCurrency")) [o, f] = await Promise.all([h.api(withQ("/v1/overview?days=30", curQ())), feed(curQ())]);
-    else { o = await h.api(withQ("/v1/overview?days=30", curQ())); f = await feed(joinQ(`currency=${o.currency}`, curQ())); }
+    if (pref("mmCurrency")) [o, f] = await Promise.all([h.api(withQ("/v1/overview?days=30", joinQ(tzQ(), curQ()))), feed(curQ())]);
+    else { o = await h.api(withQ("/v1/overview?days=30", joinQ(tzQ(), curQ()))); f = await feed(joinQ(`currency=${o.currency}`, curQ())); }
     store.overview = o; store.feed = f.events ?? [];
     await refreshToday();
     store.at = Date.now();
@@ -89,7 +101,7 @@ export const ensureStore = async (maxAge = 60000) => { if (!store.overview) awai
 export const invalidateStore = () => { store.at = 0; store.overview = null; store.long = null; };
 async function loadLong() {
   if (store.long && Date.now() - store.longAt < 3e5) return store.long;
-  store.long = await h.api(withQ("/v1/overview?days=365", curQ())); store.longAt = Date.now();
+  store.long = await h.api(withQ("/v1/overview?days=365", joinQ(tzQ(), curQ()))); store.longAt = Date.now();
   return store.long;
 }
 
@@ -201,7 +213,7 @@ function homeTile(k, o, t, i) {
   const base = { icon: m.icon, title, seed: m.seed, href, i };
   switch (k) {
     case "today": return wideTile({ ...base, value: money(gross(t), t?.currency ?? cur), sub: "", chart: vline((t?.hourly ?? [0, 0]).map(v => v / 1e6), { money: true }) });
-    case "mrr": { let run = 0; return wideTile({ ...base, anchor: "bottomTrailing", value: money(o.mrrMicros, cur, true), chart: vline(dailySeries(byDay, 30).map(d => (run += d.v)), { money: true }) }); }
+    case "mrr": return wideTile({ ...base, anchor: "bottomTrailing", value: money(o.mrrMicros, cur, true), chart: vline(mrrSeries(o, 30).map(d => d.v), { money: true }) });
     case "revenue": return wideTile({ ...base, value: money(netOf(o), cur, true), sub: "", chart: vline(dailySeries(byDay, 14).map(d => d.v), { money: true }) });
     case "paying": return wideTile({ ...base, value: int(payingOf(o)), chart: vline(dailySeries(byDay, 30).map(d => d.v)) });
     default: return wideTile({ ...base, value: fmtMetric(k, metricTotal(k, o, t), cur), chart: sliderTrack(metricRatio(k, o)) });
@@ -246,7 +258,6 @@ export async function renderHome(main) {
   main.innerHTML = `<div class="page wide">
     <div class="home-head"><button class="iconbtn" id="hMenu" aria-label="Menu">${ic("menu", 22)}</button><img src="/logo.png" alt="MoneyMaker"><button class="iconbtn" id="hGear" aria-label="Réglages">${ic("gear", 20)}</button></div>
     <div class="desk-top"><div class="page-title desk-only">Accueil</div><div class="fan-row" id="fanRow"></div></div>
-    ${feesSeg()}
     <div class="tiles" id="tiles">${store.overview ? "" : skeleton(5)}</div>
     <div class="tiles" id="phTiles"></div>
     <button class="more-btn glass" id="moreBtn"></button>
@@ -260,7 +271,6 @@ export async function renderHome(main) {
   document.getElementById("hMenu").onclick = () => toggleMenu();
   document.getElementById("hGear").onclick = () => h.go({ view: "settings", projectId: null });
   let globe = null, selected = null, first = true;
-  bindFees(main, () => paint());
   const paint = () => {
     const o = scopeOverview(store.overview), t = store.today;
     if (!o || !document.getElementById("tiles")) return;
@@ -393,7 +403,7 @@ export async function renderMetric(main) {
     const daily = dailySeries(k === "downloads" ? dlByDay() : byDay, range), seriesMoney = k !== "downloads";
     let pts;
     if (k === "today") { const start = t?.dayStart ?? Date.now(), hr = t?.hourly ?? []; pts = hr.map((v, i) => ({ t: start + i * 36e5, v: v / 1e6 })); }
-    else if (k === "mrr") { let run = 0; pts = daily.map(d => ({ t: d.t, v: (run += d.v), day: d.v })); }
+    else if (k === "mrr") pts = mrrSeries({ projects: (range > 30 && store.long ? store.long.projects : store.overview.projects).filter(p => ids.includes(p.projectId)) }, range).map(d => ({ t: d.t, v: d.v, day: d.v }));
     else pts = daily;
     const total = pts.reduce((s, p) => s + p.v, 0);
     const headline = () => k === "revenue" ? money(total * 1e6, cur) : fmtMetric(k, metricTotal(k, o, t), cur);
@@ -879,11 +889,10 @@ function deskCards(o, t) {
   const cur = o.currency, byDay = mergedByDay(o), days = o.periodDays ?? 30;
   // Nouveaux clients par jour : seulement les business affichés, hors achats de test.
   const ids = o.projects.map(p => p.projectId), newByDay = {};
-  for (const e of store.feed) if (ids.includes(e.projectId) && !e.isSandbox && (e.type === "INITIAL_PURCHASE" || e.type === "NON_RENEWING_PURCHASE")) { const k = new Date(e.at).toISOString().slice(0, 10); newByDay[k] = (newByDay[k] ?? 0) + 1e6; }
-  let run = 0;
+  for (const e of store.feed) if (ids.includes(e.projectId) && !e.isSandbox && (e.type === "INITIAL_PURCHASE" || e.type === "NON_RENEWING_PURCHASE")) { const k = dayKey(e.at); newByDay[k] = (newByDay[k] ?? 0) + 1e6; }
   const cards = [
     { title: "Aujourd'hui", icon: "bolt", value: money(gross(t), t?.currency ?? cur), sub: "Depuis minuit", chart: vline((t?.hourly ?? [0, 0]).map(v => v / 1e6), { money: true }), href: "metric/today", seed: 0 },
-    { title: "MRR", icon: "cycle", value: money(o.mrrMicros, cur), sub: "Revenu récurrent mensuel", chart: vline(dailySeries(byDay, 30).map(d => (run += d.v)), { money: true }), href: "metric/mrr", seed: 1, anchor: "bottomTrailing" },
+    { title: "MRR", icon: "cycle", value: money(o.mrrMicros, cur), sub: "Revenu récurrent mensuel", chart: vline(mrrSeries(o, 30).map(d => d.v), { money: true }), href: "metric/mrr", seed: 1, anchor: "bottomTrailing" },
     { title: `Revenu ${days} j`, icon: "euro", value: money(netOf(o), cur), sub: `${days} derniers jours`, chart: vline(dailySeries(byDay, days).map(d => d.v), { money: true }), href: "metric/revenue", seed: 2 },
     { title: "Abonnés actifs", icon: "people", value: int(o.activeSubscriptions), sub: "En ce moment", chart: sliderTrack(metricRatio("subscriptions", o)), href: "metric/subscriptions", seed: 3 },
     { title: "Nouveaux clients", icon: "sparkles", value: int(o.newCustomers), sub: `${days} derniers jours`, chart: vline(dailySeries(newByDay, days).map(d => d.v)), seed: 4, anchor: "bottomLeading" },
@@ -909,7 +918,6 @@ function deskTable(events) {
 }
 async function renderDeskHome(main) {
   main.innerHTML = `<div class="dk"><div class="dk-head"><h1>Vue d'ensemble</h1><div class="dk-actions"><span class="dk-upd" id="dkUpd"></span><button class="dk-btn glass" id="dkAll">Toutes les ventes ${ic("right", 11)}</button></div></div>
-    ${feesSeg()}
     <div class="dk-chips" id="dkChips"></div>
     <div class="dk-grid" id="dkGrid">${skeleton(6, 210)}</div>
     <div class="dk-h2"><h2>Transactions récentes</h2><button class="dk-link" id="dkAll2">Tout voir ${ic("right", 11)}</button></div><div id="dkTx"></div>
@@ -917,7 +925,6 @@ async function renderDeskHome(main) {
     <div class="globe-sec" id="dkGlobe"><div class="globe-box"><div id="dkGlobeView" style="position:absolute;inset:0"></div></div><div class="gl-side"><div id="gRank"></div></div></div></div>`;
   document.getElementById("dkPlanet").onclick = () => h.go({ view: "planet", projectId: null });
   document.getElementById("dkAll").onclick = document.getElementById("dkAll2").onclick = () => h.go({ view: "feed", projectId: null });
-  bindFees(main, () => paint());
   const paint = () => {
     const grid = document.getElementById("dkGrid");
     if (!grid || !store.overview) return;

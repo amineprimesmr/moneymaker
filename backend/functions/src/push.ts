@@ -391,6 +391,9 @@ async function prune(d: Device & { uid: string }, field: "apnsToken" | "widgetPu
 
 // ── Orchestration ───────────────────────────────────────────────────────────
 
+/** Tout événement réel change un chiffre affiché par un widget (essais, MRR, abonnés…), pas seulement les ventes. Pure, testée. */
+export const refreshesWidgets = (e: Record<string, any>) => !e.isSandbox && e.type !== "TEST";
+
 /** Every push a subscription event triggers: alert, widget reload, Live Activity. Never throws. */
 export async function pushEvent(project: Project, e: Record<string, any>): Promise<Record<string, number>> {
   const devices = await devicesFor(project.members);
@@ -415,11 +418,15 @@ export async function pushEvent(project: Project, e: Record<string, any>): Promi
     const shown = d.net ? await feesFor(d.uid).then(s => netPrice(e, s, e.type === "REFUND")).catch(() => e) : e;
     if (d.apnsToken && wants(prefs, project.id, e)) jobs.push(apnsSend(d.env, d.apnsToken, "alert", withIcon(eventNotification(project, shown, prefs, t ? t.revenueMicros - t.refundsMicros : undefined, d.currency, normLang(d.lang), d.tz || "Europe/Paris", newCountry), icon))
       .then(async r => { r.status === 200 ? stats.alerts++ : stats.failed++; await prune(d, "apnsToken", r); }));
+    if (refreshesWidgets(e) && (isRevenue || !isLateEvent(e))) jobs.push((async () => {
+      // Une vente passe en priorité ; un essai ou une résiliation (MRR, abonnés) ménage le quota d'iOS.
+      const r = d.widgetPushToken ? await apnsSend(d.env, d.widgetPushToken, "widgets", { aps: { "content-changed": true } }, { priority: isRevenue ? 10 : 5 }) : undefined;
+      if (r?.status === 200) { stats.widgets++; return; }
+      if (r) await prune(d, "widgetPushToken", r);
+      // Pas de jeton, ou jeton refusé : l'app est réveillée en silence et recharge les widgets.
+      if (d.apnsToken) await apnsSend(d.env, d.apnsToken, "background", { aps: { "content-available": 1 }, refresh: "widgets" }, { priority: 5, collapseId: "refresh" });
+    })());
     if (isRevenue && !e.isSandbox) {
-      if (d.widgetPushToken) jobs.push(apnsSend(d.env, d.widgetPushToken, "widgets", { aps: { "content-changed": true } })
-        .then(async r => { if (r.status === 200) stats.widgets++; await prune(d, "widgetPushToken", r); }));
-      else if (d.apnsToken) jobs.push(apnsSend(d.env, d.apnsToken, "background", { aps: { "content-available": 1 }, refresh: "widgets" }, { priority: 5, collapseId: "refresh" })
-        .then(() => undefined));
       if (t && !isLateEvent(e)) jobs.push(updateLiveActivity(d, t, prefs, project.id, shown).then(n => { stats.live += n; }));
     }
     await Promise.all(jobs);

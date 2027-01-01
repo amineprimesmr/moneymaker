@@ -326,28 +326,32 @@ private struct SparkShape: Shape {
 
 // MARK: - Séries
 
-/// Clés `yyyy-MM-dd` (UTC) des `days` derniers jours, du plus ancien au plus récent — calculées une fois par jour.
+/// Clés `yyyy-MM-dd` (jours de l'iPhone, comme ceux demandés au serveur) des `days` derniers jours, du plus ancien au plus récent — calculées une fois par jour.
 enum DayKeys {
-    private static let formatter: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); f.locale = Locale(identifier: "en_US_POSIX"); return f
-    }()
-    private static var cache: [Int: (day: Int, keys: [(String, Date)])] = [:]
+    private static var cache: [Int: (day: String, keys: [(String, Date)])] = [:]
     private static let lock = NSLock()
+    /// Calendrier grégorien quel que soit celui de l'iPhone (bouddhiste, hégirien…) : les clés du serveur le sont.
+    static var calendar: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = .current; return c }
+
+    static func key(_ date: Date, _ cal: Calendar = calendar) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
 
     static func last(_ days: Int) -> [(String, Date)] {
-        let now = Date(), today = Int(now.timeIntervalSince1970 / 86400)
+        let now = Date(), cal = calendar, today = key(now, cal) + cal.timeZone.identifier
         lock.lock(); defer { lock.unlock() }
         if let c = cache[days], c.day == today { return c.keys }
         let keys = (0..<max(days, 1)).reversed().map { i -> (String, Date) in
-            let d = now.addingTimeInterval(Double(-i) * 86400)
-            return (formatter.string(from: d), d)
+            let d = cal.date(byAdding: .day, value: -i, to: now) ?? now.addingTimeInterval(Double(-i) * 86400)
+            return (key(d, cal), d)
         }
         cache[days] = (today, keys)
         return keys
     }
 }
 
-/// Revenu par jour (clé `yyyy-MM-dd` UTC), du plus ancien au plus récent.
+/// Revenu par jour (clé `yyyy-MM-dd`), du plus ancien au plus récent.
 /// Un jour où les remboursements dépassent les ventes compte pour zéro : jamais de barre ni de valeur négative.
 func dailySeries(_ byDay: [String: Int], days: Int) -> [MMPoint] {
     DayKeys.last(days).map { MMPoint(date: $0.1, value: Double(max(0, byDay[$0.0] ?? 0)) / 1e6) }
@@ -362,6 +366,19 @@ func halfOverHalf(_ pts: [MMPoint]) -> Double? {
 }
 
 extension Overview {
+    /// Vraie courbe du MRR sur `days` jours ; nil tant que le serveur n'a pas d'historique.
+    /// Un jour sans relevé garde la valeur de la veille.
+    func mrrSeries(days: Int) -> [Double]? {
+        let maps = projects.compactMap(\.mrrByDay)
+        guard !maps.isEmpty else { return nil }
+        let keys = DayKeys.last(days).map(\.0)
+        var out = [Double](repeating: 0, count: keys.count)
+        for m in maps {
+            var level = m.filter { $0.key < keys[0] }.max { $0.key < $1.key }?.value ?? 0
+            for (i, k) in keys.enumerated() { level = m[k] ?? level; out[i] += Double(level) / 1e6 }
+        }
+        return out
+    }
     var revenueByDay: [String: Int] {
         projects.reduce(into: [:]) { acc, p in p.revenueByDay.forEach { acc[$0.key, default: 0] += $0.value } }
     }

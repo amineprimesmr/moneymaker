@@ -5,7 +5,7 @@
 //
 //  Fraîcheur : chaque vente déclenche côté serveur un push WidgetKit (iOS 26)
 //  ou un push silencieux (iOS 17–18) → rechargement immédiat des timelines.
-//  La timeline se rafraîchit aussi d'elle-même toutes les 15 min. Si le réseau
+//  La timeline se rafraîchit aussi d'elle-même toutes les 30 min. Si le réseau
 //  manque, on affiche le dernier cache du trousseau : jamais d'écran vide.
 //
 
@@ -20,6 +20,7 @@ import AppIntents
 struct MMWidgetPushHandler: WidgetPushHandler {
     func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
         let token = pushInfo.token.hex
+        MMShared.widgetPushToken = widgets.isEmpty ? nil : token
         Task { try? await MoneyMakerClient.stored.registerDevice(["widgetPushToken": widgets.isEmpty ? NSNull() : token]) }
     }
 }
@@ -53,7 +54,7 @@ struct TodayProvider: TimelineProvider {
     /// Faux chiffres seulement dans la galerie (`isPreview`) ; ailleurs, le cache du jour ou zéro.
     func placeholder(in context: Context) -> TodayEntry { TodayEntry(date: .now, today: .empty(), signedIn: true) }
     func getSnapshot(in context: Context, completion: @escaping (TodayEntry) -> Void) {
-        completion(TodayEntry(date: .now, today: context.isPreview ? .placeholder : MMShared.todayOrEmpty, signedIn: context.isPreview || MoneyMakerClient.stored.token != nil,
+        completion(TodayEntry(date: .now, today: context.isPreview ? .placeholder : MMShared.todayIfCurrent, signedIn: context.isPreview || MoneyMakerClient.stored.token != nil,
                               history: context.isPreview ? .placeholder : MMShared.history))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
@@ -62,15 +63,13 @@ struct TodayProvider: TimelineProvider {
             async let f = try? client.today()
             async let h = client.history()
             let (fresh, history) = await (f, h)
-            let t = fresh ?? MMShared.todayOrEmpty
-            // Rafraîchissement à minuit pile pour repartir de zéro, sinon toutes les 15 min.
-            let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86400))
-            let next = min(midnight, .now.addingTimeInterval(15 * 60))
+            let t = fresh ?? MMShared.todayIfCurrent
+            let next = wNextRefresh()
             let o = MoneyMakerClient.cachedOverview
-            let pid = o?.projectId(named: t.last?.projectName)
+            let pid = o?.projectId(named: t?.last?.projectName)
             let icons = context.family == .systemMedium ? await WIconCache.load([pid], overview: o) : [:]
             let entries = wTimelineDates(until: next).map { d -> TodayEntry in
-                var e = TodayEntry(date: d, today: t, signedIn: client.token != nil, history: history)
+                var e = TodayEntry(date: d, today: t?.shown(at: d), signedIn: client.token != nil, history: history)
                 e.icons = icons; e.lastProjectId = pid
                 return e
             }
@@ -210,7 +209,7 @@ struct TodayWidgetView: View {
                 }
             }
         } else {
-            Text("—").foregroundStyle(MMColor.ink3)
+            WNoData()
         }
     }
 }
@@ -244,7 +243,7 @@ struct FeedProvider: TimelineProvider {
     func placeholder(in context: Context) -> FeedEntry { FeedEntry(date: .now, events: [], today: .empty(), signedIn: true) }
     func getSnapshot(in context: Context, completion: @escaping (FeedEntry) -> Void) {
         let cached = MMShared.cachedFeed
-        completion(FeedEntry(date: .now, events: context.isPreview ? FeedEvent.samples : cached, today: context.isPreview ? .placeholder : MMShared.todayOrEmpty,
+        completion(FeedEntry(date: .now, events: context.isPreview ? FeedEvent.samples : cached, today: context.isPreview ? .placeholder : MMShared.todayIfCurrent,
                              signedIn: context.isPreview || MoneyMakerClient.stored.token != nil))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<FeedEntry>) -> Void) {
@@ -255,8 +254,8 @@ struct FeedProvider: TimelineProvider {
             let (fresh, today) = await (f, t)
             let events = fresh ?? MMShared.cachedFeed
             let icons = await WIconCache.load(events.prefix(context.family == .systemLarge ? 7 : 3).map(\.projectId), overview: MoneyMakerClient.cachedOverview)
-            let next = Date.now.addingTimeInterval(15 * 60)
-            completion(Timeline(entries: wTimelineDates(until: next).map { FeedEntry(date: $0, events: events, today: today ?? MMShared.todayOrEmpty, signedIn: client.token != nil, icons: icons) },
+            let next = wNextRefresh()
+            completion(Timeline(entries: wTimelineDates(until: next).map { FeedEntry(date: $0, events: events, today: (today ?? MMShared.todayIfCurrent)?.shown(at: $0), signedIn: client.token != nil, icons: icons) },
                                 policy: .after(next)))
         }
     }

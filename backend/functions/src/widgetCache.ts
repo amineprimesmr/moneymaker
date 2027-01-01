@@ -9,10 +9,14 @@ const entries = new Map<string, { at: number; value: Promise<unknown> }>();
 
 export const isWidget = (userAgent: unknown) => typeof userAgent === "string" && userAgent.startsWith("MoneyMakerWidgets/");
 
-/** Appeler après le contrôle d'accès. `key` isole ce que l'appelant a le droit de voir (utilisateur ou business). */
-export async function widgetCached<T>(userAgent: unknown, key: string, compute: () => Promise<T>, ttlMs = WIDGET_TTL_MS, now = Date.now()): Promise<T> {
-  const hit = entries.get(key);
-  if (isWidget(userAgent) && hit && now - hit.at < ttlMs) return hit.value as Promise<T>;
+/** Appeler après le contrôle d'accès. `key` isole ce que l'appelant a le droit de voir (utilisateur ou business).
+ *  `changedAt` : dernier changement connu des chiffres ; une réponse calculée avant est refaite, même récente. */
+export async function widgetCached<T>(userAgent: unknown, key: string, compute: () => Promise<T>, ttlMs = WIDGET_TTL_MS, now = Date.now(), changedAt: () => Promise<number> = async () => 0): Promise<T> {
+  if (isWidget(userAgent) && entries.has(key)) {
+    const changed = await changedAt();
+    const hit = entries.get(key); // relu après l'attente : un autre widget a pu lancer le calcul entre-temps
+    if (hit && now - hit.at < ttlMs && hit.at > changed) return hit.value as Promise<T>;
+  }
   const value = compute();
   entries.delete(key);
   entries.set(key, { at: now, value });

@@ -114,12 +114,20 @@ final class Store: ObservableObject {
         await refresh()
         withAnimation(MMMotion.data) { reformatting = false }
     }
+    /// Changement de devise : même chemin que les frais, widgets compris.
+    func currencyChanged() { displayChanged() }
     /// « Avec / sans les frais » : tous les montants sont redemandés, les courbes gardées en mémoire aussi.
-    func feesChanged() {
+    func feesChanged() { displayChanged() }
+
+    private func displayChanged() {
+        // Écrit le nouveau choix dans le trousseau partagé AVANT de relancer les widgets : ils le lisent là.
+        _ = MoneyMakerClient.displayQuery
         LongHistory.shared.reset()
         MMShared.history = nil  // records et courbes des widgets recalculés
+        WidgetCenter.shared.reloadAllTimelines()
         Task {
             await reformat()
+            WidgetCenter.shared.reloadAllTimelines()
             await EvolutionStore.shared.load(Array(viewIds), client: client)
             if PushManager.shared.status == .authorized { try? await client.registerDevice([:]) }
         }
@@ -394,7 +402,7 @@ final class Store: ObservableObject {
             if let f { feed = f }
         }
         if let t, isAll { await LiveActivityManager.shared.refresh(with: t) }
-        // Historique 365 j (record, série, projection, objectif auto) : rechargé au plus toutes les 3 h.
+        // Historique 365 j (record, série, projection, objectif auto) : rechargé au plus toutes les heures.
         if isAll { Task.detached(priority: .utility) { _ = await MoneyMakerClient.stored.history() } }
     }
 }

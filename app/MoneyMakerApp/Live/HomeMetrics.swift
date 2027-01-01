@@ -125,7 +125,10 @@ enum HomeMetric: String, CaseIterable, Hashable, Identifiable {
 
     func delta(_ o: Overview) -> Double? {
         switch self {
-        case .mrr, .revenue: halfOverHalf(dailySeries(o.mergedRevenueByDay, days: 30))
+        case .mrr:
+            // Évolution du MRR lui-même sur 30 jours, pas celle des ventes.
+            o.mrrSeries(days: 30).flatMap { s in (s.first ?? 0) > 0 ? ((s.last ?? 0) - s[0]) / s[0] : nil }
+        case .revenue: halfOverHalf(dailySeries(o.mergedRevenueByDay, days: 30))
         default: nil
         }
     }
@@ -138,8 +141,7 @@ enum HomeMetric: String, CaseIterable, Hashable, Identifiable {
             let h = (today?.hourly ?? []).map(Double.init)
             return .sparkline(h.count > 1 ? h : [0, 0])
         case .mrr:
-            var run = 0.0
-            return .sparkline(daily.map { run += $0; return run })
+            return .sparkline(o.mrrSeries(days: 30) ?? daily)
         case .revenue: return .bars(Array(daily.suffix(16)))
         case .subscriptions:
             let paying = Double(o.payingCustomers ?? o.activeSubscriptions)

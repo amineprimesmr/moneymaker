@@ -25,7 +25,7 @@ final class EvolutionStore: ObservableObject {
     func reset() { generation += 1; data = [:]; loadedAt = [:]; currency = nil }
 
     func load(_ ids: [String], client: MoneyMakerClient, maxAge: TimeInterval = 300) async {
-        let cur = MoneyMakerClient.displayQuery
+        let cur = MoneyMakerClient.displayQuery + MoneyMakerClient.tzQuery
         if cur != currency { reset(); currency = cur }
         let gen = generation
         let due = ids.filter { Date().timeIntervalSince(loadedAt[$0] ?? .distantPast) > maxAge }
