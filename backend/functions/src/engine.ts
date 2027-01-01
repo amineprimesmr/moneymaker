@@ -127,11 +127,10 @@ const SAME_ACTION: [EventType, EventType][] = [
 export const notifiedBy = (type: EventType, events: EventType[]): EventType | null =>
   SAME_ACTION.find(([quiet, main]) => quiet === type && events.includes(main))?.[1] ?? null;
 
-/** Nouvelles de l'App Store qui méritent une notification, pour ses propres apps seulement (demandé par Amine le 1er janv. 2027) :
- *  entrée dans le top d'un nouveau pays, retour après 7 jours d'absence, premier top 10 ou première place (`first`), nouvelle note,
- *  nouvel avis. Hausses, baisses et sorties se lisent dans l'app, sans déranger. */
-export const isRankingNews = (a: { type?: string; own?: boolean; first?: boolean; back?: boolean; quiet?: boolean }) =>
-  a.own !== false && !a.quiet && (a.first === true || a.back === true || ["NEW_COUNTRY", "NEW_RATING", "NEW_REVIEW"].includes(a.type ?? ""));
+/** Seule nouvelle de l'App Store qui fait sonner le téléphone (règle d'Amine du 1er janv. 2027, « ultra rare ») : une de ses propres apps
+ *  entre pour la première fois dans le top d'un pays. Notes, avis, top 10, retours, hausses et baisses se lisent dans l'app, en silence.
+ *  `quiet` : regroupée avec une autre, ou l'app a déjà prévenu il y a moins de 20 h (rareNews). */
+export const isRankingNews = (a: { type?: string; own?: boolean; quiet?: boolean }) => a.own !== false && !a.quiet && a.type === "NEW_COUNTRY";
 
 /** Période Stripe ouverte mais pas encore payée : Stripe avance la période environ une heure avant de prélever. L'achat garde sa
  *  dernière période payée, sinon on annonce (et on compte) un renouvellement qui peut être refusé une heure plus tard. */

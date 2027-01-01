@@ -38,7 +38,6 @@ test("a written review is not announced a second time as a rating", () => {
   const r = { rating: 3.9, ratingCount: 75, fresh: [{ cc: "FR", count: 2, stars: 5 }, { cc: "CI", count: 1, stars: 4 }] };
   const out = A.feedbackAlerts("1", r, [rv, { ...rv, id: "2", at: NOW - 60 * DAY }], NOW);
   assert.deepEqual(out.map(a => [a.type, a.cc, a.count]), [["NEW_REVIEW", "FR", undefined], ["NEW_RATING", "FR", 2]]);
-  assert.ok(A.feedbackAlerts("1", { ...r, ratingCount: 90000 }, [rv], NOW).every(a => a.quiet)); // app géante : jamais de notification
   assert.deepEqual(A.feedbackAlerts("1", { ...r, fresh: [{ cc: "FR", count: 1, stars: 5 }] }, [rv], NOW).map(a => a.type), ["NEW_REVIEW"]);
 });
 
@@ -46,4 +45,19 @@ test("the same alert found twice keeps one id", () => {
   const a = { type: "NEW_COUNTRY", appId: "1", cc: "SN", chart: "free", scope: "genre" };
   assert.equal(A.alertId(a, NOW), A.alertId(a, NOW + 3600000));
   assert.notEqual(A.alertId(a, NOW), A.alertId({ ...a, platform: "mac" }, NOW));
+});
+
+test("new countries: one notification per app and per day, all countries together", () => {
+  const mk = (cc, rank, type = "NEW_COUNTRY") => ({ type, appId: "1", cc, chart: "free", scope: "genre", rank, prevRank: null });
+  const one = [mk("GY", 52), mk("SN", 36), mk("FR", 8, "TOP_10")];
+  assert.deepEqual(A.rareNews(one, null, [], NOW), { newsAt: NOW, newsWaiting: [] });
+  assert.deepEqual(one.map(a => !!a.quiet), [true, false, false]);
+  assert.deepEqual(one[1].regions.map(r => r.cc), ["SN", "GY"]);
+  const later = [mk("CI", 57)];
+  const held = A.rareNews(later, NOW, [], NOW + 3600000);
+  assert.ok(later[0].quiet); assert.deepEqual(held, { newsWaiting: [{ cc: "CI", rank: 57 }] });
+  const next = [mk("ML", 90)];
+  assert.equal(A.rareNews(next, NOW, held.newsWaiting, NOW + DAY).newsAt, NOW + DAY);
+  assert.deepEqual(next[0].regions.map(r => r.cc), ["ML", "CI"]);
+  assert.deepEqual(A.rareNews([mk("FR", 1, "TOP_1")], null, [], NOW), {});
 });

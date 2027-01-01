@@ -464,7 +464,7 @@ struct AppStorePage: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Alertes de classement").font(Sheet.font(17, .semibold)).foregroundStyle(.white)
                     Text(locked ? "Les alertes sont en pause : l'app est classée dans \(data?.now.count ?? 0) pays. Débloque PRO pour continuer à les recevoir."
-                         : "Une notification dès que l'app entre dans le top d'un nouveau pays, y revient, ou atteint un top 10.")
+                         : "Une seule notification, et rarement : quand l'app entre pour la première fois dans le top d'un pays.")
                         .font(Sheet.font(15)).foregroundStyle(Sheet.dim).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 18).padding(.top, 17).padding(.bottom, 16)
@@ -473,8 +473,6 @@ struct AppStorePage: View {
                     Button { paywall.isPresented = true } label: { footerLabel(String(localized: "Continuer à recevoir les alertes")) }.buttonStyle(MMPressStyle())
                 } else {
                     alertToggle("Alertes de classement", get: { $0.rankings }) { $0.rankings = $1 }
-                    Rectangle().fill(Sheet.line).frame(height: 1).padding(.leading, 18)
-                    alertToggle("Nouvelles notes et avis", get: { $0.ratings }) { $0.ratings = $1 }
                 }
             }
         }

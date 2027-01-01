@@ -2,7 +2,6 @@
 import { Project, Credentials } from "./store";
 import * as C from "./connectors";
 import { isKnownEnd, isRankingNews } from "./engine";
-import { feedbackText } from "./i18n";
 
 export interface IntegrationSecrets {
   slackWebhookUrl?: string;
@@ -49,10 +48,6 @@ const money = (micros: number, currency: string) =>
 /** Human one-liner used by Slack / Discord. Pure — unit-tested. */
 export function describe(project: Project, e: Record<string, any>): string {
   const label = LABELS[e.type] ?? e.type;
-  if (e.chart === "ratings") {
-    const t = feedbackText("fr", e as any, e.appName ?? e.appId);
-    return `${t.title} — ${t.body}`;
-  }
   if (e.cc && e.chart) {
     const where = `${e.cc} · ${CHART_LABEL[e.chart] ?? e.chart}${e.scope === "genre" ? " (catégorie)" : ""}`;
     const move = e.prevRank ? ` (avant #${e.prevRank})` : "";

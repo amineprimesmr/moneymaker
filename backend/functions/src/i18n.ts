@@ -208,21 +208,9 @@ export const CHART_NAMES: Record<Lang, Record<string, string>> = {
 export const categoryLabel = (lang: Lang) => ({ fr: "catégorie", en: "category", es: "categoría", de: "Kategorie", pt: "categoria", ja: "カテゴリ" })[lang];
 export const previousRank = (lang: Lang, r: number | string) => ({ fr: `avant #${r}`, en: `was #${r}`, es: `antes #${r}`, de: `vorher #${r}`, pt: `antes #${r}`, ja: `前回 #${r}` })[lang];
 
-/** Nouvelle note ou nouvel avis de l'App Store. */
-export function feedbackText(lang: Lang, a: { type: string; cc: string; stars?: number | null; count?: number; rating?: number | null; ratingCount?: number; countries?: string[]; title?: string; content?: string }, name: string) {
-  const s = a.stars ? "★".repeat(Math.round(a.stars)) + "☆".repeat(5 - Math.round(a.stars)) : "";
-  const where = `${flagOf(a.cc)} ${countryName(lang, a.cc)}`, more = (a.countries?.length ?? 1) - 1;
-  if (a.type === "NEW_REVIEW") {
-    const t = { fr: "Nouvel avis", en: "New review", es: "Nueva reseña", de: "Neue Rezension", pt: "Nova avaliação escrita", ja: "新しいレビュー" }[lang];
-    return { title: `💬 ${t} ${s} · ${name}`, body: `${where} · ${[a.title, a.content].filter(Boolean).join(" : ")}`.slice(0, 300) };
-  }
-  const n = a.count ?? 1;
-  const t = n > 1 ? { fr: `${n} nouvelles notes`, en: `${n} new ratings`, es: `${n} nuevas valoraciones`, de: `${n} neue Bewertungen`, pt: `${n} novas notas`, ja: `新しい評価 ${n}件` }[lang]
-    : { fr: "Nouvelle note", en: "New rating", es: "Nueva valoración", de: "Neue Bewertung", pt: "Nova nota", ja: "新しい評価" }[lang];
-  const avg = (a.rating ?? 0).toLocaleString(LOCALE[lang], { minimumFractionDigits: 1, maximumFractionDigits: 1 }), total = a.ratingCount ?? 0;
-  const line = { fr: `moyenne ${avg} sur ${total} notes`, en: `average ${avg} from ${total} ratings`, es: `media ${avg} de ${total} valoraciones`, de: `Schnitt ${avg} aus ${total} Bewertungen`, pt: `média ${avg} de ${total} notas`, ja: `平均${avg}（${total}件）` }[lang];
-  return { title: `⭐️ ${t} · ${name}`, body: [s, where + (more > 0 ? ` +${more}` : ""), line].filter(Boolean).join(" · ") };
-}
+/** Plusieurs pays d'un coup : une seule notification. */
+export const newCountriesTitle = (lang: Lang, n: number) =>
+  `🌍 ${{ fr: `${n} nouveaux pays`, en: `${n} new countries`, es: `${n} países nuevos`, de: `${n} neue Länder`, pt: `${n} novos países`, ja: `新しい国 ${n}か国` }[lang]}`;
 
 // ── Test push ───────────────────────────────────────────────────────────────
 

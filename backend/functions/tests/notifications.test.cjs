@@ -62,24 +62,18 @@ test("the Live Activity opens on a sale, never for a muted business", async () =
   assert.deepEqual(alerts(await push({ type: "INITIAL_PURCHASE" }, phone({ mutedProjects: ["p1"] }))), []);
 });
 
-test("rankings: a new country, a return, a first top 10, a rating or a review of one's own app reaches the phone, Slack and Discord", async () => {
-  const a = { type: "TOP_10", rank: 8, cc: "FR", chart: "free", appName: "X", own: true };
+test("rankings: only the first entry of one's own app in a country's chart reaches the phone, Slack and Discord", async () => {
+  const a = { type: "NEW_COUNTRY", rank: 38, cc: "SN", chart: "free", scope: "genre", appName: "X", own: true };
   const posts = []; const real = global.fetch; global.fetch = async (u, o) => { posts.push(o.body); return { ok: true }; };
   const out = async x => { device = phone(); sent.length = 0; posts.length = 0; await pushRanking(project, x); await fanOut(project, { integrations: { slackWebhookUrl: "https://hooks.slack.com/x" } }, x, "alert"); return [sent.length, posts.length]; };
   try {
-    assert.deepEqual(await out({ ...a, first: true }), [1, 1]);
-    for (const x of [{ ...a, first: false }, { ...a, first: true, own: false }, { ...a, type: "JUMP" }, { ...a, type: "DROP" }, { ...a, type: "TOP_100" },
-      { ...a, type: "NEW_COUNTRY", own: false }, { ...a, type: "NEW_COUNTRY", quiet: true }]) assert.deepEqual(await out(x), [0, 0]);
-    assert.deepEqual(await out({ ...a, type: "TOP_100", back: true }), [1, 1]);
-    assert.deepEqual(await out({ ...a, type: "NEW_COUNTRY", rank: 38, cc: "SN", scope: "genre" }), [1, 1]);
+    assert.deepEqual(await out(a), [1, 1]);
     assert.equal(sent[0].aps.alert.title, "🌍 Nouveau pays · X"); assert.match(sent[0].aps.alert.body, /^#38 🇸🇳 Sénégal/);
-    const note = { type: "NEW_RATING", cc: "FR", chart: "ratings", count: 3, stars: 4.6, rating: 3.9, ratingCount: 98, countries: ["FR", "CI"], appName: "X", own: true };
-    assert.deepEqual(await out(note), [1, 1]);
-    assert.equal(sent[0].aps.alert.title, "⭐️ 3 nouvelles notes · X"); assert.equal(sent[0].aps.alert.body, "★★★★★ · 🇫🇷 France +1 · moyenne 3,9 sur 98 notes");
-    await out({ ...note, type: "NEW_REVIEW", stars: 2, title: "Bof", content: "Trop cher" });
-    assert.equal(sent[0].aps.alert.title, "💬 Nouvel avis ★★☆☆☆ · X"); assert.equal(sent[0].aps.alert.body, "🇫🇷 France · Bof : Trop cher");
-    // Chaque réglage coupe seulement ses alertes.
-    device = phone({ ratings: false }); sent.length = 0; await pushRanking(project, note); await pushRanking(project, { ...a, first: true }); assert.equal(sent.length, 1);
+    await out({ ...a, regions: [{ cc: "SN", rank: 38 }, { cc: "GY", rank: 52 }] });
+    assert.equal(sent.length, 1); assert.equal(sent[0].aps.alert.title, "🌍 2 nouveaux pays · X"); assert.equal(sent[0].aps.alert.body, "🇸🇳 Sénégal #38 · 🇬🇾 Guyana #52");
+    for (const x of [{ ...a, own: false }, { ...a, quiet: true }, { ...a, type: "TOP_100", back: true }, { ...a, type: "TOP_10", first: true }, { ...a, type: "TOP_1", first: true },
+      { ...a, type: "JUMP" }, { ...a, type: "DROP" }, { ...a, type: "NEW_RATING", chart: "ratings" }, { ...a, type: "NEW_REVIEW", chart: "ratings" }]) assert.deepEqual(await out(x), [0, 0], x.type);
+    device = phone({ rankings: false }); sent.length = 0; await pushRanking(project, a); assert.equal(sent.length, 0);
   } finally { global.fetch = real; }
 });
 

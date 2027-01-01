@@ -41960,46 +41960,6 @@
         }
       }
     },
-    "Une notification dès que l'app entre dans le top d'un nouveau pays, y revient, ou atteint un top 10." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une notification dès que l'app entre dans le top d'un nouveau pays, y revient, ou atteint un top 10."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A notification as soon as the app enters a new country's chart, returns to one, or reaches a top 10."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una notificación en cuanto la app entre en la lista de un nuevo país, vuelva a ella o llegue a un top 10."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Mitteilung, sobald die App in die Charts eines neuen Landes kommt, dorthin zurückkehrt oder eine Top 10 erreicht."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma notificação assim que o app entrar no ranking de um novo país, voltar a ele ou chegar a um top 10."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しい国でランクイン、復帰、またはトップ10入りするとすぐにお知らせします。"
-          }
-        }
-      }
-    },
     "Continuer à recevoir les alertes" : {
       "localizations" : {
         "fr" : {
@@ -42036,86 +41996,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知を受け取り続ける"
-          }
-        }
-      }
-    },
-    "Nouvelles notes et avis" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelles notes et avis"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New ratings and reviews"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuevas valoraciones y reseñas"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neue Bewertungen und Rezensionen"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Novas notas e avaliações"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しい評価とレビュー"
-          }
-        }
-      }
-    },
-    "Notes et avis App Store" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notes et avis App Store"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Store ratings and reviews"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valoraciones y reseñas del App Store"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Store-Bewertungen und Rezensionen"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notas e avaliações da App Store"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Storeの評価とレビュー"
           }
         }
       }
@@ -42876,6 +42756,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新しいレビュー"
+          }
+        }
+      }
+    },
+    "Une seule notification, et rarement : quand l'app entre pour la première fois dans le top d'un pays." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une seule notification, et rarement : quand l'app entre pour la première fois dans le top d'un pays."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A single, rare notification: when the app enters a country's chart for the first time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sola notificación, y rara: cuando la app entra por primera vez en la lista de un país."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine seltene Mitteilung: wenn die App zum ersten Mal in die Charts eines Landes kommt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma única notificação, e rara: quando o app entra pela primeira vez no ranking de um país."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知はまれに1件だけ。アプリが初めてその国のランキングに入ったときにお知らせします。"
+          }
+        }
+      }
+    },
+    "Nouveau pays App Store" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau pays App Store"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New App Store country"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo país en el App Store"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Land im App Store"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo país na App Store"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Storeの新しい国"
           }
         }
       }

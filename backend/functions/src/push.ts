@@ -13,7 +13,7 @@ import { createPrivateKey, sign, KeyObject } from "crypto";
 import { FinanceSettings, financeSettings, netPrice, netTx } from "./finance";
 import { db, Project, installsSince } from "./store";
 import { convertMicros, isKnownEnd, isRankingNews, readableProductId } from "./engine";
-import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, feedbackText } from "./i18n";
+import { Lang, normLang, money, EVENT_TITLES, RC_EVENTS, periodLabel, todayLine, lateSaleLine, todayLabel, RANK_TITLES, CHART_NAMES, categoryLabel, previousRank, countryName, firstCountryLine, newCountriesTitle } from "./i18n";
 
 export const BUNDLE_ID = "io.moneymaker.app";
 
@@ -26,8 +26,7 @@ export interface PushPrefs {
   churn: boolean;       // CANCELLATION, EXPIRATION sans résiliation avant (isKnownEnd)
   billing: boolean;     // BILLING_ISSUE, BILLING_RECOVERED
   refunds: boolean;     // REFUND, REVOKED
-  rankings: boolean;    // App Store : nouveau pays, retour, premier top 10, première place (isRankingNews)
-  ratings: boolean;     // App Store : nouvelles notes et nouveaux avis
+  rankings: boolean;    // App Store : première entrée dans le top d'un pays, et rien d'autre (isRankingNews)
   sandbox: boolean;     // also notify for sandbox purchases (testing)
   sound: boolean;       // cha-ching vs default sound (legacy, = saleSound !== "none")
   saleSound: string;    // son des ventes : cash | coin | chime | levelup | pop | default | none
@@ -36,7 +35,7 @@ export interface PushPrefs {
 }
 
 export const DEFAULT_PREFS: PushPrefs = {
-  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true, ratings: true,
+  sales: true, renewals: true, trials: true, churn: true, billing: true, refunds: true, rankings: true,
   sandbox: false, sound: true, saleSound: "cash", liveActivityAuto: true, mutedProjects: [],
 };
 
@@ -213,7 +212,7 @@ export function rankingNotification(project: Project, a: Record<string, any>, la
   const name = a.appName ?? project.name;
   return {
     aps: {
-      alert: a.chart === "ratings" ? feedbackText(lang, a as any, name) : { title: `${titles[a.type] ?? a.type} · ${name}`, body: `#${a.rank ?? "–"} ${flag(a.cc)} ${countryName(lang, a.cc)} · ${a.platform === "mac" ? "Mac · " : ""}${charts[a.chart] ?? a.chart}${a.scope === "genre" ? ` · ${categoryLabel(lang)}` : ""}${a.prevRank ? ` (${previousRank(lang, a.prevRank)})` : ""}` },
+      alert: (a.regions?.length ?? 0) > 1 ? { title: `${newCountriesTitle(lang, a.regions.length)} · ${name}`, body: a.regions.slice(0, 6).map((r: any) => `${flag(r.cc)} ${countryName(lang, r.cc)} #${r.rank}`).join(" · ") + (a.regions.length > 6 ? ` +${a.regions.length - 6}` : "") } : { title: `${titles[a.type] ?? a.type} · ${name}`, body: `#${a.rank ?? "–"} ${flag(a.cc)} ${countryName(lang, a.cc)} · ${a.platform === "mac" ? "Mac · " : ""}${charts[a.chart] ?? a.chart}${a.scope === "genre" ? ` · ${categoryLabel(lang)}` : ""}${a.prevRank ? ` (${previousRank(lang, a.prevRank)})` : ""}` },
       sound: "default",
       "thread-id": `rankings-${project.id}`, "interruption-level": "active", category: "RANKING",
     },
@@ -474,7 +473,7 @@ export async function pushRanking(project: Project, a: Record<string, any>): Pro
   const devices = await devicesFor(project.members);
   const icon = devices.length ? await projectIcon(project.id) : null;
   let sent = 0;
-  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }[a.chart === "ratings" ? "ratings" : "rankings"] && !(d.prefs?.mutedProjects ?? []).includes(project.id))
+  await Promise.all(devices.filter(d => d.apnsToken && { ...DEFAULT_PREFS, ...d.prefs }.rankings && !(d.prefs?.mutedProjects ?? []).includes(project.id))
     .map(async d => { const r = await apnsSend(d.env, d.apnsToken!, "alert", withIcon(rankingNotification(project, a, normLang(d.lang)), icon)); if (r.status === 200) sent++; await prune(d, "apnsToken", r); }));
   return sent;
 }

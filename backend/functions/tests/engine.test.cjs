@@ -137,11 +137,9 @@ test("ranking alerts", () => {
   assert.deepEqual(rankAlerts(prev(5), null, "1", "FR", "free", "all", true).map(a => a.type), ["LEFT_CHART"]);
   assert.deepEqual(rankAlerts(prev(5), 6, "1", "FR", "free", "all", true), []);
   // Notifié : seulement la première fois dans le top 10 ou à la première place, et jamais pour un concurrent.
-  const news = (r, best, rank) => rankAlerts({ rank: r, bestRank: best }, rank, "1", "FR", "free", "all", true).filter(isRankingNews).map(a => a.type);
-  assert.deepEqual(news(14, 12, 3), ["TOP_10"]); assert.deepEqual(news(14, 4, 3), []); assert.deepEqual(news(null, null, 8), ["TOP_10"]);
-  assert.deepEqual(news(2, 2, 1), ["TOP_1"]); assert.deepEqual(news(2, 1, 1), []);
-  assert.deepEqual(news(80, 80, 40), []); assert.deepEqual(news(5, 5, 30), []); assert.deepEqual(news(null, 40, 60), []);
-  assert.equal(isRankingNews({ type: "TOP_1", first: true, own: false }), false);
+  const first = (r, best, rank) => rankAlerts({ rank: r, bestRank: best }, rank, "1", "FR", "free", "all", true).filter(a => a.first).map(a => a.type);
+  assert.deepEqual(first(14, 12, 3), ["TOP_10"]); assert.deepEqual(first(14, 4, 3), []); assert.deepEqual(first(2, 2, 1), ["TOP_1"]); assert.deepEqual(first(2, 1, 1), []);
+  assert.equal(isRankingNews({ type: "NEW_COUNTRY", own: true }), true); assert.equal(isRankingNews({ type: "TOP_1", first: true, own: true }), false);
 });
 
 test("feed parsing + countries + integrations", () => {

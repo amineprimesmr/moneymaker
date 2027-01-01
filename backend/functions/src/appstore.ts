@@ -142,7 +142,7 @@ export interface RankDoc { cc: string; chart: Chart; scope: string; platform?: "
 export interface Alert {
   type: "NEW_COUNTRY" | "TOP_100" | "TOP_10" | "TOP_1" | "JUMP" | "DROP" | "LEFT_CHART" | "NEW_RATING" | "NEW_REVIEW";
   appId: string; cc: string; chart: Chart | "ratings"; scope: string; platform?: "mac"; rank: number | null; prevRank: number | null;
-  /** Jamais aussi haut ici. */ first?: boolean; /** De retour dans le pays après 7 jours d'absence. */ back?: boolean; /** Déjà dit par une autre alerte du même passage. */ quiet?: boolean;
+  /** Jamais aussi haut ici. */ first?: boolean; /** De retour dans le pays après 7 jours d'absence. */ back?: boolean; /** Sans notification (rareNews). */ quiet?: boolean; /** Tous les pays annoncés ensemble. */ regions?: { cc: string; rank: number }[];
   stars?: number | null; count?: number; rating?: number | null; ratingCount?: number; countries?: string[]; reviewId?: string; title?: string; content?: string;
 }
 
@@ -169,7 +169,7 @@ export function lastRankedAt(docs: RankDoc[]): number | null {
   return last;
 }
 
-/** Decides which alerts a rank change deserves. `first` = jamais aussi haut ici : seul cas notifié (isRankingNews). Pure — unit-tested. */
+/** Decides which alerts a rank change deserves. `first` = jamais aussi haut ici : pour les webhooks. Pure — unit-tested. */
 export function rankAlerts(prev: RankDoc | undefined, rank: number | null, appId: string, cc: string, chart: Chart, scope: string, everRankedInCountry: boolean): Alert[] {
   const prevRank = prev?.rank ?? null;
   const base = { appId, cc, chart, scope, rank, prevRank };
@@ -264,20 +264,32 @@ export async function scanRankings(onlyAppIds?: string[], countries: string[] = 
         });
         if (++pending >= 400) { await writer.commit(); writer = db.batch(); pending = 0; }
       }
-      // Top 10 atteint dès l'entrée dans le pays : une seule notification, la plus forte.
-      if (here.some(a => a.first)) for (const a of here) if (!a.first) a.quiet = true;
       if (baseline.has(cc)) alerts.push(...here);
     }
     if (pending) await writer.commit();
     // Pays hors de ce passage : leur dernier rang connu compte toujours.
     for (const d of prevDocs.values()) if (d.rank !== null && !countries.includes(d.cc)) current.set(d.cc, Math.min(current.get(d.cc) ?? 999, d.rank));
+    const news = rareNews(alerts, app.newsAt ?? null, app.newsWaiting ?? [], now);
     await db.doc(`apps/${app.appId}`).set({
-      countriesRanked: current.size, rankedCountries: [...current.keys()], bestRank: current.size ? Math.min(...current.values()) : null, rankedAt: now,
+      ...news, countriesRanked: current.size, rankedCountries: [...current.keys()], bestRank: current.size ? Math.min(...current.values()) : null, rankedAt: now,
       ...(scanned.size ? { scannedCountries: FieldValue.arrayUnion(...scanned) } : {}),
     }, { merge: true });
     await fanOutAlerts(app, alerts);
   }
   return { apps: apps.length, feeds: ok, of: jobs.length, throttled };
+}
+
+/** Entrées dans de nouveaux pays : une seule notification par app et par jour, qui les regroupe toutes. La meilleure place parle pour
+ *  les autres (`regions`) ; celles arrivées moins de 20 h après la dernière attendent la suivante. Marque `quiet`. Pure — unit-tested. */
+export function rareNews(alerts: Alert[], newsAt: number | null, waiting: { cc: string; rank: number }[], now: number) {
+  const entries = alerts.filter(a => a.type === "NEW_COUNTRY" && a.rank !== null).sort((a, b) => a.rank! - b.rank!);
+  if (!entries.length) return {};
+  const regions = [...entries.map(a => ({ cc: a.cc, rank: a.rank! })), ...waiting.filter(w => !entries.some(a => a.cc === w.cc))];
+  const held = newsAt !== null && now - newsAt < 20 * 3600000;
+  entries.forEach((a, i) => { if (held || i > 0) a.quiet = true; });
+  if (held) return { newsWaiting: regions };
+  entries[0].regions = regions;
+  return { newsAt: now, newsWaiting: [] };
 }
 
 /** Identifiant stable : deux passages simultanés (horaire et ouverture de la fiche) ne créent jamais deux fois la même alerte. Pure — unit-tested. */
@@ -389,8 +401,7 @@ export async function scanReviews(appId: string) {
 /** Alertes d'un passage : un avis écrit compte déjà comme une note, on ne prévient pas deux fois. Pure — unit-tested. */
 export function feedbackAlerts(appId: string, r: { rating: number | null; ratingCount: number; fresh: { cc: string; count: number; stars: number | null }[] },
                                reviews: { id: string; country: string; rating: number; title: string; content: string; at: number }[], now: number): Alert[] {
-  // Très grosse app : des notes arrivent chaque heure. Elles restent dans la liste, sans faire sonner le téléphone.
-  const base = { appId, chart: "ratings" as const, scope: "all", rank: null, prevRank: null, ...(r.ratingCount > 5000 ? { quiet: true } : {}) };
+  const base = { appId, chart: "ratings" as const, scope: "all", rank: null, prevRank: null };
   const recent = reviews.filter(x => now - x.at < 14 * DAY).sort((a, b) => b.at - a.at).slice(0, 5);
   const out: Alert[] = recent.map(x => ({ ...base, type: "NEW_REVIEW", cc: x.country, stars: x.rating, reviewId: x.id, title: x.title.slice(0, 120), content: x.content.slice(0, 300) }));
   const left = r.fresh.map(f => ({ ...f, count: f.count - recent.filter(x => x.country === f.cc).length })).filter(f => f.count > 0).sort((a, b) => b.count - a.count);
